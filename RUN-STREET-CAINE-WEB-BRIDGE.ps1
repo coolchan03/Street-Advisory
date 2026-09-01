@@ -1,0 +1,26 @@
+[CmdletBinding()]
+param([int]$PollSeconds=3,[switch]$Once,[switch]$NoPause)
+$ErrorActionPreference='Stop'
+$PackRoot=$PSScriptRoot
+foreach($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\OpenClawMemory.ps1','lib\LegacyKnowledge.ps1','lib\LegacyReview.ps1','lib\CaineCommandBridge.ps1')){
+    $path=Join-Path $PackRoot $relative;if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Missing Caine bridge component: '+$relative)};. $path
+}
+$releaseProfile=Get-StreetAdvisoryReleaseProfile
+if(-not [bool]$releaseProfile.CaineCommandBridgeEnabled){throw 'Caine command bridge is disabled by the release profile.'}
+$caineWorkspace=Get-StreetOpenClawAgentWorkspace -AgentId 'caine'
+if([string]::IsNullOrWhiteSpace($caineWorkspace)){throw 'Could not resolve the Caine OpenClaw workspace.'}
+$stateBase=if([string]::IsNullOrWhiteSpace([string]$env:LOCALAPPDATA)){[System.IO.Path]::GetTempPath()}else{[string]$env:LOCALAPPDATA}
+$bridgeRoot=Join-Path $stateBase 'StreetAdvisoryAI\caine-web-bridge';New-Item -ItemType Directory -Path $bridgeRoot -Force|Out-Null
+$stopPath=Join-Path $bridgeRoot 'STOP.txt'
+if($PollSeconds -lt 2){$PollSeconds=2}
+Write-Host ('Street Advisory v'+[string]$releaseProfile.Version+' Caine web-command bridge') -ForegroundColor Cyan
+Write-Host ('Caine workspace: '+$caineWorkspace)
+Write-Host 'Allowed commands: STATUS | RUN_OLD_BATCH | RUN_REGULAR_UNIT | SAFE_STOP'
+Write-Host 'Caine has no exec/shell permission; this bridge alone validates and invokes allow-listed controller operations.' -ForegroundColor DarkGray
+Write-Host ''
+do{
+    if(Test-Path -LiteralPath $stopPath -PathType Leaf){Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue;break}
+    try{$result=Invoke-StreetCaineCommandBridgeOnce -PackRoot $PackRoot -CaineWorkspace $caineWorkspace;if($result.Processed){Write-Host ((Get-Date -Format 'HH:mm:ss')+' '+$result.Command+' -> '+$result.Status) -ForegroundColor $(if($result.Status -eq 'PASS'){'Green'}else{'Yellow'})}}catch{Write-Host ('Bridge request error: '+$_.Exception.Message) -ForegroundColor Yellow}
+    if($Once){break};Start-Sleep -Seconds $PollSeconds
+}while($true)
+if(-not $NoPause -and $Once){[void](Read-Host 'Press Enter to close')}

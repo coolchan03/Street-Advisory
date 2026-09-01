@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "objectiveId": "law-firm-pricing-profitability",
+  "displayName": "Law Firm Pricing & Profitability",
+  "compatibilityRoleKey": "street",
+  "missionLabel": "LAW-FIRM PRICING USEFULNESS",
+  "missionSummary": "Develop accurate, source-grounded, practically useful knowledge about law-firm pricing, profitability, matter economics, realization, staffing leverage, scope, cost-to-serve, WIP/AR/collections, and related economic levers.",
+  "directChatFocus": "law-firm economics and pricing/profitability decisions",
+  "learnerMissionInstruction": "MISSION: directly help law-firm pricing/profitability through a concrete lever such as rates/fees, realization/write-downs, budgets/scope/staffing/leverage, contribution/margin/cost-to-serve, or collections/WIP/AR/cash. Answer only the controller-assigned economics question; do not force generic AI, legaltech, compliance, operations, or management material into the mission.",
+  "reviewerMissionInstruction": "MISSION: the work must materially answer the controller-assigned question and directly help a concrete law-firm pricing/profitability or matter-economics decision. Generic law-firm, AI/legaltech, compliance, operations, or management relevance is not enough without a supported concrete economic lever.",
+  "managerMissionInstruction": "MISSION: keep the learner/Louis chain materially aligned to law-firm pricing/profitability and matter economics through concrete economic levers; treat repeated generic-topic drift or forced economic connections as coaching failures.",
+  "domainRegex": "(?i)law[- ]firm|law\\s+practice|legal\\s+services|legal\\s+practice|legal\\s+matter|lawyer|attorney",
+  "leverRegex": "(?i)\\b(?:pricing|priced|billing[ -]rate|rate[ -](?:strategy|setting|economics|increase|discount)|fee[ -](?:strategy|arrangement|model|structure)|alternative[ -]fee|realization|write[ -]?down|write[ -]?off|billed[ -]value|contribution|margin(?:[ -](?:erosion|management|improvement))?|matter[ -](?:budget|budgeting|scope|scoping|staffing)|staffing[ -]leverage|leverage[ -](?:economics|model)|direct[ -]labor[ -]cost|cost[ -]to[ -]serve|WIP|accounts?[ -]receivable|A/R|collections?|cash[ -]conversion|working[ -]capital|revenue[ -]realization)\\b",
+  "missionTermsRegex": "(?:pricing|profitability|matter[ -](?:economics|profitability)|profit[ -]margin|financial[ -](?:impact|outcome)|economic[ -](?:impact|value|outcome))",
+  "researchQuestionBank": [
+    "How should law firms build a matter contribution bridge from price, direct labor cost, realization, and write-downs before making pricing changes?",
+    "How should law firms evaluate rate increases and discounts using realization, collected effective rates, and matter margin rather than headline billing rates alone?",
+    "How can law firms price fixed-fee and other alternative-fee matters when scope variability, staffing mix, and change control can erode contribution margin?",
+    "How should law firms use staffing leverage and timekeeper mix to improve matter contribution while protecting quality, realization, and client value?",
+    "How can law firms use matter budgets, phase tracking, and scope-change controls to reduce write-downs and protect priced margin?",
+    "What do write-downs, write-offs, and realization leakage reveal about law-firm pricing, scoping, staffing, and matter management decisions?",
+    "How should law firms connect WIP, accounts receivable, collections, and cash conversion to pricing and matter-profitability decisions?",
+    "How can law firms measure client and matter profitability using contribution, direct labor cost, cost-to-serve, and carefully bounded overhead assumptions?",
+    "How should law firms use matter-level contribution and margin data to improve pricing decisions without confusing allocated overhead with direct matter economics?",
+    "How can law firms govern discounts and rate exceptions so client value concessions do not silently destroy realization or matter margin?",
+    "How should law firms set annual billing-rate changes when client pushback, discounts, realization, and collected effective rates can offset nominal increases?",
+    "How can law firms improve RFP and proposal pricing by tying scope assumptions, staffing plans, budgets, and change-control terms to expected matter margin?",
+    "How should law firms compare hourly, fixed-fee, capped-fee, and success-based fee structures using scope risk, realization, contribution, and client value?",
+    "How can law firms identify unprofitable matters by separating price, scope, staffing, write-down, realization, and collection causes?",
+    "How should law firms use post-matter reviews of budget variance, staffing, realization, write-downs, and margin to improve future pricing?",
+    "How can law firms segment clients or matter types for pricing using willingness to pay, service demands, cost-to-serve, realization, and contribution margin?",
+    "How should law firms evaluate whether a lower price is economically justified by lower cost-to-serve, better staffing leverage, faster collections, or reduced scope risk?",
+    "How can law firms detect when partner or senior-lawyer overstaffing is raising direct labor cost and weakening matter margin despite strong billed revenue?",
+    "How should law firms distinguish utilization, realization, leverage, and pricing effects when diagnosing a practice group or matter portfolio profitability problem?",
+    "How can law firms use budget-to-actual variance and phase-level economics to intervene before scope creep becomes write-downs or margin erosion?",
+    "How should law firms price multi-year or recurring legal work when rate changes, staffing leverage, scope growth, and collection timing affect lifetime contribution?",
+    "How can law firms use client-value evidence alongside realization and contribution margin to decide when to raise rates, redesign scope, or change staffing?",
+    "How should law firms evaluate pricing-team recommendations using expected realization, matter budget, staffing leverage, contribution, and downside scope risk?",
+    "How can law firms use collection behavior and payment terms in pricing decisions when slow cash conversion increases working-capital pressure and matter economics risk?"
+  ],
+  "alignmentStopWords": [
+    "about",
+    "after",
+    "against",
+    "alone",
+    "and",
+    "are",
+    "before",
+    "better",
+    "can",
+    "change",
+    "changes",
+    "client",
+    "clients",
+    "compare",
+    "connect",
+    "connecting",
+    "current",
+    "decide",
+    "decisions",
+    "detect",
+    "distinguish",
+    "evaluate",
+    "evidence",
+    "firm",
+    "firms",
+    "for",
+    "from",
+    "how",
+    "identify",
+    "improve",
+    "intervene",
+    "law",
+    "legal",
+    "matter",
+    "matters",
+    "pricing",
+    "profitability",
+    "protect",
+    "raise",
+    "rather",
+    "reduce",
+    "should",
+    "that",
+    "the",
+    "their",
+    "to",
+    "use",
+    "using",
+    "when",
+    "with"
+  ],
+  "defaultSearchAnchor": "law firm pricing profitability",
+  "sourceClassSuffixes": [
+    "survey benchmark methodology",
+    "bar association practice report",
+    "empirical academic research"
+  ],
+  "searchRules": [
+    {
+      "triggerRegex": "rate|discount|billing|price|pricing",
+      "primary": [
+        "law firm billing rates discounts realization profitability survey"
+      ],
+      "secondary": [
+        "legal industry rate increases realization effective rates report"
+      ],
+      "anchor": "law firm rates discounts realization"
+    },
+    {
+      "triggerRegex": "fixed|alternative|capped|success-based|fee arrangement",
+      "primary": [
+        "law firm fixed fee alternative fee profitability scope survey"
+      ],
+      "secondary": [
+        "legal alternative fee arrangements matter economics data"
+      ],
+      "anchor": "law firm alternative fees scope profitability"
+    },
+    {
+      "triggerRegex": "staff|leverage|timekeeper|associate|partner|overstaff",
+      "primary": [
+        "law firm staffing leverage matter profitability data"
+      ],
+      "secondary": [
+        "law firm partner associate mix contribution margin study"
+      ],
+      "anchor": "law firm staffing leverage matter profitability"
+    },
+    {
+      "triggerRegex": "scope|budget|phase|rfp|proposal|change-control|change control|variance",
+      "primary": [
+        "law firm matter budgeting scope creep write downs profitability"
+      ],
+      "secondary": [
+        "legal project management budget variance matter profitability report"
+      ],
+      "anchor": "law firm matter budgets scope profitability"
+    },
+    {
+      "triggerRegex": "write-down|write down|write-off|write off|realization",
+      "primary": [
+        "law firm realization write downs write offs profitability benchmark"
+      ],
+      "secondary": [
+        "legal industry realization rates pricing report survey"
+      ],
+      "anchor": "law firm realization write downs pricing"
+    },
+    {
+      "triggerRegex": "wip|accounts receivable|receivable|collection|cash conversion|payment term|working-capital|working capital",
+      "primary": [
+        "law firm WIP accounts receivable collections profitability benchmark"
+      ],
+      "secondary": [
+        "law firm cash conversion payment terms pricing economics"
+      ],
+      "anchor": "law firm collections WIP receivables cash conversion"
+    },
+    {
+      "triggerRegex": "cost-to-serve|cost to serve|direct labor|overhead|contribution|margin",
+      "primary": [
+        "law firm matter profitability contribution margin cost to serve"
+      ],
+      "secondary": [
+        "law firm direct labor cost matter economics pricing"
+      ],
+      "anchor": "law firm contribution margin matter economics"
+    },
+    {
+      "triggerRegex": "client value|willingness|segment",
+      "primary": [
+        "law firm client value pricing willingness to pay realization"
+      ],
+      "secondary": [],
+      "anchor": "law firm client value pricing realization"
+    },
+    {
+      "triggerRegex": "post-matter|post matter|portfolio|practice group",
+      "primary": [
+        "law firm matter profitability post matter review benchmark"
+      ],
+      "secondary": [],
+      "anchor": "law firm pricing profitability"
+    }
+  ],
+  "schoolDataRelativePath": "data\\street-school.json"
+}
