@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "name": "EDGE-LITE",
+  "standardContextTokens": 8192,
+  "extendedContextTokens": 16384,
+  "contextSafetyReserveTokens": 2048,
+  "extendedTriggerTokens": 6500,
+  "maximumRequiredTokens": 14500,
+  "controllerDirectNoFirstChunkSeconds": 900,
+  "webResearchNoFirstChunkSeconds": 1200,
+  "controllerDirectChunkStallSeconds": 420,
+  "modelStartupTimeoutSeconds": 900,
+  "taskHardLimitFloorSeconds": 1200,
+  "taskHardLimitMaxSeconds": 3600,
+  "providerTimeoutSeconds": 4800,
+  "agentTimeoutSeconds": 5400,
+  "learnerMaxOutputTokens": 1536,
+  "judgeMaxOutputTokens": 1536,
+  "managerMaxOutputTokens": 2048,
+  "forceVulkan": false
+}

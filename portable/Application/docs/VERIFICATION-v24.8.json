@@ -1,0 +1,39 @@
+{
+  "releaseVersion": "24.8",
+  "certificationPackageRevision": "R3",
+  "buildEnvironment": {
+    "windowsPowerShell51Available": false,
+    "liveOpenClawOllamaCertificationPerformed": false
+  },
+  "offlineVerification": {
+    "directPythonUnittestFiles": 42,
+    "directPythonUnittestCases": 520,
+    "failedPythonUnittestCases": 0,
+    "v248DlrReliabilityChecks": 8,
+    "v248DlrReliabilityFailures": 0,
+    "v248ComprehensiveWebCertificationChecks": 8,
+    "v248ComprehensiveWebCertificationFailures": 0,
+    "v248WebRetirementConsistencyChecks": 6,
+    "v248WebRetirementConsistencyFailures": 0,
+    "packagedPythonCacheArtifactsBeforeManifest": 0
+  },
+  "r3WebRetirementConsistency": {
+    "legacyHotCompletedRowsPromotedBeforeDiscovery": true,
+    "sourceStatusCountsUnindexedHotBlocks": true,
+    "discoveryChecksHotHistoryAndFreshDurableIndex": true,
+    "selectedEvidenceRevalidatedBeforeInference": true,
+    "lateRetirementRaceBecomesSourceLimited": true,
+    "runtimeChaosCase": "legacy-hot-history-retirement-migration"
+  },
+  "comprehensiveWebCertification": {
+    "acceptedStreetArtifactChainRequired": true,
+    "exactSourceProvenanceRequired": true,
+    "independentJudgeArtifactRequired": true,
+    "acceptedKnowledgeDurabilityRequired": true,
+    "managerArtifactRequiredWhenDue": true,
+    "sourceLimitedOrRejectedCountsAsAcceptedCoverage": false,
+    "oneFileSupportBundleHandoff": true,
+    "passEvidencePrioritizedInSupportBundle": true
+  },
+  "status": "AUDIT_CANDIDATE_NATIVE_WINDOWS_LIVE_GATE_REQUIRED"
+}

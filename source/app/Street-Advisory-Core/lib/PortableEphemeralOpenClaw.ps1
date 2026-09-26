@@ -1,0 +1,384 @@
+# v25.3: OpenClaw is a disposable execution engine. StreetAdvisoryData remains
+# the durable intelligence/memory authority. The USB OpenClawState tree is used
+# only as a tiny configuration seed/legacy recovery source; live sessions run
+# from a short host-local directory and are deleted after owned services stop.
+
+function Get-StreetPortableEphemeralControlBuild {
+    return 'v25.9-F128'
+}
+
+function Get-StreetPortableShortHostRoot {
+    # v25.9: the stable work base is application-owned, but no single shared
+    # disposable session slot exists. Each launch gets its own short child leaf.
+    $localApp=[string]$env:LOCALAPPDATA
+    if([string]::IsNullOrWhiteSpace($localApp)){$localApp=[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)}
+    if([string]::IsNullOrWhiteSpace($localApp) -or -not(Test-Path -LiteralPath $localApp -PathType Container)){
+        throw 'PORTABLE_SHORT_HOST_ROOT_UNAVAILABLE: writable LocalAppData is required for disposable OpenClaw state.'
+    }
+    return [IO.Path]::GetFullPath((Join-Path $localApp 'StreetAdvisoryAI\work'))
+}
+
+function Get-StreetPortableEphemeralOpenClawSessionRoot {
+    # This is now a session *base*, not the active session itself.
+    return [IO.Path]::GetFullPath((Join-Path (Get-StreetPortableShortHostRoot) 'O'))
+}
+
+function Initialize-StreetPortableShortHostRoot {
+    $root=Get-StreetPortableShortHostRoot
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){New-Item -ItemType Directory -Path $root -Force -ErrorAction Stop|Out-Null}
+    [void](Assert-StreetNoReparsePointAncestors -Path $root -Description 'Street disposable OpenClaw work base')
+    $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
+    if(Test-Path -LiteralPath $sessionBase -PathType Leaf){throw ('EPHEMERAL_OPENCLAW_SESSION_BASE_IS_FILE: '+$sessionBase)}
+    if(-not(Test-Path -LiteralPath $sessionBase -PathType Container)){New-Item -ItemType Directory -Path $sessionBase -Force -ErrorAction Stop|Out-Null}
+    [void](Assert-StreetNoReparsePointAncestors -Path $sessionBase -Description 'Street disposable OpenClaw session base')
+    return $root
+}
+
+function Test-StreetPortableEphemeralSessionLeaf {
+    param([Parameter(Mandatory=$true)][string]$Path)
+    $leaf=Split-Path -Leaf ([IO.Path]::GetFullPath($Path))
+    return ($leaf -match '^s-[0-9a-fA-F]{8}$')
+}
+
+function Remove-StreetPortableEphemeralOpenClawTree {
+    param([Parameter(Mandatory=$true)][string]$LocalRoot)
+    $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
+    $candidate=[IO.Path]::GetFullPath($LocalRoot)
+    [void](Assert-StreetPathWithinRoot -Root $sessionBase -Path $candidate -Description 'disposable OpenClaw session')
+    if(-not(Test-StreetPortableEphemeralSessionLeaf -Path $candidate)){throw ('EPHEMERAL_OPENCLAW_PATH_IDENTITY_MISMATCH: '+$candidate)}
+    [void](Assert-StreetNoReparsePointPath -Root $sessionBase -Path $candidate -Description 'disposable OpenClaw session')
+    if(-not(Test-Path -LiteralPath $candidate -PathType Container)){return}
+
+    # OpenClaw/npm legitimately creates directory junctions/symlinks under generated
+    # npm, plugin-skills, and node_modules surfaces. The disposable session is an
+    # explicitly Street-owned throwaway tree, so delete those link objects without
+    # following them. Unknown links remain a hard failure. Validation of the complete
+    # no-follow traversal finishes before the first delete.
+    $queue=New-Object 'System.Collections.Generic.Queue[string]'
+    $queue.Enqueue($candidate)
+    $directories=New-Object 'System.Collections.Generic.List[string]'
+    $files=New-Object 'System.Collections.Generic.List[string]'
+    $links=New-Object 'System.Collections.Generic.List[object]'
+    while($queue.Count -gt 0){
+        $current=$queue.Dequeue()
+        foreach($item in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)){
+            $relative=([string]$item.FullName).Substring($candidate.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
+            if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){
+                $generatedRelative=$relative
+                if($generatedRelative.StartsWith('S/',[StringComparison]::OrdinalIgnoreCase)){$generatedRelative=$generatedRelative.Substring(2)}
+                if(-not(Test-StreetPortableGeneratedOpenClawReparseRelativePath -RelativePath $generatedRelative)){
+                    throw ('EPHEMERAL_OPENCLAW_UNEXPECTED_REPARSE: '+$item.FullName)
+                }
+                $links.Add($item)
+                continue
+            }
+            if($item.PSIsContainer){$directories.Add([string]$item.FullName);$queue.Enqueue([string]$item.FullName)}else{$files.Add([string]$item.FullName)}
+        }
+    }
+
+    foreach($link in @($links.ToArray())){
+        if([bool]$link.PSIsContainer){
+            if([IO.Directory]::Exists([string]$link.FullName)){[IO.Directory]::Delete([string]$link.FullName,$false)}
+        }else{
+            [void](Remove-StreetFileLongPathSafe -Path ([string]$link.FullName) -AllowMissing)
+        }
+    }
+    foreach($file in @($files.ToArray())){[void](Remove-StreetFileLongPathSafe -Path $file -AllowMissing)}
+    foreach($directory in @($directories.ToArray()|Sort-Object {$_.Length} -Descending)){
+        if([IO.Directory]::Exists($directory)){[IO.Directory]::Delete($directory,$false)}
+    }
+    if([IO.Directory]::Exists($candidate)){[IO.Directory]::Delete($candidate,$false)}
+    if(Test-Path -LiteralPath $candidate){throw ('EPHEMERAL_OPENCLAW_DELETE_FAILED: '+$candidate)}
+}
+
+function Get-StreetPortableOwnedEphemeralOpenClawSessionRoots {
+    param([Parameter(Mandatory=$true)]$Manifest)
+    $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
+    if(-not(Test-Path -LiteralPath $sessionBase -PathType Container)){return @()}
+    $roots=New-Object 'System.Collections.Generic.List[string]'
+    foreach($dir in @(Get-ChildItem -LiteralPath $sessionBase -Directory -Force -ErrorAction SilentlyContinue)){
+        $candidate=[IO.Path]::GetFullPath([string]$dir.FullName)
+        if(-not(Test-StreetPortableEphemeralSessionLeaf -Path $candidate)){continue}
+        $ownerPath=Join-Path $candidate 'owner.json'
+        if(-not(Test-Path -LiteralPath $ownerPath -PathType Leaf)){continue}
+        try{
+            $owner=Read-StreetJsonBounded -Path $ownerPath -MaximumBytes 65536 -Description 'disposable OpenClaw owner record'
+            if([int]$owner.schemaVersion -in @(2,3) -and [string]$owner.purpose -ceq 'street-disposable-openclaw' -and [string]$owner.portableInstanceId -ceq [string]$Manifest.portableInstanceId){$roots.Add($candidate)}
+        }catch{}
+    }
+    return @($roots.ToArray())
+}
+
+function Remove-StreetPortableAbandonedEphemeralOpenClawSessions {
+    param([Parameter(Mandatory=$true)]$Manifest)
+    [void](Initialize-StreetPortableShortHostRoot)
+    $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
+    $removed=0;$active=0;$preserved=0
+    foreach($dir in @(Get-ChildItem -LiteralPath $sessionBase -Directory -Force -ErrorAction SilentlyContinue)){
+        $candidate=[IO.Path]::GetFullPath([string]$dir.FullName)
+        if(-not(Test-StreetPortableEphemeralSessionLeaf -Path $candidate)){continue}
+        [void](Assert-StreetPathWithinRoot -Root $sessionBase -Path $candidate -Description 'current disposable OpenClaw session')
+        [void](Assert-StreetNoReparsePointAncestors -Path $candidate -Description 'current disposable OpenClaw session')
+        $ownerPath=Join-Path $candidate 'owner.json'
+        if(-not(Test-Path -LiteralPath $ownerPath -PathType Leaf)){
+            $items=@(Get-ChildItem -LiteralPath $candidate -Force -ErrorAction Stop)
+            if($items.Count -eq 0){[IO.Directory]::Delete($candidate,$false);$removed++}else{$preserved++}
+            continue
+        }
+        $owner=$null
+        try{$owner=Read-StreetJsonBounded -Path $ownerPath -MaximumBytes 65536 -Description 'current disposable OpenClaw owner record'}catch{$preserved++;continue}
+        if([int]$owner.schemaVersion -notin @(2,3) -or [string]$owner.purpose -cne 'street-disposable-openclaw' -or [string]$owner.portableInstanceId -cne [string]$Manifest.portableInstanceId){$preserved++;continue}
+        $pidValue=0;$ticks=[int64]0
+        if(-not[int]::TryParse([string]$owner.ownerPid,[ref]$pidValue) -or -not[int64]::TryParse([string]$owner.ownerStartTicks,[ref]$ticks)){$preserved++;continue}
+        $snap=Get-StreetProcessIdentitySnapshot -ProcessId $pidValue
+        if([bool]$snap.Alive -and [int64]$snap.StartTicks -eq $ticks){$active++;continue}
+        [void](Remove-StreetPortableEphemeralOpenClawTree -LocalRoot $candidate);$removed++
+    }
+    return [pscustomobject]@{Removed=$removed;Active=$active;Preserved=$preserved;SessionBase=$sessionBase}
+}
+
+function Start-StreetPortableEphemeralOpenClawSession {
+    param([Parameter(Mandatory=$true)][string]$PortableRoot,[Parameter(Mandatory=$true)]$Manifest)
+    $portable=[IO.Path]::GetFullPath($PortableRoot)
+    [void](Initialize-StreetPortableShortHostRoot)
+    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest)
+    $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
+    $launcher=Get-StreetProcessIdentitySnapshot -ProcessId $PID
+    if(-not[bool]$launcher.Alive){throw 'EPHEMERAL_OPENCLAW_OWNER_IDENTITY_UNAVAILABLE'}
+
+    $sessionId='';$localRoot=''
+    foreach($attempt in 1..8){
+        $sessionId=[guid]::NewGuid().ToString('N')
+        $localRoot=[IO.Path]::GetFullPath((Join-Path $sessionBase ('s-'+$sessionId.Substring(0,8))))
+        if(-not(Test-Path -LiteralPath $localRoot)){break}
+        $sessionId='';$localRoot=''
+    }
+    if([string]::IsNullOrWhiteSpace($sessionId)){throw 'EPHEMERAL_OPENCLAW_SESSION_NAME_EXHAUSTED'}
+    New-Item -ItemType Directory -Path $localRoot -ErrorAction Stop|Out-Null
+    [void](Assert-StreetNoReparsePointAncestors -Path $localRoot -Description 'disposable OpenClaw session root')
+    $ownerPath=Join-Path $localRoot 'owner.json'
+    $stateRoot=Join-Path $localRoot 'S'
+    $environmentRoot=Join-Path $localRoot 'E'
+
+    # Owner-first creation closes the mkdir/content-before-owner crash window.
+    Write-StreetJsonAtomic -Path $ownerPath -Object ([pscustomobject][ordered]@{
+        schemaVersion=3;purpose='street-disposable-openclaw';createdAt=(Get-Date).ToString('o');sessionId=$sessionId
+        portableInstanceId=[string]$Manifest.portableInstanceId;ownerPid=$PID;ownerStartTicks=[int64]$launcher.StartTicks
+        localRoot=$localRoot;stateRoot=$stateRoot;environmentRoot=$environmentRoot;sessionBase=$sessionBase;durableStateAuthority='StreetAdvisoryData'
+    }) -Depth 6 -Durable
+
+    try{
+        New-Item -ItemType Directory -Path $stateRoot -ErrorAction Stop|Out-Null
+        New-Item -ItemType Directory -Path $environmentRoot -ErrorAction Stop|Out-Null
+        $usbState=Join-Path $portable 'OpenClawState'
+        $sourceConfig=Join-Path $usbState 'openclaw.json'
+        if(-not(Test-Path -LiteralPath $sourceConfig -PathType Leaf)){throw ('EPHEMERAL_OPENCLAW_CONFIG_SEED_MISSING: '+$sourceConfig)}
+        $destinationConfig=Join-Path $stateRoot 'openclaw.json'
+        $bytes=[IO.File]::ReadAllBytes($sourceConfig)
+        Write-StreetBytesAtomic -Path $destinationConfig -Bytes $bytes
+        $expectedHash=Get-StreetPortableFileSha256 -Path $sourceConfig
+        $actualHash=Get-StreetPortableFileSha256 -Path $destinationConfig
+        if($expectedHash -cne $actualHash){throw 'EPHEMERAL_OPENCLAW_CONFIG_SEED_HASH_MISMATCH'}
+        return [pscustomobject][ordered]@{
+            SessionId=$sessionId;LocalRoot=$localRoot;StateRoot=$stateRoot;EnvironmentRoot=$environmentRoot
+            ConfigPath=$destinationConfig;UsbOpenClawRoot=$usbState;DurableStateAuthority='StreetAdvisoryData'
+        }
+    }catch{
+        $message=$_.Exception.Message
+        try{
+            if(Test-Path -LiteralPath $ownerPath -PathType Leaf){
+                $owned=Read-StreetJsonBounded -Path $ownerPath -MaximumBytes 65536 -Description 'failed disposable OpenClaw owner record'
+                if([string]$owned.sessionId -ceq $sessionId -and [int]$owned.ownerPid -eq $PID){[void](Remove-StreetPortableEphemeralOpenClawTree -LocalRoot $localRoot)}
+            }
+        }catch{}
+        throw $message
+    }
+}
+
+function Complete-StreetPortableEphemeralOpenClawSession {
+    param([Parameter(Mandatory=$true)]$Session,[Parameter(Mandatory=$true)]$Manifest)
+    $localRoot=[IO.Path]::GetFullPath([string]$Session.LocalRoot)
+    $ownerPath=Join-Path $localRoot 'owner.json'
+    if(-not(Test-Path -LiteralPath $ownerPath -PathType Leaf)){throw 'EPHEMERAL_OPENCLAW_OWNER_RECORD_MISSING'}
+    $owner=Read-StreetJsonBounded -Path $ownerPath -MaximumBytes 65536 -Description 'disposable OpenClaw owner record'
+    if([int]$owner.schemaVersion -notin @(2,3) -or [string]$owner.purpose -cne 'street-disposable-openclaw' -or [string]$owner.portableInstanceId -cne [string]$Manifest.portableInstanceId -or [string]$owner.sessionId -cne [string]$Session.SessionId){throw 'EPHEMERAL_OPENCLAW_COMPLETION_IDENTITY_MISMATCH'}
+    [void](Remove-StreetPortableEphemeralOpenClawTree -LocalRoot $localRoot)
+    return [pscustomobject]@{Completed=$true;SessionId=[string]$Session.SessionId;HostScratchRemoved=(-not (Test-Path -LiteralPath $localRoot));WorkBaseRetained=$true}
+}
+
+# Backward-compatible singular entrypoint used by older callers. It now scavenges
+# all provably abandoned per-run leaves instead of inspecting one shared slot.
+function Remove-StreetPortableAbandonedEphemeralOpenClawSession {
+    param([Parameter(Mandatory=$true)]$Manifest)
+    $result=Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest
+    return [pscustomobject]@{Removed=([int]$result.Removed -gt 0);Active=([int]$result.Active -gt 0);Detail=('removed='+[string]$result.Removed+'; active='+[string]$result.Active+'; preserved='+[string]$result.Preserved)}
+}
+
+function Clear-StreetPortableLegacyOpenClawTransientState {
+    param([Parameter(Mandatory=$true)][string]$PortableRoot)
+    # v25.3 no longer executes OpenClaw with its environment rooted on the USB,
+    # but older releases may have left transient files under OpenClawPortable.
+    # Remove only the exact legacy temp directory contents; config, runtime,
+    # provenance and any operator files elsewhere are never touched here.
+    $portable=[IO.Path]::GetFullPath($PortableRoot)
+    $environmentRoot=[IO.Path]::GetFullPath((Join-Path $portable 'OpenClawPortable'))
+    $temp=[IO.Path]::GetFullPath((Join-Path $environmentRoot 'data\temp'))
+    [void](Assert-StreetPathWithinRoot -Root $portable -Path $environmentRoot -Description 'legacy OpenClaw portable environment')
+    [void](Assert-StreetPathWithinRoot -Root $environmentRoot -Path $temp -Description 'legacy OpenClaw portable temp')
+    if(-not(Test-Path -LiteralPath $temp -PathType Container)){return [pscustomobject]@{Cleaned=$true;Removed=0;Temp=$temp}}
+    [void](Assert-StreetNoReparsePointAncestors -Path $temp -Description 'legacy OpenClaw portable temp')
+    $removed=0
+    foreach($item in @(Get-ChildItem -LiteralPath $temp -Force -ErrorAction Stop)){
+        if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('LEGACY_OPENCLAW_TEMP_REPARSE_REFUSED: '+$item.FullName)}
+        if($item.PSIsContainer){
+            [void](Assert-StreetSafeRecursiveDeleteTarget -ProtectedRoot $temp -Target $item.FullName -Description 'legacy OpenClaw temp cleanup')
+            [void](Remove-StreetDirectoryTreeLongPathSafe -ProtectedRoot $temp -Target $item.FullName -Description 'legacy OpenClaw temp cleanup')
+        }else{
+            [void](Remove-StreetFileLongPathSafe -Path $item.FullName)
+        }
+        $removed++
+    }
+    if(@(Get-ChildItem -LiteralPath $temp -Force -ErrorAction Stop).Count -ne 0){throw ('LEGACY_OPENCLAW_TEMP_CLEANUP_FAILED: '+$temp)}
+    return [pscustomobject]@{Cleaned=$true;Removed=$removed;Temp=$temp}
+}
+
+function Remove-StreetPortableLegacyShortHostRootIfEmpty {
+    param([Parameter(Mandatory=$true)]$Manifest)
+    $legacyRoot=Get-StreetPortableOpenClawF59LocalRoot -Manifest $Manifest
+    if(Test-Path -LiteralPath $legacyRoot -PathType Container){
+        [void](Assert-StreetNoReparsePointAncestors -Path $legacyRoot -Description 'legacy short OpenClaw host root')
+        if(@(Get-ChildItem -LiteralPath $legacyRoot -Force -ErrorAction Stop).Count -eq 0){[IO.Directory]::Delete($legacyRoot,$false)}
+    }
+    return (-not(Test-Path -LiteralPath $legacyRoot))
+}
+
+function Remove-StreetPortableV254DisposableOpenClawResidue {
+    param([Parameter(Mandatory=$true)]$Manifest)
+    $userHome=[string]$env:USERPROFILE
+    if([string]::IsNullOrWhiteSpace($userHome)){$userHome=[Environment]::GetFolderPath('UserProfile')}
+    if([string]::IsNullOrWhiteSpace($userHome)){return [pscustomobject]@{Removed=$false;Detail='user profile unavailable'}}
+    $legacyRoot=[IO.Path]::GetFullPath((Join-Path $userHome 'SA'))
+    $legacyMarker=Join-Path $legacyRoot '.street-owned.json'
+    $legacyLocal=Join-Path $legacyRoot 'O'
+    $legacyOwnerPath=Join-Path $legacyLocal 'owner.json'
+    if(-not(Test-Path -LiteralPath $legacyRoot -PathType Container)){return [pscustomobject]@{Removed=$false;Detail='legacy v25.4 short root absent'}}
+    [void](Assert-StreetNoReparsePointAncestors -Path $legacyRoot -Description 'legacy v25.4 disposable OpenClaw root')
+    $rootOwned=$false
+    if(Test-Path -LiteralPath $legacyMarker -PathType Leaf){
+        try{
+            $rootOwner=Read-StreetJsonBounded -Path $legacyMarker -MaximumBytes 65536 -Description 'legacy v25.4 short-root owner marker'
+            $rootOwned=([int]$rootOwner.schemaVersion -eq 1 -and [string]$rootOwner.purpose -ceq 'street-portable-short-host-root')
+        }catch{$rootOwned=$false}
+    }
+    $sessionOwned=$false;$sessionOwner=$null
+    if(Test-Path -LiteralPath $legacyOwnerPath -PathType Leaf){
+        try{
+            $sessionOwner=Read-StreetJsonBounded -Path $legacyOwnerPath -MaximumBytes 65536 -Description 'legacy v25.4 disposable OpenClaw owner record'
+            $sessionOwned=([int]$sessionOwner.schemaVersion -eq 1 -and [string]$sessionOwner.purpose -ceq 'street-disposable-openclaw' -and [string]$sessionOwner.portableInstanceId -ceq [string]$Manifest.portableInstanceId)
+        }catch{$sessionOwned=$false}
+    }
+    if(Test-Path -LiteralPath $legacyLocal -PathType Container){
+        if(-not($rootOwned -or $sessionOwned)){return [pscustomobject]@{Removed=$false;Detail='legacy SA\\O exists without provable Street ownership; preserved'}}
+        if($sessionOwned -and $null -ne $sessionOwner -and $null -ne $sessionOwner.PSObject.Properties['ownerPid'] -and $null -ne $sessionOwner.PSObject.Properties['ownerStartTicks']){
+            $snap=Get-StreetProcessIdentitySnapshot -ProcessId ([int]$sessionOwner.ownerPid)
+            if([bool]$snap.Alive -and [int64]$snap.StartTicks -eq [int64]$sessionOwner.ownerStartTicks){throw 'LEGACY_V254_DISPOSABLE_OPENCLAW_STILL_ACTIVE'}
+        }
+        [void](Assert-StreetSafeRecursiveDeleteTarget -ProtectedRoot $legacyRoot -Target $legacyLocal -Description 'legacy v25.4 disposable OpenClaw cleanup')
+        [void](Remove-StreetDirectoryTreeLongPathSafe -ProtectedRoot $legacyRoot -Target $legacyLocal -Description 'legacy v25.4 disposable OpenClaw cleanup')
+        if(Test-Path -LiteralPath $legacyLocal){throw ('LEGACY_V254_DISPOSABLE_OPENCLAW_DELETE_FAILED: '+$legacyLocal)}
+    }
+    if($rootOwned -and (Test-Path -LiteralPath $legacyMarker -PathType Leaf)){Remove-Item -LiteralPath $legacyMarker -Force -ErrorAction Stop}
+    if(Test-Path -LiteralPath $legacyRoot -PathType Container){
+        $remaining=@(Get-ChildItem -LiteralPath $legacyRoot -Force -ErrorAction Stop)
+        if($remaining.Count -eq 0){[IO.Directory]::Delete($legacyRoot,$false)}
+    }
+    return [pscustomobject]@{Removed=$true;Detail='retired v25.4 SA\\O disposable state cleaned when Street ownership was proven'}
+}
+
+function Remove-StreetPortableV256SadvResidue {
+    param([Parameter(Mandatory=$true)]$Manifest)
+    $userHome=[string]$env:USERPROFILE
+    if([string]::IsNullOrWhiteSpace($userHome)){$userHome=[Environment]::GetFolderPath('UserProfile')}
+    if([string]::IsNullOrWhiteSpace($userHome)){return [pscustomobject]@{Removed=$false;Owned=$false;Detail='user profile unavailable'}}
+    $legacyRoot=[IO.Path]::GetFullPath((Join-Path $userHome 'SADV'))
+    $legacyMarker=Join-Path $legacyRoot '.street-owned.json'
+    $legacyLocal=Join-Path $legacyRoot 'O'
+    $legacyOwnerPath=Join-Path $legacyLocal 'owner.json'
+    if(-not(Test-Path -LiteralPath $legacyRoot -PathType Container)){return [pscustomobject]@{Removed=$false;Owned=$false;Detail='retired SADV root absent'}}
+    [void](Assert-StreetNoReparsePointAncestors -Path $legacyRoot -Description 'retired SADV disposable OpenClaw root')
+    $rootOwned=$false;$sessionOwned=$false;$sessionOwner=$null
+    if(Test-Path -LiteralPath $legacyMarker -PathType Leaf){
+        try{$rootOwner=Read-StreetJsonBounded -Path $legacyMarker -MaximumBytes 65536 -Description 'retired SADV root owner';$rootOwned=([int]$rootOwner.schemaVersion -eq 1 -and [string]$rootOwner.purpose -ceq 'street-portable-short-host-root')}catch{}
+    }
+    if(Test-Path -LiteralPath $legacyOwnerPath -PathType Leaf){
+        try{$sessionOwner=Read-StreetJsonBounded -Path $legacyOwnerPath -MaximumBytes 65536 -Description 'retired SADV session owner';$sessionOwned=([int]$sessionOwner.schemaVersion -in @(1,2) -and [string]$sessionOwner.purpose -ceq 'street-disposable-openclaw' -and [string]$sessionOwner.portableInstanceId -ceq [string]$Manifest.portableInstanceId)}catch{}
+    }
+    if(-not($rootOwned -or $sessionOwned)){return [pscustomobject]@{Removed=$false;Owned=$false;Detail='retired SADV exists without provable Street ownership; preserved and ignored by current runtime'}}
+    if($sessionOwned -and $null -ne $sessionOwner -and $null -ne $sessionOwner.PSObject.Properties['ownerPid'] -and $null -ne $sessionOwner.PSObject.Properties['ownerStartTicks']){
+        $snap=Get-StreetProcessIdentitySnapshot -ProcessId ([int]$sessionOwner.ownerPid)
+        if([bool]$snap.Alive -and [int64]$snap.StartTicks -eq [int64]$sessionOwner.ownerStartTicks){throw 'RETIRED_SADV_DISPOSABLE_OPENCLAW_STILL_ACTIVE'}
+    }
+    if(Test-Path -LiteralPath $legacyLocal -PathType Container){
+        [void](Assert-StreetSafeRecursiveDeleteTarget -ProtectedRoot $legacyRoot -Target $legacyLocal -Description 'retired SADV disposable OpenClaw cleanup')
+        [void](Remove-StreetDirectoryTreeLongPathSafe -ProtectedRoot $legacyRoot -Target $legacyLocal -Description 'retired SADV disposable OpenClaw cleanup')
+    }
+    if($rootOwned -and (Test-Path -LiteralPath $legacyMarker -PathType Leaf)){Remove-Item -LiteralPath $legacyMarker -Force -ErrorAction Stop}
+    if(Test-Path -LiteralPath $legacyRoot -PathType Container){
+        $remaining=@(Get-ChildItem -LiteralPath $legacyRoot -Force -ErrorAction Stop)
+        if($remaining.Count -eq 0){[IO.Directory]::Delete($legacyRoot,$false)}
+    }
+    return [pscustomobject]@{Removed=$true;Owned=$true;Detail='retired SADV state cleaned after Street ownership was proven'}
+}
+
+function Resolve-StreetPortableLegacyOpenClawCacheForDisposableMode {
+    param([Parameter(Mandatory=$true)][string]$PortableRoot,[Parameter(Mandatory=$true)]$Manifest)
+    # v25.3+ supersedes legacy whole-state OpenClaw caches. Preserve only their config
+    # seed for forensic/manual recovery, then remove the dead same-host cache. Street
+    # knowledge is not stored here and is therefore never discarded by this migration.
+    # v25.9 uses LocalAppData\StreetAdvisoryAI\work\O for current disposable
+    # state. Retired SA/SADV roots are cleanup-only and can never block current startup.
+    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSession -Manifest $Manifest)
+    [void](Remove-StreetPortableV254DisposableOpenClawResidue -Manifest $Manifest)
+    [void](Remove-StreetPortableV256SadvResidue -Manifest $Manifest)
+    [void](Clear-StreetPortableLegacyOpenClawTransientState -PortableRoot $PortableRoot)
+    [void](Remove-StreetPortableLegacyShortHostRootIfEmpty -Manifest $Manifest)
+    $active=Read-StreetPortableOpenClawLocalActiveMarker -PortableRoot $PortableRoot
+    if($null -eq $active){
+        [void](Repair-StreetPortableInterruptedOpenClawCommit -PortableRoot $PortableRoot -Manifest $Manifest)
+        [void](Remove-StreetPortableAbandonedOpenClawCaches -PortableRoot $PortableRoot -Manifest $Manifest)
+        [void](Remove-StreetPortableLegacyShortHostRootIfEmpty -Manifest $Manifest)
+        return [pscustomobject]@{Resolved=$true;LegacyCachePresent=$false;Detail='No legacy whole-state OpenClaw cache marker exists.'}
+    }
+    if([string]$active.portableInstanceId -cne [string]$Manifest.portableInstanceId){throw 'LEGACY_OPENCLAW_CACHE_IDENTITY_MISMATCH'}
+    $activePath=Get-StreetPortableOpenClawLocalActivePath -PortableRoot $PortableRoot
+    if([string]$active.hostName -cne [Environment]::MachineName){
+        # A cache on another computer is no longer authority in v25.3. Remove only the
+        # USB marker; that other computer can scavenge its own host-local cache later.
+        Remove-Item -LiteralPath $activePath -Force -ErrorAction Stop
+        [void](Remove-StreetPortableLegacyShortHostRootIfEmpty -Manifest $Manifest)
+        return [pscustomobject]@{Resolved=$true;LegacyCachePresent=$true;Detail=('Superseded legacy cache marker from prior host '+[string]$active.hostName+'; no host data was copied.')}
+    }
+    $owner=Get-StreetProcessIdentitySnapshot -ProcessId ([int]$active.ownerPid)
+    if([bool]$owner.Alive -and [int64]$owner.StartTicks -eq [int64]$active.ownerStartTicks){throw 'LEGACY_OPENCLAW_CACHE_STILL_ACTIVE'}
+    $localRoot=[IO.Path]::GetFullPath([string]$active.localRoot)
+    [void](Assert-StreetPortableOpenClawLocalCacheIdentity -Manifest $Manifest -LocalRoot $localRoot -SessionId ([string]$active.sessionId) -RequireOwnerRecord)
+    $stateRoot=[IO.Path]::GetFullPath([string]$active.openClawRoot)
+    [void](Assert-StreetPathWithinRoot -Root $localRoot -Path $stateRoot -Description 'legacy OpenClaw state')
+
+    $backupRoot=Join-Path ([IO.Path]::GetFullPath($PortableRoot)) 'OpenClawBackup\LegacyConfig'
+    New-Item -ItemType Directory -Path $backupRoot -Force -ErrorAction Stop|Out-Null
+    $leaf=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+([string]$active.sessionId).Substring(0,[Math]::Min(8,([string]$active.sessionId).Length))
+    $backupDir=Join-Path $backupRoot $leaf;New-Item -ItemType Directory -Path $backupDir -ErrorAction Stop|Out-Null
+    $sourceConfig=Join-Path $stateRoot 'openclaw.json'
+    $backupConfig=Join-Path $backupDir 'openclaw.json'
+    if(Test-Path -LiteralPath $sourceConfig -PathType Leaf){
+        Write-StreetBytesAtomic -Path $backupConfig -Bytes ([IO.File]::ReadAllBytes($sourceConfig))
+        if((Get-StreetPortableFileSha256 -Path $backupConfig) -cne (Get-StreetPortableFileSha256 -Path $sourceConfig)){throw 'LEGACY_OPENCLAW_CONFIG_BACKUP_HASH_MISMATCH'}
+    }
+    Write-StreetJsonAtomic -Path (Join-Path $backupDir 'MIGRATION.json') -Object ([pscustomobject][ordered]@{schemaVersion=1;migratedAt=(Get-Date).ToString('o');portableInstanceId=[string]$Manifest.portableInstanceId;sessionId=[string]$active.sessionId;policy='v25.3-disposable-openclaw';streetMemoryPreserved=$true;legacyOpenClawStateDiscarded=$true}) -Depth 6 -Durable
+    [void](Remove-StreetPortableOpenClawLocalCacheTreeNoFollow -LocalRoot $localRoot -Description 'v25.3 superseded legacy OpenClaw cache')
+    if(Test-Path -LiteralPath $localRoot){throw 'LEGACY_OPENCLAW_CACHE_DELETE_FAILED'}
+    Remove-Item -LiteralPath $activePath -Force -ErrorAction Stop
+    [void](Remove-StreetPortableLegacyShortHostRootIfEmpty -Manifest $Manifest)
+    return [pscustomobject]@{Resolved=$true;LegacyCachePresent=$true;Backup=$backupDir;Detail='Legacy whole-state OpenClaw cache superseded; config-only recovery copy preserved, cache deleted, Street memory untouched.'}
+}

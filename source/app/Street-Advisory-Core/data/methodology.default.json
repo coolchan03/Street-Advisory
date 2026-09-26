@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "name": "Street Advisory Methodology",
+  "purpose": "Turn bounded evidence into reviewed, actionable law-firm pricing and profitability advice while preserving provenance, uncertainty, deterministic arithmetic, and outcome feedback.",
+  "sourceTypes": [
+    "firm-financial-data",
+    "client-feedback",
+    "operator-feedback",
+    "market-trend",
+    "industry-report",
+    "web-source",
+    "pdf-source",
+    "firm-outcome"
+  ],
+  "stages": [
+    {
+      "id": "scope",
+      "name": "Scope the decision",
+      "controllerGate": "Define the concrete decision, economic objective, time horizon, required facts, and material unknowns before analysis."
+    },
+    {
+      "id": "collect",
+      "name": "Collect relevant evidence",
+      "controllerGate": "Use only relevant source classes that are actually available; never invent client feedback, market data, benchmarks, or firm outcomes merely to satisfy source diversity."
+    },
+    {
+      "id": "standardize",
+      "name": "Standardize and preserve provenance",
+      "controllerGate": "Normalize source type, source identity, as-of date, limitation, confidence, and preserved source location. Keep supplied facts distinct from inference."
+    },
+    {
+      "id": "compute",
+      "name": "Compute deterministic economics",
+      "controllerGate": "Controller-owned arithmetic calculates supported finance metrics. Missing operands remain unknown and partial aggregates never masquerade as complete totals."
+    },
+    {
+      "id": "analyze",
+      "name": "Analyze the decision",
+      "controllerGate": "Explain current state, drivers, trade-offs, constraints, scenarios, uncertainty, and financial implications. Scale conclusions to evidence strength."
+    },
+    {
+      "id": "review",
+      "name": "Independent review and management",
+      "controllerGate": "Judge reviews truth, source quality, and objective fit. Manager reviews chain quality and systemic/repeated issues. Ambiguous routes fail closed."
+    },
+    {
+      "id": "report",
+      "name": "Produce an actionable brief",
+      "controllerGate": "Report the executive summary, decision snapshot, financial impact, evidence matrix, explicit actions, ownership/timing placeholders, success measures, and uncertainty."
+    },
+    {
+      "id": "feedback",
+      "name": "Capture feedback and outcomes",
+      "controllerGate": "Link client/operator feedback and observed outcomes to a report ID with provenance. Feedback is evidence, not automatic truth or knowledge."
+    },
+    {
+      "id": "improve",
+      "name": "Continuously improve",
+      "controllerGate": "Manager may use repeated reviewed outcomes to propose PROMOTE, TRIAL, RETAIN_CURRENT, or RETIRE coaching. Durable state remains controller-managed and reversible."
+    }
+  ],
+  "reportRequirements": [
+    "executive-summary",
+    "decision-snapshot",
+    "financial-impact-when-supported",
+    "evidence-matrix",
+    "action-plan",
+    "uncertainty-and-limits",
+    "feedback-report-id"
+  ],
+  "truthBoundary": {
+    "controllerOwnsArithmetic": true,
+    "missingEvidenceRemainsUnknown": true,
+    "rawFeedbackNeverAutoPromotes": true,
+    "syntheticPracticeNeverBecomesMarketEvidence": true,
+    "actionsMustBeTraceableToReviewedFinding": true
+  }
+}

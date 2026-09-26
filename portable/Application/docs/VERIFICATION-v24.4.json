@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "releaseVersion": "24.4",
+  "status": "AUDIT_CANDIDATE_NATIVE_WINDOWS_LIVE_GATE_REQUIRED",
+  "verifiedAtUtc": "2026-09-08T13:32:47Z",
+  "productionEvidenceThatTriggeredRepair": {
+    "sourceRelease": "24.2",
+    "workflow": "Dashboard option 2 / WebOnly",
+    "observedIssues": [
+      "routing-only Judge completion transport failures caused repeated preserved Judge attempts",
+      "WEB_SEARCH_INFRASTRUCTURE was collapsed into UNKNOWN_BOUNDED by the parent controller",
+      "post-repair substantive rejection was collapsed into UNKNOWN_BOUNDED and could trigger a repeat full web cycle",
+      "SOURCE_POOL_EXHAUSTED already rotated safely and was intentionally preserved"
+    ]
+  },
+  "offline": {
+    "pythonRegressionEntrypointsExpected": 46,
+    "pythonRegressionEntrypointsPassed": 46,
+    "pythonRegressionEntrypointsFailed": 0,
+    "bytecodeFilesAfterRegression": 0,
+    "sourceParse": {
+      "pythonFilesParsed": 56,
+      "failed": 0
+    },
+    "jsonParse": {
+      "jsonFilesParsed": 16,
+      "failed": 0
+    },
+    "shellSyntax": {
+      "shellFilesChecked": 5,
+      "failed": 0
+    },
+    "batLineEndings": {
+      "batFilesChecked": 7,
+      "failed": 0,
+      "required": "CRLF"
+    },
+    "packageCleanliness": {
+      "junkArtifactsExpected": 0,
+      "duplicateByteIdenticalPayloadsExpected": 0,
+      "zeroByteFilesExpected": 0,
+      "hardcodedWindowsUserPathsExpected": 0
+    },
+    "manifest": {
+      "payloadFilesExpected": 207,
+      "verification": "filled and rechecked after package freeze"
+    },
+    "sha256Inventory": {
+      "entriesExpected": 207,
+      "verification": "filled and rechecked after package freeze"
+    },
+    "txtTransport": {
+      "performedAfterPackageFreeze": true,
+      "resultRecordedOutsidePackage": true
+    }
+  },
+  "repairGuards": {
+    "judgeRoutingTransportFailClosedRevise": true,
+    "managerRoutingTransportFailClosedFail": true,
+    "structuredWebOutcomeClass": true,
+    "semanticRejectRotateWithoutFailureStreak": true,
+    "boundedPerQuestionInfrastructureRetry": true,
+    "sourceLimitedEvidenceGateUnchanged": true,
+    "managedWebSafeNoncommitInconclusiveWarn": true,
+    "focusedOperatorIncludesV244Suite": true,
+    "v243WindowsOvernightRepairsRetained": true
+  },
+  "nativeWindows": {
+    "executedForV244": false,
+    "reason": "This build environment cannot execute the user's Windows PowerShell/OpenClaw/Ollama stack; production v24.2 logs are defect evidence, not v24.4 certification.",
+    "focusedOperatorPythonSuitesPackaged": 15,
+    "focusedEvolutionCasesPackaged": 31,
+    "focusedAuditCasesPackaged": 29,
+    "requiredNext": [
+      "TEST-STREET-FOCUSED.bat",
+      "one ordinary reviewed dashboard option-2 WebOnly cycle",
+      "F and D",
+      "T broad system test",
+      "a fresh RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat run"
+    ]
+  },
+  "liveV244": {
+    "openClawWebExecuted": false,
+    "ollamaInferenceExecuted": false,
+    "exactManagedWebOnlyExecuted": false,
+    "overnightLiveExamExecuted": false,
+    "physicalUsbRelocationExecuted": false,
+    "physicalRaspberryPiExecuted": false,
+    "powerLossRebootExecuted": false
+  }
+}

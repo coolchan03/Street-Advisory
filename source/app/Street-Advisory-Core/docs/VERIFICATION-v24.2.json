@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "releaseVersion": "24.2",
+  "status": "OFFLINE_VERIFIED_WINDOWS_NATIVE_AND_LIVE_PENDING",
+  "verifiedAtUtc": "2026-09-08T01:37:08Z",
+  "offline": {
+    "pythonRegressionEntrypointsExpected": 44,
+    "pythonRegressionEntrypointsPassed": 44,
+    "pythonRegressionEntrypointsFailed": 0,
+    "bytecodeFilesAfterRegression": 0,
+    "sourceParse": {
+      "pythonFilesParsed": 54,
+      "failed": 0
+    },
+    "jsonParse": {
+      "jsonFilesParsed": 14,
+      "failed": 0
+    },
+    "shellSyntax": {
+      "shellFilesChecked": 5,
+      "failed": 0
+    },
+    "batLineEndings": {
+      "batFilesChecked": 7,
+      "failed": 0,
+      "required": "CRLF"
+    },
+    "packageCleanliness": {
+      "junkArtifactsExpected": 0,
+      "duplicateByteIdenticalPayloadsExpected": 0,
+      "zeroByteFilesExpected": 0,
+      "hardcodedWindowsUserPathsExpected": 0
+    },
+    "manifest": {
+      "payloadFilesExpected": 199,
+      "verification": "every manifest SHA-256 must match after package freeze"
+    },
+    "sha256Inventory": {
+      "entriesExpected": 199,
+      "verification": "every payload byte must match after package freeze"
+    },
+    "txtTransport": {
+      "performedAfterPackageFreeze": true,
+      "resultRecordedOutsidePackage": true
+    }
+  },
+  "nativeWindows": {
+    "executed": false,
+    "reason": "Windows PowerShell 5.1 / PowerShell 7 on the Windows target is not available in the build environment.",
+    "focusedEvolutionCasesPackaged": 29,
+    "focusedAuditCasesPackaged": 29,
+    "requiredNext": [
+      "TEST-STREET-FOCUSED.bat",
+      "one ordinary reviewed dashboard option-2 WebOnly cycle",
+      "F and D",
+      "T broad system test",
+      "RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat"
+    ]
+  },
+  "live": {
+    "openClawWebExecuted": false,
+    "ollamaInferenceExecuted": false,
+    "exactManagedWebOnlyExecuted": false,
+    "overnightLiveExamExecuted": false,
+    "physicalUsbRelocationExecuted": false,
+    "physicalRaspberryPiExecuted": false,
+    "powerLossRebootExecuted": false
+  },
+  "overnightCoverage": {
+    "exactManagedWebOnlyRequired": true,
+    "coverageLedgerRequiredForPass": true,
+    "supportBundleIncludesControllerCrashEvidence": true,
+    "resumeEvidenceFingerprintBound": true,
+    "selectedExternalStagesRerunFreshOnResume": true,
+    "ordinaryStageFailuresAreContained": true
+  }
+}

@@ -1,0 +1,1403 @@
+{
+  "packageName": "Street-Advisory-Windows-v25.1-FINAL-CANDIDATE-F6-PORTABLE",
+  "version": "25.1",
+  "certificationPackageRevision": "FINAL-CANDIDATE-F6-PORTABLE",
+  "standalone": true,
+  "requiresPriorStreetAdvisoryPackage": false,
+  "auditStatus": "FINAL_CANDIDATE_F6_PORTABLE_ARGUMENT_FORWARDING_REPAIR_OFFLINE_AUDIT_GREEN_TARGET_WINDOWS_USB_PENDING",
+  "payloadFileCount": 278,
+  "package": "Street-Advisory-Windows-v25.1-FINAL-CANDIDATE-F6-PORTABLE",
+  "revision": "FINAL-CANDIDATE-F6-PORTABLE",
+  "files": [
+    {
+      "path": ".github\\workflows\\native-release-gate.yml",
+      "size": 1320,
+      "sha256": "029174761b110ffd4b826fcd543212a0582b4180fc6788ba661a049a3703234c"
+    },
+    {
+      "path": "agent-guides\\CAINE-MANAGER-REVIEW.md",
+      "size": 2919,
+      "sha256": "c55621f051b86649bf354c98223209b23c5f0057646ed3cb29c018650c89c986"
+    },
+    {
+      "path": "agent-guides\\LOUIS-LOGIC-SOURCE-AUDIT.md",
+      "size": 3063,
+      "sha256": "9ca4efa55529e7754eaaad721e29e535cd87909e0b3f8b936c836456f0bcd900"
+    },
+    {
+      "path": "agent-guides\\STREET-METHODOLOGY.md",
+      "size": 2364,
+      "sha256": "8cf2a5b4c3af0e3fec1fee72585fac3fc29263eb5fa14d8e85e5b38c3b25a235"
+    },
+    {
+      "path": "agent-guides\\STREET-PDF-STUDY.md",
+      "size": 2815,
+      "sha256": "b12bfd474857c497b0ab3b901eae9e90b4eaa2af0328ac587bd5191b6906c7c9"
+    },
+    {
+      "path": "agent-guides\\STREET-STRUCTURED-DATA.md",
+      "size": 1829,
+      "sha256": "222f0bc97edab09737a0fe49f39fad790ac067db20d43b0d8f2b7707046ed7e4"
+    },
+    {
+      "path": "agent-guides\\STREET-WEB-RESEARCH.md",
+      "size": 4238,
+      "sha256": "ce78c61519f56ac1172cc77f9da2628b7795a147f23d1048d9afee145bd4ae29"
+    },
+    {
+      "path": "agent-skills\\caine\\street-advisory-proactive\\SKILL.md",
+      "size": 3097,
+      "sha256": "dce79b110ac406e2985be06ce3897f5923e4e8cf8ebf8366aa3063270ab752a1"
+    },
+    {
+      "path": "agent-skills\\caine\\street-advisory-self-improving\\SKILL.md",
+      "size": 1475,
+      "sha256": "dc391b63c79b935314da245aea2f3321bc4c0d6421629e79ebf3474f639ff291"
+    },
+    {
+      "path": "agent-skills\\louis\\street-advisory-peer-review\\SKILL.md",
+      "size": 3218,
+      "sha256": "97a382c95e257db9f54e72396b6f055f35c02605f1b001c409972f1315853e53"
+    },
+    {
+      "path": "agent-skills\\street\\street-advisory-research\\SKILL.md",
+      "size": 3314,
+      "sha256": "1f88ecb0ce895a30176b0b5b81d04bcb49603b3595886736148ad6962c5759c8"
+    },
+    {
+      "path": "CHECK-STREET-RUNTIME.ps1",
+      "size": 26627,
+      "sha256": "9972ba47572b2ff419c4c45f4aa1766401c3edcff837b7791d1c6f727a38a6b0"
+    },
+    {
+      "path": "CLEAN-STREET-OLD-JUNK.ps1",
+      "size": 30473,
+      "sha256": "545cbb1fc8b3b2c8479aff99db9936ff2dae86c99e79752cec9681aa6968afea"
+    },
+    {
+      "path": "COLLECT-STREET-DIAGNOSTICS.ps1",
+      "size": 23910,
+      "sha256": "9261f9f4a743124e7d9a8d32a6705a43e241441ac2f9cdb5c6fd2424b03ffe65"
+    },
+    {
+      "path": "data\\cleanup-policy.json",
+      "size": 250,
+      "sha256": "0e5a67e494027a3de9c99954e4fa4fb8e02ab67ff4e4ff961b4570f3972cc9b5"
+    },
+    {
+      "path": "data\\learner-profile.default.json",
+      "size": 413,
+      "sha256": "63e5230ffb0ea3f56f4625c571f8941bf2e2b3cff9ed0f946a62a97b37a69cab"
+    },
+    {
+      "path": "data\\methodology.default.json",
+      "size": 3276,
+      "sha256": "c8c894922963e9f0b730d6ce5af056c2917a939db1d73a4b7ba461ca9ada7169"
+    },
+    {
+      "path": "data\\model-profile.default.json",
+      "size": 262,
+      "sha256": "bab904c13719717f0859603dc65bc519dc6a4f5513a7df54e6b435176a7ef617"
+    },
+    {
+      "path": "data\\model-profile.edge-lite.json",
+      "size": 267,
+      "sha256": "6c6863a48007f5737369737ac522f54d6df1ae8f4286b5763ba808436e83f7ba"
+    },
+    {
+      "path": "data\\objectives\\law-firm-pricing-profitability\\objective.json",
+      "size": 155941,
+      "sha256": "ce3ce9a09707bad9bde84e5cd464e49c644ef52b02e3d2ccab2a18e64445dee4"
+    },
+    {
+      "path": "data\\platform-profiles\\edge-lite.json",
+      "size": 650,
+      "sha256": "61c151dfcec0d8aeb9ffd100341b39689f1667d8f079f3dcf7f7326a6807aeec"
+    },
+    {
+      "path": "data\\street-school.json",
+      "size": 135171,
+      "sha256": "0567bfc0102c768f73d26c0a076998461166f70abc3f5ee24344ef340f7646af"
+    },
+    {
+      "path": "docs\\AUDIT-v22.9.md",
+      "size": 21238,
+      "sha256": "559a453b590d69e92994fdc9e57a2771d30d1af24cfbfc6ab617e0079af3e171"
+    },
+    {
+      "path": "docs\\AUDIT-v23.0.md",
+      "size": 4912,
+      "sha256": "605577258ddf2defa4a3bebb5394de1ab82ee70cc22315200633c791091c4d56"
+    },
+    {
+      "path": "docs\\AUDIT-v24.0.md",
+      "size": 5546,
+      "sha256": "a6de9803d4b5885e0156b8840fc0dadf354a0763acb7756907e91a04e26c3826"
+    },
+    {
+      "path": "docs\\AUDIT-v24.1.md",
+      "size": 8871,
+      "sha256": "d4c1ebb1db8cc1a86c6d84715329a1d2dd82e6c61a17cbdeb47aaa61279b0c69"
+    },
+    {
+      "path": "docs\\AUDIT-v24.2.md",
+      "size": 8735,
+      "sha256": "3bc0fb8b068b2bd3470c10a6404a2cedcf9b3240d74f6e92cfc0e496af67cb2e"
+    },
+    {
+      "path": "docs\\AUDIT-v24.3.md",
+      "size": 9115,
+      "sha256": "208415eb9f01fd566d8607aa884dd177c7ebba79a52203eb813dcb9379b5a79f"
+    },
+    {
+      "path": "docs\\AUDIT-v24.4.md",
+      "size": 9306,
+      "sha256": "8c558a46d61f6a6e394146af80b54d769f99de741e941813efa5c28096e14db2"
+    },
+    {
+      "path": "docs\\AUDIT-v24.5.md",
+      "size": 9017,
+      "sha256": "4d847c7e7c2144ca6b3991325a008dc760a151b1da4daaf51d5e99655a836c5e"
+    },
+    {
+      "path": "docs\\AUDIT-v24.6.md",
+      "size": 9486,
+      "sha256": "482fdbbd427d4233544e8cbd117ef486ada8b66b44df2bec715c31a649c48ce3"
+    },
+    {
+      "path": "docs\\AUDIT-v24.7.md",
+      "size": 5891,
+      "sha256": "caaf8b46bbe801d899f40fb1932d538ee23a4522def71244a5a8ab0a62770864"
+    },
+    {
+      "path": "docs\\AUDIT-v24.8.md",
+      "size": 5955,
+      "sha256": "269d90771916003dbf304901a10cfbaa8ca83a68ca5d0003f097959a39ce29b6"
+    },
+    {
+      "path": "docs\\AUDIT-v24.9.md",
+      "size": 7756,
+      "sha256": "f5acf07ee5b387da9c076a5c4b2a8f9550ff1a861d18b6f415e395c14eb9db3f"
+    },
+    {
+      "path": "docs\\AUDIT-v25.0.md",
+      "size": 19105,
+      "sha256": "778ca970b0977a2946b75e1303de8d28671dc500add2aee45c09b0492294d669"
+    },
+    {
+      "path": "docs\\AUDIT-v25.1.md",
+      "size": 19986,
+      "sha256": "81285935ad066649e3cb6959493b8c04b6b2680ad211d9e8e56e60a6459c3e5a"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v22.9.md",
+      "size": 5382,
+      "sha256": "176a25edf81db8dc96aea595739c254df7e4b414603d6a646ecb2a97f623b6e3"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v23.0.md",
+      "size": 2054,
+      "sha256": "ee75e67709238c6632b3107fa16013a4d96782b640ee41b26e46d3651b0bb14d"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.0.md",
+      "size": 2411,
+      "sha256": "b98fc536c4e652ebfd6b87a2e9626ead6f8be6c11372ea05ad679ecf02cab52b"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.1.md",
+      "size": 3859,
+      "sha256": "0b0d3d5dc17d4cb90b78614d231e6e7053767a291ec0f476aee75001f046ea89"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.2.md",
+      "size": 4885,
+      "sha256": "20635c221ceba8ab6a24bfb453f1b8cc09068d79afdd89b7fccd7049f9e3823c"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.3.md",
+      "size": 6086,
+      "sha256": "5be4e4c8576e261cb4917ac8619c0fd20672e98c361e0c152cb0340cc6f39f26"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.4.md",
+      "size": 5705,
+      "sha256": "8e2f9b221017c2054b6e6252ed75113b80f7e8e1c9ad7303247aa9c798b06f8d"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.5.md",
+      "size": 6204,
+      "sha256": "3a3e559b8bc0e8a4003313fc5cd4e0a9438b60d05c079c12acc68381609254b7"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.6.md",
+      "size": 6644,
+      "sha256": "92703b7adcea5b43106aea63d9c7712facbcb9b43b6f0ec4a310ae60e8cf440e"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.7.md",
+      "size": 3596,
+      "sha256": "1f729576a97057d1b18db25fcbdb136a3e3c4937f2ce678046e9a27e91ef611f"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.8.md",
+      "size": 4033,
+      "sha256": "4720eae8a085f07d3005bc1fb824d9c34ad1335cf800d7b8b5cb378cbc0655c4"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v24.9.md",
+      "size": 3604,
+      "sha256": "8d3e0d2381b1002e144bc524c4c0276016aeb7d1059e3d663028307b9f93f9c4"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v25.0.md",
+      "size": 11165,
+      "sha256": "ee6dd126697b0263770c25b021cddb6388590dc241b60fc2fc287beb8e71c209"
+    },
+    {
+      "path": "docs\\FEATURE-COVERAGE-v25.1.md",
+      "size": 7769,
+      "sha256": "4f370a76b8bf677361944bcdfec147ddd82dd9ddd1c7d16fd4a42f265c927a86"
+    },
+    {
+      "path": "docs\\PRACTICAL-QUESTION-BANK.md",
+      "size": 106607,
+      "sha256": "f5281c3834941c5e49d67f6b1dfb7239b3f7f4791a69c1c879768a87863b39df"
+    },
+    {
+      "path": "docs\\VERIFICATION-v22.9.json",
+      "size": 6490,
+      "sha256": "98ed8d893d83373808e6b1773179973975dc4b3570b5a4690029159d568c2a32"
+    },
+    {
+      "path": "docs\\VERIFICATION-v23.0.json",
+      "size": 5861,
+      "sha256": "eba9de6672f957440e1fd04557edbbc045f9b2437ed3890c1694ff1745dd06a3"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.0.json",
+      "size": 1616,
+      "sha256": "0f34d145bf45f9b42e0d6d6437af1e35f3ea160bdba1114f327bde5cce9f7f15"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.1.json",
+      "size": 1658,
+      "sha256": "7fb0d5c8d4952bb3c1952e994690170a568dcef6c137141dc960e626480a5a45"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.2.json",
+      "size": 2354,
+      "sha256": "9c5746898bfe2c9ec9cf86722d2ca1600839edd9be64ce57d8f6b4513cd1f684"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.3.json",
+      "size": 3239,
+      "sha256": "2309972a941796d513c5b3ad1cace33f3c36066b70a489d240bd096b6f77d868"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.4.json",
+      "size": 3165,
+      "sha256": "dd57782858bd74eea8806616907e97c5626a18bde77e05a31b8fe5f0509878b7"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.5.json",
+      "size": 3480,
+      "sha256": "b4d19b8c0d6f01455afcb82bd8249c75c0a5aa3c8ba372f7def842ae5a5068c6"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.6.json",
+      "size": 3810,
+      "sha256": "84057ecc52e12e130b3e6814969a101711bb8dbd3d3e2ce91b0db9d2cbca6b7f"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.7.json",
+      "size": 2326,
+      "sha256": "508c9039aba8e4212711b1b56333cd60dbb3a82eea24daf6a37244611c29eb2d"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.8.json",
+      "size": 1531,
+      "sha256": "2ce154fd1ec8363b48730a9fdf8fa4f531d2d27e8ae4ba2bcc17d6fd8fa3ca4d"
+    },
+    {
+      "path": "docs\\VERIFICATION-v24.9.json",
+      "size": 1788,
+      "sha256": "456e97e1c1aabbbfbc569edef984051e94885e5008f7816910012f98b93d12b4"
+    },
+    {
+      "path": "docs\\VERIFICATION-v25.0.json",
+      "size": 5283,
+      "sha256": "7930def4e11df75177076110dd9470fd4da2ec2987ed579a7131847c916b49e6"
+    },
+    {
+      "path": "docs\\VERIFICATION-v25.1.json",
+      "size": 9556,
+      "sha256": "88efba67a786e4e0c26fd30b469111061d6057f9e5d5c48536f39ebb7706f446"
+    },
+    {
+      "path": "GPU-FIX\\FIX-Q5-GPU-50K.bat",
+      "size": 729,
+      "sha256": "70ebc4cd5e467143869b7f58a339ca088fbc5600bb5d2f9c7d5b372dde154b01"
+    },
+    {
+      "path": "GPU-FIX\\README.txt",
+      "size": 253,
+      "sha256": "b05cd378445077f455b174f80c84f0f9e0b1d7e51df2492b7786a8e8e2098ded"
+    },
+    {
+      "path": "GPU-FIX\\TEST-OLLAMA-Q5-GPU-50K.ps1",
+      "size": 15047,
+      "sha256": "bb9b2d87871839ec4a14ab14b00ddcd433e3002be3723f2a3fe41d6b52edb627"
+    },
+    {
+      "path": "lib\\AcceptedWorkStore.ps1",
+      "size": 4058,
+      "sha256": "bfe0992c79a86bcba5595891c895489533f620a0ff96920ec49c579177246386"
+    },
+    {
+      "path": "lib\\AdaptiveContext.ps1",
+      "size": 4628,
+      "sha256": "c50166886b3258da4c2f82aedaae1e2dad1ac7d42e47d52911e351ea303b8251"
+    },
+    {
+      "path": "lib\\AdvisoryMethodology.ps1",
+      "size": 5738,
+      "sha256": "37d5676ec338ac01e55eea029ceec937a70487f96816490fad896494d26196cd"
+    },
+    {
+      "path": "lib\\AgentContextProfile.ps1",
+      "size": 74115,
+      "sha256": "4c8d301ee3fe8a5e9c53407dd0fd2e0bc2b9b17b2b64e65a9410ed1c33c4de50"
+    },
+    {
+      "path": "lib\\ArtifactRecord.ps1",
+      "size": 29193,
+      "sha256": "b9923bff5a73d65fd815585d04e17718c4712a36db275febf9598480fc725d69"
+    },
+    {
+      "path": "lib\\AtomicFiles.ps1",
+      "size": 13372,
+      "sha256": "60d78d4362492bd0d2e4d2a7c961fa1ad6bb89c47f0b511c36c6adbdaa66fb9e"
+    },
+    {
+      "path": "lib\\CaineCommandBridge.ps1",
+      "size": 7873,
+      "sha256": "67f980d9eb350998ebc23b4ce62be2bdb1482ea880f46b5bf98883c6634f7d86"
+    },
+    {
+      "path": "lib\\Certification.ps1",
+      "size": 3359,
+      "sha256": "e183e98a5c81d664043034ca348317f5820550244a788ce00c23ec01dfa5a65d"
+    },
+    {
+      "path": "lib\\ControllerLock.ps1",
+      "size": 11942,
+      "sha256": "73f1769eca6da4e33d83b8eeb7eed86e418c34fcdd00290ffd6eb693afd7959b"
+    },
+    {
+      "path": "lib\\DeterministicMath.ps1",
+      "size": 8896,
+      "sha256": "e2ed7e265e29624445a9f946d6c993c7586a2bd7e7cf88f2f959ef6e06efecfa"
+    },
+    {
+      "path": "lib\\DiagnosticReports.ps1",
+      "size": 7941,
+      "sha256": "70c83ea71158d3ecde9008bd62917c30e89d7911ce94f381cdf07fa549093853"
+    },
+    {
+      "path": "lib\\DirectOllama.ps1",
+      "size": 26996,
+      "sha256": "fb25df0742b110287d9afaea172be6c2b7a50950f755c398a8af0d1bad812479"
+    },
+    {
+      "path": "lib\\ErrorPolicy.ps1",
+      "size": 1346,
+      "sha256": "c57d8d7b4ce167a22b12654086ab0b1fe17b2594017936dd3b11801458f188ac"
+    },
+    {
+      "path": "lib\\EvidenceCoverage.ps1",
+      "size": 2838,
+      "sha256": "c1d5f8885d2efb82e184a74d7de00b7ef19d93ca551fe00be6db5acc32202089"
+    },
+    {
+      "path": "lib\\EvidenceLedger.ps1",
+      "size": 23401,
+      "sha256": "43fb710a133d387f9cae6c69ffbbaa36a4f14f0ff62fc99457f37482f59ce58b"
+    },
+    {
+      "path": "lib\\FinanceEngine.ps1",
+      "size": 16225,
+      "sha256": "9ca58a3d34a01042065f756125ecb30f640b5a0fb27a5cab2e7193f19ea02d34"
+    },
+    {
+      "path": "lib\\HostAdapter.ps1",
+      "size": 52270,
+      "sha256": "8df793520f345907fc8d85c7a821cb21bb1a8e1a7916bf65678e6d17ea66dd7f"
+    },
+    {
+      "path": "lib\\HostProfile.ps1",
+      "size": 3219,
+      "sha256": "58e9a10cdd3057b09aa40f275f4355cddbae8f06baa9ccf0a8e190cc967f3be5"
+    },
+    {
+      "path": "lib\\KnowledgeHealth.ps1",
+      "size": 9552,
+      "sha256": "a5d6e3c4c14850f39600aecbfbaf33c01a17902a6820e57241fe57b363e4d655"
+    },
+    {
+      "path": "lib\\KnowledgeLifecycle.ps1",
+      "size": 33657,
+      "sha256": "efe28850949939889230c9be57b87142c1f2e607cffae49f51e8273b6276a41a"
+    },
+    {
+      "path": "lib\\KnowledgeTransfer.ps1",
+      "size": 39197,
+      "sha256": "3e98e3e289265667a3e809c86d33693794cea694b62bfd2b6d2659e03f9a86f7"
+    },
+    {
+      "path": "lib\\LearnerMigration.ps1",
+      "size": 54899,
+      "sha256": "ce4e9791e4f2d1ba3d7ade2f2d889f02c55cb7a0a142a5e4f54b24bef7ef933a"
+    },
+    {
+      "path": "lib\\LearningEvolution.ps1",
+      "size": 28888,
+      "sha256": "e1503d303dc95889cde5a6e0d0dbb4a5a217ac9391f55713e9626f8c71f14e04"
+    },
+    {
+      "path": "lib\\LearningLoop.ps1",
+      "size": 262437,
+      "sha256": "33491ab0fde5aab97b7bf786483dded5ebcba67db9afde78e7e39f26af4f648a"
+    },
+    {
+      "path": "lib\\LegacyKnowledge.ps1",
+      "size": 10322,
+      "sha256": "7376cd0b4d403ce733775e913ec7e7a7ddf5ba438c0ae6ea0370e1d511bfb937"
+    },
+    {
+      "path": "lib\\LegacyReview.ps1",
+      "size": 107405,
+      "sha256": "d16d6d06c1b40530099d84d84f6593e2bc64ca6c8e439275b551894f9ea1de2e"
+    },
+    {
+      "path": "lib\\LogRetention.ps1",
+      "size": 4098,
+      "sha256": "81667584fa00429fc4cd480ea52386a42913a08e6aec86650e135ecf32e68250"
+    },
+    {
+      "path": "lib\\NativeStreetResearch.ps1",
+      "size": 53442,
+      "sha256": "a1393125957f0432f7434d7623c50efdd6d94d36c3ba826eae2ac7198fefc180"
+    },
+    {
+      "path": "lib\\OpenClawAgentJson.ps1",
+      "size": 18812,
+      "sha256": "b4913e9c76371d50d10617ab78931d3c03f1dd8eabc5bbcf797043e230cf8653"
+    },
+    {
+      "path": "lib\\OpenClawCapabilities.ps1",
+      "size": 4679,
+      "sha256": "13ad328d099d9f228a481427f844b74ab0ca0cab5f422bda947a7ddea1e3565b"
+    },
+    {
+      "path": "lib\\OpenClawConfigMutation.ps1",
+      "size": 44729,
+      "sha256": "c4348aaa9b42ef2787782aebb74277af06c8db35fe07a5a4641048cfc1f08eac"
+    },
+    {
+      "path": "lib\\OpenClawMemory.ps1",
+      "size": 27524,
+      "sha256": "35bda9d83c7ead4af19ad83de7f703367a78d48bb181b2de2cc0d8ca31a5e7b8"
+    },
+    {
+      "path": "lib\\OperatorWorkload.ps1",
+      "size": 6651,
+      "sha256": "8e1d27b3e199b1abef99bebedf772d3edc60cc15dcfff6083b82b5eebc7d8d31"
+    },
+    {
+      "path": "lib\\OvernightHandoff.ps1",
+      "size": 8357,
+      "sha256": "75fc2dded92ec5f570a49b316376a9e83c4af45038333d560ad11cb6625be856"
+    },
+    {
+      "path": "lib\\PathCompat.ps1",
+      "size": 7209,
+      "sha256": "8d694c0cbc1c541aba181dbb3f47f938dde90518dfbe8851b8936dee938b2a25"
+    },
+    {
+      "path": "lib\\PendingWeb.ps1",
+      "size": 23063,
+      "sha256": "f8ae34683e8216c9e1a0cc087820d60859fe4451e47800b927206079da66eb0b"
+    },
+    {
+      "path": "lib\\PortableRuntime.ps1",
+      "size": 36821,
+      "sha256": "50173601920ffde8c1d2a6e5af7aeeda45bcddb4b2e405541d79875fe323e26f"
+    },
+    {
+      "path": "lib\\PortableSession.ps1",
+      "size": 23563,
+      "sha256": "995164211a361909b5fed2a82a6ee71ef8a1d593a54d4fafcc26a6043fb85658"
+    },
+    {
+      "path": "lib\\PortableSync.ps1",
+      "size": 40717,
+      "sha256": "28c3dd92423139b87f4e1d0e6aafb07d062668be4f743f8984f0629a6847d2ca"
+    },
+    {
+      "path": "lib\\ReleaseProfile.ps1",
+      "size": 73509,
+      "sha256": "8c1379ca7475bbf68c2c837226771b3b44ca47c7da191c7a445b3f1f44b5f73b"
+    },
+    {
+      "path": "lib\\ReliabilityGuard.ps1",
+      "size": 37924,
+      "sha256": "bc9526146183876c3172b7f8cf0fd30069410b5d323582af0281b9b6b4d0c226"
+    },
+    {
+      "path": "lib\\RemoteKnowledge.ps1",
+      "size": 4758,
+      "sha256": "e5ec1be73da6c5d0683a3a2ab0e38d58719c422445f2ec79434f359108552dc3"
+    },
+    {
+      "path": "lib\\ReportStatus.ps1",
+      "size": 8683,
+      "sha256": "df5aaac5e3c2e4a28a3a572d8503550f512a8e3cca6c039cbf9d33f1c462b1a5"
+    },
+    {
+      "path": "lib\\RestorePoint.ps1",
+      "size": 13204,
+      "sha256": "5065094a3ee6fd4e6a31265fa47b79eb3ede2fa60faee8207a8de004e06d1633"
+    },
+    {
+      "path": "lib\\ReviewCalibration.ps1",
+      "size": 52464,
+      "sha256": "fd93a47943900a65da59d9ed40c8e60ff94822861c3aa79800c622fa987ed5c5"
+    },
+    {
+      "path": "lib\\RoleRunner.ps1",
+      "size": 49916,
+      "sha256": "57ebbdcd34d43c10902a4d8470b6d15ed5539c0a4eaccadde01fcb811ffeb7fb"
+    },
+    {
+      "path": "lib\\RuntimeTelemetry.ps1",
+      "size": 301692,
+      "sha256": "5557a3187d231b6a034364941262a725667d0f5778646de6419c4ec5f41c0c41"
+    },
+    {
+      "path": "lib\\SourceValidation.ps1",
+      "size": 15532,
+      "sha256": "969c857dbef81bdb9bbd1cdfa5807a3ac30a1a52215b09f75c793fa4a1b73174"
+    },
+    {
+      "path": "lib\\StorageDomains.ps1",
+      "size": 1903,
+      "sha256": "66487dc5ae123d36f255ec3b4ea104c94199460202bcd9d2a50a8ed20778e31e"
+    },
+    {
+      "path": "lib\\StreetSchool.ps1",
+      "size": 41211,
+      "sha256": "50d98f03e4b3c484b29c2e2ba1168361908cdb8824e29ee9791c72ce2d374817"
+    },
+    {
+      "path": "lib\\TerminalReportViewer.ps1",
+      "size": 2579,
+      "sha256": "aec70275cd477758689c80f8dad639c8aab25fb29b41fda5e1172af3496faac3"
+    },
+    {
+      "path": "lib\\TestEvidence.ps1",
+      "size": 4088,
+      "sha256": "0b70017ee4cb5b590e1c13fdebf1a3df6f3e438a9b82b9bb1db03c8339a5d915"
+    },
+    {
+      "path": "lib\\WebSourceHistory.ps1",
+      "size": 56813,
+      "sha256": "6e8a5cd1537dc855a0f2a15d323b27b6d87b0ebf73aa3593502093798e352590"
+    },
+    {
+      "path": "PREPARE-STREET-TEXTBOOKS.ps1",
+      "size": 9955,
+      "sha256": "8f99c61690edbac83a59554339b9fa2547b8909342b2faba7d9890963954a332"
+    },
+    {
+      "path": "README.md",
+      "size": 74734,
+      "sha256": "7cc8fb1574d6af08b9e70ea9103a31e6a0a5bb9e9f9a08db946cb10d50c0be64"
+    },
+    {
+      "path": "REQUEST-STREET-STOP.ps1",
+      "size": 1484,
+      "sha256": "306893007060dc8c2f1fdd84aa342f8fb861f023818ae6da40399d499ab22a6b"
+    },
+    {
+      "path": "requirements-core.txt",
+      "size": 102,
+      "sha256": "1855cabd6b70cf7d749a399cdcbb91a24abb4c65ddcbd1644b61f88af3a6c829"
+    },
+    {
+      "path": "RUN-STREET-ADVISORY-REPORT.ps1",
+      "size": 1704,
+      "sha256": "08db1b488794e19b31297a3cdf0b059afc23b3ee193fa3d1fd926eeb4d79eaea"
+    },
+    {
+      "path": "RUN-STREET-CAINE-WEB-BRIDGE.ps1",
+      "size": 3119,
+      "sha256": "e72ab1f6fbe96c42eec92a58b2f1f4c5d3b7e3ad8bb9bb8878f66b31bf8076b5"
+    },
+    {
+      "path": "RUN-STREET-FEEDBACK.ps1",
+      "size": 2388,
+      "sha256": "1da1d920dc5c52f662eb903ec364d047909a230f64a4d025961257e20083f7a1"
+    },
+    {
+      "path": "RUN-STREET-KNOWLEDGE-MAINTENANCE.ps1",
+      "size": 3166,
+      "sha256": "2dffa235758d8091e82c22e2ea1ede29c2681e2c5b86664325abba103f47097b"
+    },
+    {
+      "path": "RUN-STREET-LEGACY-REVIEW.ps1",
+      "size": 19326,
+      "sha256": "f3d7c571527dad7e76da33da3a7304b3bb15fc82b36ef84e5d22d0513c6a6dc9"
+    },
+    {
+      "path": "RUN-STREET-REGULAR-CYCLE.ps1",
+      "size": 61740,
+      "sha256": "f34ea3f6886a4b37fb7dd79044cd9369c3f4bcb7447505465572a0a06c3fdbb7"
+    },
+    {
+      "path": "RUN-STREET-SELF-TEST.ps1",
+      "size": 558434,
+      "sha256": "2951cc20089b6624dba3382735ee2d8c144df1adac5be8d8eb5e87d1e8768646"
+    },
+    {
+      "path": "RUN-STREET-SOLO-LOOP.ps1",
+      "size": 31105,
+      "sha256": "c6b43bab27433953b1ccb4569e592d02ecbc68336e36a8c24c75ca910566d0db"
+    },
+    {
+      "path": "RUN-STREET-STRUCTURED-DATA.ps1",
+      "size": 1728,
+      "sha256": "f57796492d1944ba5e937c4a6ca3da0030b2af4bdb0046f1b33e0f8c84ef21e1"
+    },
+    {
+      "path": "RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat",
+      "size": 983,
+      "sha256": "e75a5e54dd9869d17f9746011e9edfbaec04f996421bdcaee706f86533843bad"
+    },
+    {
+      "path": "RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.ps1",
+      "size": 92579,
+      "sha256": "9a3c94b51111fa97f3b354a92b71739af4037c780eeedf8759aeab00d7db8ff4"
+    },
+    {
+      "path": "RUN-STREET-UNATTENDED.ps1",
+      "size": 39213,
+      "sha256": "9905d86074ebf2ed6ebb24020eab4bad1b33bb26f3fd74af9dbcfbb8fa1b5d63"
+    },
+    {
+      "path": "RUN-STREET-v19.0-R18-CONTROLLER-RELIABILITY-RETEST.ps1",
+      "size": 5249,
+      "sha256": "5b7dd72aaf73e479119e7c80ba36de033844472b28ee21f64156b4dd0121363d"
+    },
+    {
+      "path": "RUN-STREET-v19.0-R18-LEARNER-PROFILE-RETEST.ps1",
+      "size": 4958,
+      "sha256": "440613c2af631d80618ea0824b906f7e4f6106330b3a5a031df261fa88f5c0bb"
+    },
+    {
+      "path": "RUN-STREET-v19.0-R18-LIVE-CHAT-RETEST.ps1",
+      "size": 8530,
+      "sha256": "e463dd4ee12027004bbf199d5742d0bde1560f22e5e112df44624cd0014c9937"
+    },
+    {
+      "path": "RUN-STREET-v19.0-R18-LONG-CONTEXT-RETEST.ps1",
+      "size": 19128,
+      "sha256": "efb55de7a48d275d5cfab31c472cccd2232cb5b86a66476036e72e351e4770bd"
+    },
+    {
+      "path": "RUN-STREET-v19.0-R18-MODEL-PROFILE-RETEST.ps1",
+      "size": 2830,
+      "sha256": "fbf16c22cdf2df0e8651caffd8295df8bd37a5663800a5fc323f740e6ec46466"
+    },
+    {
+      "path": "RUN-STREET-v21.0-CHANGES-RETEST.bat",
+      "size": 282,
+      "sha256": "f545e6631b645e65207d231282c755644666919ff677b538986e554b28ff0c37"
+    },
+    {
+      "path": "RUN-STREET-v21.0-CHANGES-RETEST.ps1",
+      "size": 14543,
+      "sha256": "0884d1f6c1c2296a42131ff31cef35c0daa774708aa9fe958115d96a7536afe0"
+    },
+    {
+      "path": "RUN-STREET-v21.0-CHANGES-RETEST.sh",
+      "size": 312,
+      "sha256": "b7ce1d99f7f62d2d38650f23b089ee9a1f9df58eda31996f865f7ef831535bec"
+    },
+    {
+      "path": "RUN-STREET-WEB-RESEARCH.ps1",
+      "size": 110311,
+      "sha256": "78f2b39ab0fe18a5dd058b16ecc6c100d6dedf05a29798b006e6280ad9c8177f"
+    },
+    {
+      "path": "START-STREET-ADVISORY.bat",
+      "size": 2212,
+      "sha256": "1fca210e12f56ad66d9ddab8d6f6a6cd2e7194401882ba716ec9a4c9b32c7646"
+    },
+    {
+      "path": "START-STREET-ADVISORY.sh",
+      "size": 292,
+      "sha256": "69fd589d56cc7b7bf761b7874efee383ec77c02550f8d519ca7825a7fe38fe96"
+    },
+    {
+      "path": "START-STREET-EDGE-LITE.sh",
+      "size": 266,
+      "sha256": "67f1eea24d8532b76f359368c79238a8242f4df018790ac3a78ec6a22b91b66b"
+    },
+    {
+      "path": "STOP-STREET-ADVISORY.bat",
+      "size": 266,
+      "sha256": "2ec4fae4aed6f87b3949288b01f0ceeb05c977d55429c78ef0df962f2ac2f173"
+    },
+    {
+      "path": "Street-Advisory-Dashboard.ps1",
+      "size": 119419,
+      "sha256": "b1038a4ead2b56825f9b1b65cc0810cdfbaa8150b7f7cdb9dfe333c9b5ae7366"
+    },
+    {
+      "path": "Street-Portable-Dashboard.ps1",
+      "size": 7830,
+      "sha256": "6b7f8e2072dee53c55aa322b4873796bd6b2668c310e7730aafc3366d023f6c1"
+    },
+    {
+      "path": "STREET-PORTABLE.bat",
+      "size": 283,
+      "sha256": "4707be1bb9ec62d741542ef7707b73f639b9a6eacfaf75fd654c176a793f5f6f"
+    },
+    {
+      "path": "STREET-SYSTEM-TOOLS.bat",
+      "size": 268,
+      "sha256": "9b47d38a301241360b04c69eff4d460f80b9d0e689d30683a87222b93b910e63"
+    },
+    {
+      "path": "Street-System-Tools.ps1",
+      "size": 4553,
+      "sha256": "686938443045fc7b0b1af8645bd4b052117657d57cd1461a3caa6cdf5f9a0cdd"
+    },
+    {
+      "path": "TEST-STREET-FOCUSED.bat",
+      "size": 1531,
+      "sha256": "035ba10c54ea54861ecab39d74c6efb1546c778cda28ac88f8f5d75c063bf522"
+    },
+    {
+      "path": "TEST-STREET-LIVE-FOCUSED.bat",
+      "size": 1644,
+      "sha256": "3f78ccf20a52e2bfe64d4a0473299df03f0067bdce14839dc5817bee4d87158b"
+    },
+    {
+      "path": "tests\\test_knowledge_bridge.py",
+      "size": 14168,
+      "sha256": "979c4de4b38edb9c02712c6210b706a6e330ea79940d74a1dc2c12d0164a255e"
+    },
+    {
+      "path": "tests\\test_learning_ledger.py",
+      "size": 17397,
+      "sha256": "7bc6840d529f762838f9754bc39b094cf78b0dc9cb056bb25d4e2dfca36c58f9"
+    },
+    {
+      "path": "tests\\test_ollama_subset.py",
+      "size": 7014,
+      "sha256": "91026b063d102b2eb1fcc96bc82074c438dfafbb5adf029147fc0d85b503a63b"
+    },
+    {
+      "path": "tests\\test_peer_scope.py",
+      "size": 3489,
+      "sha256": "ba54037046604dcf1c072ae3a861be028da63b9c2894705a13fb62c1936980ac"
+    },
+    {
+      "path": "tests\\test_release_regressions.py",
+      "size": 4798,
+      "sha256": "d5367b264ab33856995cb91ea0da200639b3e17fca8c6dae468856628fea4b74"
+    },
+    {
+      "path": "tests\\test_synthetic_pricing_exam.py",
+      "size": 1588,
+      "sha256": "1a62dff3750f271c10d2193a8dca4225340b285f8ffca2de771512bb6eb76cad"
+    },
+    {
+      "path": "tests\\test_upgrade_rehearsal.py",
+      "size": 5543,
+      "sha256": "4872f7fab26854f448819313df39dea838143b6033a62efa8b5f23fa4daa85a9"
+    },
+    {
+      "path": "tests\\test_v21_5_hardening.py",
+      "size": 9429,
+      "sha256": "6d5a1d02994f09cf4121b34305877aa91e66d7912bf7dbc3a651d046a4a4b8d1"
+    },
+    {
+      "path": "tests\\test_v21_6_failed_items.py",
+      "size": 4165,
+      "sha256": "15b6e6f2a50f1bcc6214e1c4216077482d4640f15ad74af57841a34f18ebd855"
+    },
+    {
+      "path": "tests\\test_v21_7_python_transport.py",
+      "size": 1614,
+      "sha256": "0f434f261d20f8a85c8384e392558bbbf40938f2f377c1683902fa1f9d45d233"
+    },
+    {
+      "path": "tests\\test_v21_8_python_process.py",
+      "size": 1788,
+      "sha256": "b656586f7a2066cfd976f310cfe496bc1cc01694c433bbd76d6399521aedec89"
+    },
+    {
+      "path": "tests\\test_v21_9_web_host_adapter.py",
+      "size": 2157,
+      "sha256": "2fd5abd964fa420db7e9c1501ef67bc2f5a2c614d99bb4617140962ce48db3c0"
+    },
+    {
+      "path": "tests\\test_v22_0_operator_pdf_runtime.py",
+      "size": 8461,
+      "sha256": "6de3e6e98bb47ff0bbc0acb435121ac4717bcb8b839f015da95d42a0f4826ac8"
+    },
+    {
+      "path": "tests\\test_v22_1_source_limited.py",
+      "size": 2195,
+      "sha256": "2913889bc2e1dd48174fefe53e4de90b0294a3cdf4a44a640db311259669b2fd"
+    },
+    {
+      "path": "tests\\test_v22_2_adaptive_context.py",
+      "size": 4936,
+      "sha256": "35ee0b2b31be6b1d6bfac9a5d913caecf0db03aca007c7bad3cea2ecdab9cf9b"
+    },
+    {
+      "path": "tests\\test_v22_3_discovery.py",
+      "size": 4316,
+      "sha256": "9c14d435ea4eaf014b1c01ced69880918fc2d235c1998814fd5ae99457fa780e"
+    },
+    {
+      "path": "tests\\test_v22_4_overnight_handoff.py",
+      "size": 3672,
+      "sha256": "0d0a9b871cd04450fd44ea633e8c2563e96306ce511084f437fe360b3f230977"
+    },
+    {
+      "path": "tests\\test_v22_5_overnight_repair.py",
+      "size": 3969,
+      "sha256": "6cc4a183e691dcb46ee22d4ec9e00f88a6839417ff462e8cf63051c32b118e07"
+    },
+    {
+      "path": "tests\\test_v22_6_audit.py",
+      "size": 5096,
+      "sha256": "3c7e3ca3061a1ee53c94d5b14f88d0dbbf698dbf83a1a24efaf7d36a9b879fcd"
+    },
+    {
+      "path": "tests\\test_v22_7_evolution.py",
+      "size": 7455,
+      "sha256": "532344e79e5c9cf5f006ff3eb524c4dfcc7d6946e4a11e84dfa52bbab72618c7"
+    },
+    {
+      "path": "tests\\test_v22_8_windows_evolution_fix.py",
+      "size": 1829,
+      "sha256": "f13c1b9ec7a2c502401880b64bdfac7988052e3bc9dadd284e68c4a7c76cd763"
+    },
+    {
+      "path": "tests\\test_v22_9_operator_chat_workload.py",
+      "size": 6136,
+      "sha256": "736b45356558cf09e220e1bbc339f79dbc9f1bc5f19bb88dc5b514858977e94f"
+    },
+    {
+      "path": "tests\\test_v23_0_runtime_hardening.py",
+      "size": 4816,
+      "sha256": "5e93773b4c60eec2cb6e1bff057cba014fdf8c06336a09db1381eafe839d3834"
+    },
+    {
+      "path": "tests\\test_v24_0_advisory_reports.py",
+      "size": 5338,
+      "sha256": "2b27ca4a468ff134c6963837aaedf495e4ee831da06eaf726f6f85296768b557"
+    },
+    {
+      "path": "tests\\test_v24_0_cleanup.py",
+      "size": 2101,
+      "sha256": "78cec06c697c1260afe6fa331aeb1e65c4dfe3bb123c8b2d22a44d56859ac3dc"
+    },
+    {
+      "path": "tests\\test_v24_0_dashboard_release.py",
+      "size": 2166,
+      "sha256": "fc2e8334f8a356a6004683bdc6fb83acc27f15374d2cd3e18b15548c67a2f2b0"
+    },
+    {
+      "path": "tests\\test_v24_0_edge_lite.py",
+      "size": 2478,
+      "sha256": "a01c83f524003a9fcf16823a8c0321ed0d99ce9f2c3c246dc703977e0cc5e6b9"
+    },
+    {
+      "path": "tests\\test_v24_0_methodology.py",
+      "size": 7448,
+      "sha256": "f67612fcca9ee2fc9e4b5315f40c86df41e1e5bf67ad235c01156f144bc798ae"
+    },
+    {
+      "path": "tests\\test_v24_0_review_routing.py",
+      "size": 4832,
+      "sha256": "5ca113a4a2f302501b5f75282dcc784049e6fabc686f4c49dd44ce3a7c302856"
+    },
+    {
+      "path": "tests\\test_v24_0_runtime_diagnostics.py",
+      "size": 3106,
+      "sha256": "f3d03aeea991229a639935a897f85fd9d96f24af17ab4e12d6d97ecc758719fb"
+    },
+    {
+      "path": "tests\\test_v24_0_structured_finance.py",
+      "size": 6338,
+      "sha256": "9dd394e6192da66bb07c40a8397cf3a18a52c243bfd41e2e273da3c9090f3d06"
+    },
+    {
+      "path": "tests\\test_v24_1_audit_hardening.py",
+      "size": 5210,
+      "sha256": "a92b225c668104245f986377814fbeb0de6c3f35097ca0b1b9844a50541e7e18"
+    },
+    {
+      "path": "tests\\test_v24_2_stability.py",
+      "size": 7368,
+      "sha256": "23c705985af897dbc7599d755daf8062d6418f2c8f0934ffa920425aabf43dbb"
+    },
+    {
+      "path": "tests\\test_v24_3_overnight_windows_repair.py",
+      "size": 3365,
+      "sha256": "4f4ce3dec9b3dd7b496ed98e137cda5e0bb6001682938114c213ade5946c0196"
+    },
+    {
+      "path": "tests\\test_v24_4_web_loop_repair.py",
+      "size": 4784,
+      "sha256": "d567b142f9720e89cce5a8085eb88ddd85d522a405fd5936d2e22107b2385b18"
+    },
+    {
+      "path": "tests\\test_v24_5_web_stability.py",
+      "size": 3656,
+      "sha256": "10ebddac48119c259b8b8d4b0a380fa276566f7d75bf8b33325fece8e70808a7"
+    },
+    {
+      "path": "tests\\test_v24_6_reliability_kernel.py",
+      "size": 16169,
+      "sha256": "7d1b3c346fd9990bfad0bd98b491db9be2ba306645eaa837edf05ada10890a99"
+    },
+    {
+      "path": "tests\\test_v24_7_reliability_hardening.py",
+      "size": 13952,
+      "sha256": "1b9152d60dada487231e3f98de8706c23d2004c3634ac910c11499f54363b4e9"
+    },
+    {
+      "path": "tests\\test_v24_8_comprehensive_web_certification.py",
+      "size": 5025,
+      "sha256": "e14df79ebcd32be45bf6d527c03f1d906657667cd2b99122a8abf6d2df026c49"
+    },
+    {
+      "path": "tests\\test_v24_8_dlr_reliability.py",
+      "size": 4566,
+      "sha256": "ac8aa5ddc0a4593dd0484d89b25ab6e054446cd2b93b6853358cd0e6011b88fb"
+    },
+    {
+      "path": "tests\\test_v24_8_web_retirement_consistency.py",
+      "size": 3213,
+      "sha256": "715336f5e0bd8ee07ff66fb5303484d391659fc72b04353e65ffed2d7da8167e"
+    },
+    {
+      "path": "tests\\test_v24_9_overnight_exam_repair.py",
+      "size": 5284,
+      "sha256": "d626b3148d4b83af63a306a5edbc81850d7fe594e1a0ffacb4e78c6889958fe5"
+    },
+    {
+      "path": "tests\\test_v24_9_reliability_kernel.py",
+      "size": 10405,
+      "sha256": "1178c651981e1e59dc4c5b1fe6ac4ae56314d520de3e74bdc9387c43e469dc32"
+    },
+    {
+      "path": "tests\\test_v25_0_endurance_phase_baseline.py",
+      "size": 1733,
+      "sha256": "d833a1097df2c2989708a8346c8881005a561bf62bd1a0d9d4de46e977a44875"
+    },
+    {
+      "path": "tests\\test_v25_0_focused_static_repair.py",
+      "size": 2039,
+      "sha256": "5a176978b047fe22d6b8066aae6fe06b863fd261c64b93a985f2ca770402dae6"
+    },
+    {
+      "path": "tests\\test_v25_0_live_status_console_repair.py",
+      "size": 3411,
+      "sha256": "96f6607bae4f3971039559886d48bb7ca3d8d6e9106bd3ed6d0b111b3047ad84"
+    },
+    {
+      "path": "tests\\test_v25_0_manager_routing_recovery.py",
+      "size": 5177,
+      "sha256": "f681638cd3850668cbad3f15078f3f12e164d83ef2f349883d62766d871bf38b"
+    },
+    {
+      "path": "tests\\test_v25_0_overnight_abort_repair.py",
+      "size": 3635,
+      "sha256": "6325bf4b0ee0d7b2921891021b6c4c62e03751d8adca454f780fec029a46c53a"
+    },
+    {
+      "path": "tests\\test_v25_0_r8_web_live_screen_and_fresh_source_rescue.py",
+      "size": 3819,
+      "sha256": "191ab7ce0a479f5d200810d11b471b87ef3a9b946ad08509b48a8ffa508c3c62"
+    },
+    {
+      "path": "tests\\test_v25_0_release_promotion.py",
+      "size": 3159,
+      "sha256": "b73a2c46a1f8dd2c4a5730110890d757d374c2c25f87d295ec477a9884acfe0b"
+    },
+    {
+      "path": "tests\\test_v25_0_routing_visibility_repair.py",
+      "size": 3026,
+      "sha256": "4efcea41c09360194b99c99067b08b7f5ea9feeb8b28ceca4ebc01448e11f00f"
+    },
+    {
+      "path": "tests\\test_v25_0_sl_process_console_recovery.py",
+      "size": 5854,
+      "sha256": "fcc1e628388cf5d1b35a21d0e8fdd51678272fcc5833212aee8dc40d8b96b74d"
+    },
+    {
+      "path": "tests\\test_v25_1_final_candidate_f2_reporting.py",
+      "size": 3545,
+      "sha256": "67785d0bcb5dece7ee4f21deb25b283b7a3f66be8da9a9f42c4364ab5c32cee5"
+    },
+    {
+      "path": "tests\\test_v25_1_final_candidate_f3_focused_native_repair.py",
+      "size": 4286,
+      "sha256": "a3ed88f31ad510106b78ae78b90742c761503848750e65248dbacfc20da6b0bb"
+    },
+    {
+      "path": "tests\\test_v25_1_final_candidate_f4_portable.py",
+      "size": 15308,
+      "sha256": "823538f55542fef9d3474d3dfb9995db9d460ef9cdcfecb85b9b86e76e232a69"
+    },
+    {
+      "path": "tests\\test_v25_1_final_candidate_f5_portable_transaction.py",
+      "size": 4685,
+      "sha256": "faaccc4f07751b1fed075e21d61fce9d27160d447a5c66edd1bc97c5c8f78034"
+    },
+    {
+      "path": "tests\\test_v25_1_final_candidate_f6_portable_argument_forwarding.py",
+      "size": 2104,
+      "sha256": "acc98c1a68b516a417fd22712441216a03beb48b539bc7a83d426c66fb6291e9"
+    },
+    {
+      "path": "tests\\test_v25_1_final_candidate_operator_shell.py",
+      "size": 7654,
+      "sha256": "6176900ef8f15b00732dd2346932b1ad4de527588381f266f7e3a47d0cdf16ba"
+    },
+    {
+      "path": "tests\\test_v25_1_overnight_reliability_repair.py",
+      "size": 8766,
+      "sha256": "7a1e178bea66314e4b1302a8c93dfcaa366e89d5d9d4c2f9d876344d5100f447"
+    },
+    {
+      "path": "tests\\test_v25_1_r2_memory_continuity.py",
+      "size": 5175,
+      "sha256": "dba7b49c781928a94ed1a7cbef98392897ce8530a357159da5e1f096bf4dbf7d"
+    },
+    {
+      "path": "tests\\test_v25_1_r3_openclaw_cleanup_recovery.py",
+      "size": 7428,
+      "sha256": "ba940aa4e547e3d6e289963fec9261e27bcc36158592b83407fc2911b07abbe4"
+    },
+    {
+      "path": "tests\\test_v25_1_r4_cleanup_escape.py",
+      "size": 7971,
+      "sha256": "9c0b87f5777fb4309804b91c8706b859844aef45c0e609bae66fafff17a5fe14"
+    },
+    {
+      "path": "tests\\test_v25_1_r5_startup_parameter_binding.py",
+      "size": 3303,
+      "sha256": "dcec495a8640cab0a5f56bf145b1ba261a44c6ca2b47c57a57ee339914b6d17b"
+    },
+    {
+      "path": "tests\\test_v25_1_r6_semantic_rejection_continuity.py",
+      "size": 3692,
+      "sha256": "eb91d73ae4e036e8d72a34bc2d3db71d4385fbef97300f52057059555e39ac62"
+    },
+    {
+      "path": "tests\\test_v25_1_r7_dashboard_report_counts.py",
+      "size": 3269,
+      "sha256": "0e609d4c0e8c57a1f363bf83a54c06441828a53fe99a7b6677ebad8ab8a07440"
+    },
+    {
+      "path": "tests\\test_work_journal.py",
+      "size": 10395,
+      "sha256": "cdf6b559b377472a2eb379e557c5aeb1b1119b8d12d3b9a3611818b095bee7fe"
+    },
+    {
+      "path": "tests\\v20_1_static_regressions.py",
+      "size": 1672,
+      "sha256": "a5875cd8b81b309bb1fcb75a8b91505162f29aea5b4ee5198c911438edaa757d"
+    },
+    {
+      "path": "tests\\v20_2_static_regressions.py",
+      "size": 1782,
+      "sha256": "349da3d2e972738775ca000c27ac3a0c7593443a02b79d31327742727dde9dd8"
+    },
+    {
+      "path": "tests\\v20_3_static_regressions.py",
+      "size": 2551,
+      "sha256": "c64dad3b511398be74ff53344d5305584eb78681abf8710006224c2f33a9f6c9"
+    },
+    {
+      "path": "tests\\v20_4_comprehensive_regressions.py",
+      "size": 5299,
+      "sha256": "35f96e56491c703927bb0cdee0232c14c935cf3f20c73399f13e2700879c02c5"
+    },
+    {
+      "path": "tests\\v20_4_static_regressions.py",
+      "size": 2975,
+      "sha256": "7b3854716783acb76a6ab4909582c2ea336a6dce8980154a3a22594b0be4d9c8"
+    },
+    {
+      "path": "tests\\v20_8_learner_modularity_regressions.py",
+      "size": 4758,
+      "sha256": "28b40435394017b3fc79471f8c0135c7ebf67031d0ef67e62ea564a2ce901c81"
+    },
+    {
+      "path": "tests\\v20_9_portability_regressions.py",
+      "size": 5658,
+      "sha256": "94cb1ee26681f7f0d8304fad4167ebe57e332887a98ca708a93a6051b27f54d0"
+    },
+    {
+      "path": "tests\\v20_static_regressions.py",
+      "size": 5006,
+      "sha256": "f0efe5d104d547865c6e5da775b28079b6e070d2a54fb41a037feea41dabe57e"
+    },
+    {
+      "path": "tests\\v21_1_audit_regressions.py",
+      "size": 5792,
+      "sha256": "90b12c4fa92d3849abf4f5e1cfe2a5b2f9ff43ce292ecd79eee6f6baad5351ac"
+    },
+    {
+      "path": "tests\\v21_stage3_regressions.py",
+      "size": 18327,
+      "sha256": "1b67ac6a0d142598ca9ef6cb0e5ec7a06b6d851d928b0102266863cd21af01dd"
+    },
+    {
+      "path": "tools\\advisory_renderer.py",
+      "size": 12446,
+      "sha256": "d5274d5b5bf63403b739adae83856d9f3f220f8965eff8cc4665e439b0850322"
+    },
+    {
+      "path": "tools\\book_pdf_tools.py",
+      "size": 10659,
+      "sha256": "93698c0e02c2b64eb5c9cb0f523d4c5f60e6662bec294a6bb4d5e28957c4ab74"
+    },
+    {
+      "path": "tools\\EXPORT-STREET-PORTABLE-RUNTIME.ps1",
+      "size": 37534,
+      "sha256": "91edb522e3f26a440ecf70c388f18c7822591cb1f8bcadfa32f65223947b1b48"
+    },
+    {
+      "path": "tools\\feedback_ledger.py",
+      "size": 5656,
+      "sha256": "712bd25f31175f0ddb928459d8d47ed9bc4dc3b5908979443caeb4798225759c"
+    },
+    {
+      "path": "tools\\learning_ledger.py",
+      "size": 26751,
+      "sha256": "33dc72abf383db4b93b05f82847d387065e66c5b30a167148d035d5cede79cde"
+    },
+    {
+      "path": "tools\\ollama_store_subset.py",
+      "size": 7662,
+      "sha256": "04c674b1556e5bdb5ce2633bd51fa20b11b9347fc836738ba691d602347e1f01"
+    },
+    {
+      "path": "tools\\pdf_tool.py",
+      "size": 4238,
+      "sha256": "db410df20a9cba3652678cce712a8bdebd068874c551a4aae6b28ce5cb9393bc"
+    },
+    {
+      "path": "tools\\QUALIFY-STREET-MODEL.ps1",
+      "size": 18271,
+      "sha256": "6905fb8a2297f7f99b4bc556bf1888b8f27d2078eba30c6a48532dad688eed6d"
+    },
+    {
+      "path": "tools\\ROLLBACK-STREET-MODEL.ps1",
+      "size": 5329,
+      "sha256": "2dd86a912f7d5a5f0214df958a2db076af5e99862561660c385beb529b9eec66"
+    },
+    {
+      "path": "tools\\RUN-STREET-PORTABLE-GATEWAY.ps1",
+      "size": 520,
+      "sha256": "b75b7726eed97af175526d9dedf9ace92c478d4389f3ec9bacc5cbd2997b4ccf"
+    },
+    {
+      "path": "tools\\RUN-STREET-PYTHON-REGRESSION-CHILD.ps1",
+      "size": 3616,
+      "sha256": "040243e37f28ec1fae657d24e433f88b9ec76660fa072e108d41b68afec797ce"
+    },
+    {
+      "path": "tools\\RUN-STREET-UPGRADE-REHEARSAL.ps1",
+      "size": 58284,
+      "sha256": "48da21aaae575df77a49ad2605316062d7324713dc98cb28c4579afcf634c393"
+    },
+    {
+      "path": "tools\\START-STREET-EDGE-LITE.ps1",
+      "size": 2122,
+      "sha256": "8a8178b9ba9369415c0cfd7aac423a157f22ea99d9d3083674a0325a9add8aab"
+    },
+    {
+      "path": "tools\\START-STREET-PORTABLE.bat",
+      "size": 185,
+      "sha256": "90fd79edbf7b427d319a024578d96db86dda8b957e82427b0f7261705b90f2ed"
+    },
+    {
+      "path": "tools\\START-STREET-PORTABLE.ps1",
+      "size": 15326,
+      "sha256": "bcd86471a7933c6326877bb4e942f5aa620a98a6696ed1ec6a80d19abbd1f557"
+    },
+    {
+      "path": "tools\\START-STREET-PORTABLE.sh",
+      "size": 432,
+      "sha256": "35885a2aa959db97caa32309ed5f7869f39f14ce05c89f316e79a6338cbe80c5"
+    },
+    {
+      "path": "tools\\street_endurance_probe.py",
+      "size": 3742,
+      "sha256": "ab6dac81d61fbfceff7cd9a4509f36d2e35f3de1e9f4687a53617e2e4d61647f"
+    },
+    {
+      "path": "tools\\street_knowledge_bridge.py",
+      "size": 24711,
+      "sha256": "a2528260cdc6d65ea414ee40d2bf7286feffce1f5e29c9ebd4d5bb3814a4c27a"
+    },
+    {
+      "path": "tools\\structured_finance.py",
+      "size": 14680,
+      "sha256": "a187947a9f0ff3c17a285d78b177fd205d10a64a4db98ea439af80482815f6d5"
+    },
+    {
+      "path": "tools\\SYNC-STREET-KNOWLEDGE.ps1",
+      "size": 5991,
+      "sha256": "250fb2fe74fad37ffcf3906afc0837992e915e6cbb04ae546256d5f042b6a3ff"
+    },
+    {
+      "path": "tools\\SYNC-STREET-PORTABLE.ps1",
+      "size": 7806,
+      "sha256": "4b6f3c9997623f8f52fb80bedea2d2a2d392769d04985f10269c1cfe90042001"
+    },
+    {
+      "path": "tools\\SYNC-STREET-PORTABLE.sh",
+      "size": 452,
+      "sha256": "dc63566d0c59130c766a76017e9ea46e6dca9d03eb67e5bad4b977ee9aa8e71c"
+    },
+    {
+      "path": "tools\\synthetic_pricing_exam.py",
+      "size": 6278,
+      "sha256": "d51402c42010731cf24ba4d43c9ef3f8a7de7bf6bda2b51943a107b07207bce4"
+    },
+    {
+      "path": "tools\\TEST-STREET-AUDIT.ps1",
+      "size": 15518,
+      "sha256": "ade02ff096afe9042b88ced7d820701d391ee3d0eabc2225680b217795ce4760"
+    },
+    {
+      "path": "tools\\TEST-STREET-DETACHED-CHILD.ps1",
+      "size": 74,
+      "sha256": "7b44497405eac115c3af15150357bf29ea8135e6281db74696ec69f3127b3bdd"
+    },
+    {
+      "path": "tools\\TEST-STREET-DISCOVERY.ps1",
+      "size": 13893,
+      "sha256": "408ba4a4b9685ed71dac3070165360456dd8b8f65fadddc44d3693a91ed902a1"
+    },
+    {
+      "path": "tools\\TEST-STREET-ENDURANCE.ps1",
+      "size": 9589,
+      "sha256": "e77dc44d9c8e78660d3d6e8c9f526cea9d6c8d8e18366be043c613dc505c55df"
+    },
+    {
+      "path": "tools\\TEST-STREET-EVOLUTION.ps1",
+      "size": 22657,
+      "sha256": "b4995a65475a4593fcdf33e1a4ee90415afc1be62860e2f0198e50a8bc74da1c"
+    },
+    {
+      "path": "tools\\TEST-STREET-EXPERTISE.ps1",
+      "size": 3456,
+      "sha256": "dbf1ce96a7e6fb48e99087d9bb625175c693d6c1f50e432b09932db5797b4c19"
+    },
+    {
+      "path": "tools\\TEST-STREET-FOCUSED.ps1",
+      "size": 62549,
+      "sha256": "eb57e2544e5983dc7d5aa39e0c01063c65bea54e5071b13337940b0d3dbb5b95"
+    },
+    {
+      "path": "tools\\TEST-STREET-HARDENING.ps1",
+      "size": 20919,
+      "sha256": "81281f4daa8e4caa4b3a090dec11ada9e2b667e85e846ce171e36014fb26363d"
+    },
+    {
+      "path": "tools\\TEST-STREET-MANAGED-WEB.ps1",
+      "size": 24293,
+      "sha256": "4248a599a19ebea6bb5f0493d3a29bd3cd2693d69c7ae4fe18e3ca3e29f04520"
+    },
+    {
+      "path": "tools\\TEST-STREET-NATIVE.ps1",
+      "size": 20489,
+      "sha256": "57895117bd677ebfd3aa63eb1728e67078003a4d91bf62e3a4013611993530f5"
+    },
+    {
+      "path": "tools\\TEST-STREET-OPERATOR.ps1",
+      "size": 3861,
+      "sha256": "af08964e1f60b450d58f982685e48de48ab5fb6ad4a4b6f07155ba95c6dfad01"
+    },
+    {
+      "path": "tools\\TEST-STREET-PORTABLE.ps1",
+      "size": 8806,
+      "sha256": "e22d3b8f5bfc5446c06b431f079f7c10fb9a452435e793e2ecfcf2c28739f462"
+    },
+    {
+      "path": "tools\\TEST-STREET-POST-EXAM.ps1",
+      "size": 10159,
+      "sha256": "2a09ff8dfc4708dfd5a3cebaa9f06a11c2735aac96b22a18dc9ebf4c3dd88494"
+    },
+    {
+      "path": "tools\\TEST-STREET-PYTHON.ps1",
+      "size": 6319,
+      "sha256": "7f7528e8a56632e6fe85b147794e7b604b999c85df617da3f70b18ce62d838ef"
+    },
+    {
+      "path": "tools\\TEST-STREET-RELIABILITY-CHAOS.ps1",
+      "size": 32374,
+      "sha256": "fca7c13323b84b0a5366c034a46563e228179fd922ca1484a5c2c092bf6ab13a"
+    },
+    {
+      "path": "tools\\TEST-STREET-SOURCE-GATE.ps1",
+      "size": 1876,
+      "sha256": "9042161db8680e6febe6152802db821d75332436db5c477d2280470cb4072ec3"
+    },
+    {
+      "path": "tools\\TEST-STREET-V24.8-HARDENING.ps1",
+      "size": 6898,
+      "sha256": "770a4ddf42cfeb481e89b2e5cabfadeeee9800ad82cb914d70be1e278718e903"
+    },
+    {
+      "path": "tools\\TEST-STREET-V25.0-HARDENING.ps1",
+      "size": 14426,
+      "sha256": "837336484ccb29e17217b92ebd9e858c3dc075babe4763909bfa28efb132f0b0"
+    },
+    {
+      "path": "tools\\TEST-STREET-V25.1-HARDENING.ps1",
+      "size": 20999,
+      "sha256": "81e48fde156984ada8dd6a88ff238c1df1814de886ca8b12003e2c77d31f236f"
+    },
+    {
+      "path": "tools\\TEST-STREET-WEB-DEPENDENCY.ps1",
+      "size": 3290,
+      "sha256": "3828b9ddcd65f9fac55cd40b901cd43b31713b8275a81b2a6e5553126539f589"
+    },
+    {
+      "path": "tools\\VERIFY-STREET-PORTABLE.ps1",
+      "size": 7356,
+      "sha256": "2aa3a1cb6c33cbcae53e383be95c3b75337732cce5ab11f76925af9cc9ff3b60"
+    },
+    {
+      "path": "tools\\work_journal.py",
+      "size": 9398,
+      "sha256": "96446aa2b8e312e19f4ff60945597c6b3587fc993fb066de11c6eeafbdc1fa06"
+    }
+  ]
+}

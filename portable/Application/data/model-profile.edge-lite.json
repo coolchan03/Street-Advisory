@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "provider": "ollama",
+  "alias": "deepseek-r1",
+  "runtimeModel": "deepseek-r1:1.5b",
+  "sourceModel": "deepseek-r1:1.5b",
+  "providerModel": "ollama/deepseek-r1",
+  "contextTokens": 16384,
+  "thinkingDefault": "off",
+  "keepAlive": "30m"
+}

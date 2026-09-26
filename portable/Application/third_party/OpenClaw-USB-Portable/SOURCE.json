@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/techjarves/OpenClaw-USB-Portable",
+  "branch": "main",
+  "commit": "8c8d1e09db616bb82604401d90185f930e097353",
+  "license": "MIT",
+  "role": "portable environment/state model",
+  "vendoredFiles": {
+    "bin/portable-env.ps1": {
+      "upstreamGitBlob": "45aa03681b04b5176addae1b2b07734b4eed1cdd",
+      "sha256": "0c926dc922f953a0ef4ce0fe540a003e41ad804c3c77d13aa437754ca69e724c",
+      "runtimeExecuted": true
+    },
+    "LICENSE": {
+      "upstreamGitBlob": "38d2d2fde1d377f482f92d311d4a3f600d6440d9"
+    }
+  }
+}

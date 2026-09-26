@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "releaseVersion": "24.7",
+  "releaseStatus": "AUDIT_CANDIDATE_NATIVE_WINDOWS_LIVE_GATE_REQUIRED",
+  "buildEnvironment": {
+    "platform": "Linux container",
+    "powerShellAvailable": false,
+    "nativeWindowsExecuted": false,
+    "realRaspberryPiExecuted": false,
+    "note": "Native PowerShell/OpenClaw/Ollama/DeepSeek and physical Raspberry Pi certification are not certified in this build environment. Run the updated overnight exam on target Windows and a separate real-Pi gate."
+  },
+  "offlineVerification": {
+    "pythonRegressionTests": {
+      "executed": true,
+      "testCount": 498,
+      "failCount": 0,
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test*.py' -v"
+    },
+    "sourceSyntaxChecks": {
+      "pythonAstFiles": 60,
+      "jsonFiles": 19,
+      "bashFiles": 5,
+      "windowsBatchFilesWithCrLf": 7,
+      "powerShellFilesHeuristicDelimiterScan": 105,
+      "powerShellNativeParserExecuted": false,
+      "note": "The PowerShell heuristic is an independent delimiter/shell-boundary check only. It is not a substitute for System.Management.Automation.Language.Parser, which is mandatory as the first target-Windows release/overnight gate."
+    },
+    "enduranceAnalyzer": {
+      "stableSyntheticRun": "PASS",
+      "deliberatelyDegradingSyntheticRun": "FAIL_AS_EXPECTED"
+    },
+    "generatedPythonBytecodePresent": false
+  },
+  "requiredOvernightStages": [
+    "00-V24.7-SOURCE-GATE",
+    "04N-V24.7-RELIABILITY-CHAOS",
+    "04O-V24.7-ACCELERATED-ENDURANCE",
+    "04P-V24.7-RUNTIME-HARDENING",
+    "90-FINAL-SOURCE-GATE",
+    "90B-FINAL-STATIC-RECHECK",
+    "91-FINAL-RUNTIME-READINESS",
+    "92-DIAGNOSTICS-FINAL"
+  ],
+  "requiredCoverage": [
+    "source-parse-gate",
+    "bounded-runtime-artifacts",
+    "platform-process-supervision",
+    "hot-state-bounds",
+    "retirement-index",
+    "structured-telemetry",
+    "accelerated-endurance"
+  ],
+  "targetMachineGatesStillRequired": [
+    "Windows PowerShell 5.1 source parser",
+    "PowerShell 7 source parser",
+    "native Windows focused Operator + Evolution gate",
+    "updated super-comprehensive overnight exam",
+    "live OpenClaw/Ollama/DeepSeek routing and long-context checks",
+    "real Raspberry Pi process-tree, thermal, storage and power-loss-oriented validation"
+  ]
+}

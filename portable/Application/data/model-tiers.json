@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "note": "Street Advisory model tiers. T1 is the packaged primary model. Lower tiers are used automatically on slow or low-memory computers once they are installed with GET-STREET-MODEL-TIERS.bat. T4 is an emergency model for chat and small jobs only; learning is refused on it.",
+  "tiers": [
+    {
+      "id": "T1",
+      "label": "Primary - DeepSeek R1 Distill Llama 8B, 5-bit",
+      "learningAllowed": true,
+      "minTokensPerSecond": 4.0,
+      "pullSource": "",
+      "approxGB": 5.7,
+      "profile": null
+    },
+    {
+      "id": "T2",
+      "label": "Middle - same DeepSeek R1 Distill Llama 8B, 4-bit",
+      "learningAllowed": true,
+      "minTokensPerSecond": 3.5,
+      "pullSource": "hf.co/bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF:Q4_K_M",
+      "approxGB": 4.9,
+      "profile": {
+        "schemaVersion": 1,
+        "provider": "ollama",
+        "alias": "street-t2",
+        "runtimeModel": "street-t2:latest",
+        "sourceModel": "hf.co/bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF:Q4_K_M",
+        "providerModel": "ollama/street-t2",
+        "contextTokens": 16384,
+        "thinkingDefault": "off",
+        "keepAlive": "15m"
+      }
+    },
+    {
+      "id": "T3",
+      "label": "Lower - Qwen3 4B, 4-bit",
+      "learningAllowed": true,
+      "minTokensPerSecond": 3.0,
+      "pullSource": "qwen3:4b",
+      "approxGB": 2.6,
+      "profile": {
+        "schemaVersion": 1,
+        "provider": "ollama",
+        "alias": "street-t3",
+        "runtimeModel": "street-t3:latest",
+        "sourceModel": "qwen3:4b",
+        "providerModel": "ollama/street-t3",
+        "contextTokens": 16384,
+        "thinkingDefault": "off",
+        "keepAlive": "15m"
+      }
+    },
+    {
+      "id": "T4",
+      "label": "Emergency - Llama 3.2 3B, 4-bit (chat and small jobs only, no learning)",
+      "learningAllowed": false,
+      "minTokensPerSecond": 0,
+      "pullSource": "llama3.2:3b",
+      "approxGB": 2.0,
+      "profile": {
+        "schemaVersion": 1,
+        "provider": "ollama",
+        "alias": "street-t4",
+        "runtimeModel": "street-t4:latest",
+        "sourceModel": "llama3.2:3b",
+        "providerModel": "ollama/street-t4",
+        "contextTokens": 8192,
+        "thinkingDefault": "off",
+        "keepAlive": "15m"
+      }
+    }
+  ]
+}
