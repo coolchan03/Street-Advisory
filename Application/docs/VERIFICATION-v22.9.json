@@ -1,0 +1,264 @@
+{
+  "release": "22.9",
+  "status": "AUDIT_CANDIDATE_NOT_WINDOWS_LIVE_CERTIFIED",
+  "created": "2026-09-07",
+  "sourceBase": "22.8",
+  "pythonSuites": 33,
+  "reportedPythonChecks": 628,
+  "pythonSuiteFailures": 0,
+  "pythonSuiteResults": [
+    {
+      "file": "test_knowledge_bridge.py",
+      "exitCode": 0,
+      "reportedChecks": 38,
+      "seconds": 3.264
+    },
+    {
+      "file": "test_learning_ledger.py",
+      "exitCode": 0,
+      "reportedChecks": 43,
+      "seconds": 3.154
+    },
+    {
+      "file": "test_ollama_subset.py",
+      "exitCode": 0,
+      "reportedChecks": 20,
+      "seconds": 0.57
+    },
+    {
+      "file": "test_peer_scope.py",
+      "exitCode": 0,
+      "reportedChecks": 8,
+      "seconds": 0.632
+    },
+    {
+      "file": "test_release_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 9,
+      "seconds": 0.562
+    },
+    {
+      "file": "test_synthetic_pricing_exam.py",
+      "exitCode": 0,
+      "reportedChecks": 9,
+      "seconds": 0.562
+    },
+    {
+      "file": "test_upgrade_rehearsal.py",
+      "exitCode": 0,
+      "reportedChecks": 8,
+      "seconds": 0.608
+    },
+    {
+      "file": "test_v21_5_hardening.py",
+      "exitCode": 0,
+      "reportedChecks": 34,
+      "seconds": 0.595
+    },
+    {
+      "file": "test_v21_6_failed_items.py",
+      "exitCode": 0,
+      "reportedChecks": 10,
+      "seconds": 0.609
+    },
+    {
+      "file": "test_v21_7_python_transport.py",
+      "exitCode": 0,
+      "reportedChecks": 5,
+      "seconds": 0.59
+    },
+    {
+      "file": "test_v21_8_python_process.py",
+      "exitCode": 0,
+      "reportedChecks": 4,
+      "seconds": 0.581
+    },
+    {
+      "file": "test_v21_9_web_host_adapter.py",
+      "exitCode": 0,
+      "reportedChecks": 5,
+      "seconds": 0.598
+    },
+    {
+      "file": "test_v22_0_operator_pdf_runtime.py",
+      "exitCode": 0,
+      "reportedChecks": 13,
+      "seconds": 0.556
+    },
+    {
+      "file": "test_v22_1_source_limited.py",
+      "exitCode": 0,
+      "reportedChecks": 6,
+      "seconds": 0.647
+    },
+    {
+      "file": "test_v22_2_adaptive_context.py",
+      "exitCode": 0,
+      "reportedChecks": 8,
+      "seconds": 0.65
+    },
+    {
+      "file": "test_v22_3_discovery.py",
+      "exitCode": 0,
+      "reportedChecks": 9,
+      "seconds": 0.649
+    },
+    {
+      "file": "test_v22_4_overnight_handoff.py",
+      "exitCode": 0,
+      "reportedChecks": 8,
+      "seconds": 0.641
+    },
+    {
+      "file": "test_v22_5_overnight_repair.py",
+      "exitCode": 0,
+      "reportedChecks": 9,
+      "seconds": 0.64
+    },
+    {
+      "file": "test_v22_6_audit.py",
+      "exitCode": 0,
+      "reportedChecks": 13,
+      "seconds": 0.614
+    },
+    {
+      "file": "test_v22_7_evolution.py",
+      "exitCode": 0,
+      "reportedChecks": 15,
+      "seconds": 0.59
+    },
+    {
+      "file": "test_v22_8_windows_evolution_fix.py",
+      "exitCode": 0,
+      "reportedChecks": 4,
+      "seconds": 0.635
+    },
+    {
+      "file": "test_v22_9_operator_chat_workload.py",
+      "exitCode": 0,
+      "reportedChecks": 15,
+      "seconds": 0.638
+    },
+    {
+      "file": "test_work_journal.py",
+      "exitCode": 0,
+      "reportedChecks": 26,
+      "seconds": 0.684
+    },
+    {
+      "file": "v20_1_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 10,
+      "seconds": 0.587
+    },
+    {
+      "file": "v20_2_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 11,
+      "seconds": 0.595
+    },
+    {
+      "file": "v20_3_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 16,
+      "seconds": 0.622
+    },
+    {
+      "file": "v20_4_comprehensive_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 34,
+      "seconds": 0.606
+    },
+    {
+      "file": "v20_4_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 23,
+      "seconds": 0.567
+    },
+    {
+      "file": "v20_8_learner_modularity_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 25,
+      "seconds": 0.616
+    },
+    {
+      "file": "v20_9_portability_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 34,
+      "seconds": 0.605
+    },
+    {
+      "file": "v20_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 29,
+      "seconds": 0.623
+    },
+    {
+      "file": "v21_1_audit_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 26,
+      "seconds": 0.593
+    },
+    {
+      "file": "v21_stage3_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 101,
+      "seconds": 0.596
+    }
+  ],
+  "pythonCompilation": {
+    "passed": 40,
+    "failed": 0
+  },
+  "shellSyntax": {
+    "passed": 4,
+    "failed": 0
+  },
+  "batCrlf": {
+    "passed": 7,
+    "failed": 0
+  },
+  "jsonParsing": {
+    "passed": 6,
+    "failed": 0
+  },
+  "nativeOperatorCasesSupplied": 5,
+  "nativeOperatorExecuted": false,
+  "nativeEvolutionCasesSupplied": 26,
+  "nativeEvolutionExecuted": false,
+  "nativeAuditCasesSupplied": 28,
+  "nativeAuditExecuted": false,
+  "windowsCiConfigured": true,
+  "windowsCiExecuted": false,
+  "liveModelOpenClawPiUsbExecuted": false,
+  "powerShellNativeParsingExecuted": false,
+  "baseQuestionCount": 1080,
+  "baseQuestionBytesUnchangedFrom22_8": true,
+  "objectiveSha256": "ce3ce9a09707bad9bde84e5cd464e49c644ef52b02e3d2ccab2a18e64445dee4",
+  "contextPolicy": {
+    "standard": 32000,
+    "extended": 50000,
+    "certifiedCeiling": 50000,
+    "samplingDefaultsChanged": false
+  },
+  "operatorFeatures": {
+    "workloadRow": true,
+    "questionBankRow": true,
+    "agentChatChooser": true,
+    "openClawDashboardLauncher": true,
+    "browserUrlReturnedToCaller": false,
+    "hardcodedGatewayPort": false
+  },
+  "cleanliness": {
+    "normalStartupLaunchers": 1,
+    "productionArgsAutomaticVariableAssignments": 0,
+    "profileOrMatchesAssignments": 0
+  },
+  "notes": [
+    "Source regression checks were executed in this Linux container; many are source/static assertions, not native Windows scenarios.",
+    "v22.9 retains the v22.8 resolved-executable py.exe/python.exe guard and applies the same rule to the upgrade rehearsal Python probe.",
+    "OpenClaw Web integration uses dashboard --json/browserUrl and does not log or return the short-lived browser bootstrap URL from the public handoff helper.",
+    "The default focused test is Operator + Evolution and must be run on Windows before unattended use.",
+    "No claim of zero bugs, perfect model accuracy, physical USB/Pi certification, or live OpenClaw/Ollama certification is made."
+  ]
+}
