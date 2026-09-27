@@ -4,7 +4,7 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "PORTABLE_DRIVE_SEALED_20260927-171538",
+    "auditStatus":  "PORTABLE_DRIVE_SEALED_20260927-173747",
     "payloadFileCount":  289,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
@@ -906,8 +906,8 @@
                   },
                   {
                       "path":  "tests\\_regression_bundle_loader.py",
-                      "size":  2755,
-                      "sha256":  "96f4612f6299399290f0c35ad4ec54d21be33e2613154922403d3d0b228d89d0"
+                      "size":  3078,
+                      "sha256":  "262445e4dd3e5998d3689086667aa0eda949fd1957a847fa1c7d509ffff81168"
                   },
                   {
                       "path":  "tests\\conftest.py",
@@ -971,8 +971,8 @@
                   },
                   {
                       "path":  "tests\\test_regression_portability.py",
-                      "size":  1125644,
-                      "sha256":  "7fa546d6e6bce97ed401b7f2faa1e8763a08516283107e1f4987a3bb1b4ccaf7"
+                      "size":  1125670,
+                      "sha256":  "33875fa603ca5bed9826f55e7d948c5d609eb45913655356a3974289de79f9dd"
                   },
                   {
                       "path":  "tests\\test_regression_runtime.py",

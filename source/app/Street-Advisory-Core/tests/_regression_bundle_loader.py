@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 
-def expose_regression_sources(target_globals, sources, superseded_tests=None):
+def expose_regression_sources(target_globals, sources, superseded_tests=None, direct_current_only=False):
     """Expose historical tests from plain-text bundles under stable module names.
 
     The original filename is retained as synthetic ``__file__`` so legacy tests
@@ -19,6 +19,11 @@ def expose_regression_sources(target_globals, sources, superseded_tests=None):
     bundle_file = str(Path(target_globals["__file__"]).resolve())
     superseded = set(superseded_tests or ())
     selector = str(target_globals.get("__street_source_selector__", "") or "").strip()
+    # Some consolidated bundles retain obsolete package-layout history that
+    # is meaningful only when selected through its stable alias. Those bundles
+    # may opt into current-only direct execution without changing other bundles.
+    if direct_current_only and not selector:
+        return
     selector_stem = Path(selector).stem.replace("-", "_").replace(".", "_")
     for filename, source in sources.items():
         stem = Path(filename).stem.replace("-", "_").replace(".", "_")

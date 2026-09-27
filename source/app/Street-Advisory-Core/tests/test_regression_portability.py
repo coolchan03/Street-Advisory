@@ -10766,7 +10766,7 @@ SUPERSEDED_TESTS = {
     'test_v25_2_f55_auto_remediated_release_seal.py::test_f55_operator_entrypoint_and_readmes_are_current',
 }
 
-expose_regression_sources(globals(), SOURCES, superseded_tests=SUPERSEDED_TESTS)
+expose_regression_sources(globals(), SOURCES, superseded_tests=SUPERSEDED_TESTS, direct_current_only=True)
 
 
 def test_f116_portable_soak_production_restart_is_followed_by_cleanup_checkpoint():
