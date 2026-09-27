@@ -4,7 +4,7 @@ Revision: `AUTO-REMEDIATED-F57-PORTABLE`
 
 ## Physical evidence
 
-The F56 one-click run first proved the intended appliance at `E:\Street Advisory` and recorded portable instance `2e45008d0edc456cb6c9bf0123adcec5`. U5 then loaded 72,888 inventory records, patched nine control files transactionally, and entered updated-inventory validation. During that structure-only pass, PowerShell emitted repeated `Cannot find drive. A drive with the name 'E' does not exist.` errors. The same U5 process then successfully used the portable root to roll the repair back to the prior verified bytes.
+The F56 one-click run first proved the intended appliance at `E:\Street Advisory` and recorded portable instance `0123456789abcdef0123456789abcdef`. U5 then loaded 72,888 inventory records, patched nine control files transactionally, and entered updated-inventory validation. During that structure-only pass, PowerShell emitted repeated `Cannot find drive. A drive with the name 'E' does not exist.` errors. The same U5 process then successfully used the portable root to roll the repair back to the prior verified bytes.
 
 That evidence is inconsistent with treating the error alone as proof of physical USB removal. The vulnerable structure validator called `Join-Path` once for every inventory record even though it needed only lexical path normalization/containment. On removable media, that unnecessarily couples pure validation to the PowerShell FileSystem/PSDrive provider view.
 

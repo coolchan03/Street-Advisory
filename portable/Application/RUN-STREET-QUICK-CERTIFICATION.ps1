@@ -18,7 +18,7 @@ foreach($name in @('ReleaseProfile','PathCompat','AtomicFiles','HostAdapter','Po
 }
 $releaseProfile=Get-StreetAdvisoryReleaseProfile
 $release=[string]$releaseProfile.Version
-$script:QuickControlBuild='v25.9-F128'
+$script:QuickControlBuild='v25.9-F130'
 if($release -cne '25.9'){throw ('QUICK_CERT_RELEASE_MISMATCH: expected 25.9, got '+$release)}
 $revision=[string]$releaseProfile.CompatibilityRevision
 if([string]::IsNullOrWhiteSpace($revision)){throw 'QUICK_CERT_COMPATIBILITY_REVISION_MISSING: ReleaseProfile.CompatibilityRevision is blank.'}
@@ -475,7 +475,7 @@ try{
     Write-Host ' STREET ADVISORY v25.9 - QUICK FAILURE-CLOSURE / PORTABILITY CERTIFICATION' -ForegroundColor Cyan
     Write-Host '================================================================================' -ForegroundColor Cyan
     Write-Host ('This is a short pre-overnight gate for the exact failures seen in the prior 8-hour run plus the simplified portable architecture. Wall-clock budget: '+[string]$MaxMinutes+' minutes.') -ForegroundColor DarkCyan
-    Write-Host 'Control closure build: v25.9-F128 | quick harness: F128' -ForegroundColor DarkCyan
+    Write-Host 'Control closure build: v25.9-F130 | quick harness: F128' -ForegroundColor DarkCyan
     if($RetestLastFailure -and -not[string]::IsNullOrWhiteSpace($OnlyStage)){throw 'QUICK_CERT_STAGE_SELECTION_CONFLICT: use -OnlyStage or -RetestLastFailure, not both.'}
     if($RetestLastFailure){
         $script:ResolvedQuickRoot=Resolve-QuickPortableRoot

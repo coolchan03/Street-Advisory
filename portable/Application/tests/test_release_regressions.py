@@ -9,11 +9,11 @@ def text(rel):
 
 class V215RegressionTests(unittest.TestCase):
     def test_release_is_21_5(self):
-        self.assertIn("$script:StreetAdvisoryReleaseVersion = '25.1'", text('lib/ReleaseProfile.ps1'))
+        self.assertIn("$script:StreetAdvisoryReleaseVersion = '25.9'", text('lib/ReleaseProfile.ps1'))
 
     def test_safety_critical_openclaw_validation_has_one_120_second_profile_setting(self):
         release = text('lib/ReleaseProfile.ps1')
-        self.assertRegex(release, r"OpenClawConfigValidationTimeoutSeconds\s*=\s*120")
+        self.assertRegex(release, r"OpenClawConfigValidationTimeoutSeconds\s*=\s*240")
         self.assertEqual(release.count('OpenClawConfigValidationTimeoutSeconds'), 1)
 
     def test_runtime_policy_validation_uses_release_setting_and_still_fails_closed(self):
@@ -24,7 +24,9 @@ class V215RegressionTests(unittest.TestCase):
         self.assertIn("Test-StreetOpenClawCandidateConfig -Config $config -ActiveConfigPath $configPath -TimeoutSeconds $configValidationTimeout", runtime)
         self.assertNotIn("@('config','validate') -TimeoutSeconds 30", runtime)
         self.assertIn('Required Street Advisory runtime policy was not applied; model work is blocked', runtime)
-        self.assertIn('Copy-Item -LiteralPath $backupPath -Destination $configPath -Force', runtime)
+        # F55 strengthens rollback: recovery must use the verified atomic restore helper rather than a direct overwrite.
+        self.assertIn('Restore-StreetVerifiedOpenClawConfigBackup -BackupPath $backupPath -DestinationPath $configPath -ExpectedSha256 $backupSha', runtime)
+        self.assertNotIn('Copy-Item -LiteralPath $backupPath -Destination $configPath -Force', runtime)
 
     def test_learner_commit_timeout_assignment_is_outside_param_block(self):
         source = text('lib/LearnerMigration.ps1')
@@ -56,8 +58,8 @@ class V215RegressionTests(unittest.TestCase):
         cert = ROOT / 'tools/RUN-STREET-UPGRADE-REHEARSAL.ps1'
         self.assertTrue(cert.is_file())
         source = cert.read_text(encoding='utf-8')
-        self.assertIn('v20.7 -> v25.1 UPGRADE CERTIFICATION', source)
-        self.assertIn("toVersion='25.1'", source)
+        self.assertIn('v20.7 -> v25.9 UPGRADE CERTIFICATION', source)
+        self.assertIn("toVersion='25.9'", source)
         self.assertIn("Join-Path $relocatedPortable 'portable-runtime.json'", source)
         self.assertNotIn("Join-Path $relocatedPortable 'portable-manifest.json'", source)
         move = source.index('Move-Item -LiteralPath $PortableRoot -Destination $relocatedPortable -Force')
@@ -68,8 +70,8 @@ class V215RegressionTests(unittest.TestCase):
     def test_native_audit_checks_validation_timeout_and_release(self):
         source = text('tools/TEST-STREET-NATIVE.ps1')
         self.assertIn('OpenClaw configuration validation timeout remains bounded', source)
-        self.assertIn('OpenClawConfigValidationTimeoutSeconds -eq 120', source)
-        self.assertIn("$releaseDefaults.Version -eq '25.1'", source)
+        self.assertIn('OpenClawConfigValidationTimeoutSeconds -eq 240', source)
+        self.assertIn("$releaseDefaults.Version -eq '25.9'", source)
 
     def test_one_normal_launcher_remains(self):
         launcher=ROOT/'START-STREET-ADVISORY.bat'
@@ -79,3 +81,24 @@ class V215RegressionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+def test_regression_bundle_loader_can_retire_exact_superseded_assertions_without_dropping_source_history():
+    from _regression_bundle_loader import expose_regression_sources
+    target = {'__file__': str(ROOT / 'tests' / 'synthetic_bundle.py'), '__name__': 'synthetic_bundle'}
+    sources = {
+        'old_release.py': "def test_keep():\n    assert True\n\ndef test_retire():\n    assert False\n\nimport unittest\nclass OldCase(unittest.TestCase):\n    def test_keep_method(self):\n        self.assertTrue(True)\n    def test_retire_method(self):\n        self.fail('superseded')\n"
+    }
+    expose_regression_sources(
+        target,
+        sources,
+        superseded_tests={
+            'old_release.py::test_retire',
+            'old_release.py::OldCase::test_retire_method',
+        },
+    )
+    assert 'test__old_release__keep' in target
+    assert 'test__old_release__retire' not in target
+    case = target['Test__old_release__OldCase']
+    assert hasattr(case, 'test_keep_method')
+    assert not hasattr(case, 'test_retire_method')

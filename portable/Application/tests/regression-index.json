@@ -1,0 +1,921 @@
+{
+    "aliases":  {
+                    "test_f76_powershell_literal_newline_regression.py":  {
+                                                                              "file":  "test_regression_core.py",
+                                                                              "selector":  "test_f76_powershell_literal_newline_regression"
+                                                                          },
+                    "test_f76_release_corrections.py":  {
+                                                            "file":  "test_regression_core.py",
+                                                            "selector":  "test_f76_release_corrections"
+                                                        },
+                    "test_v21_5_hardening.py":  {
+                                                    "file":  "test_regression_core.py",
+                                                    "selector":  "test_v21_5_hardening"
+                                                },
+                    "test_v21_6_failed_items.py":  {
+                                                       "file":  "test_regression_core.py",
+                                                       "selector":  "test_v21_6_failed_items"
+                                                   },
+                    "test_v21_7_python_transport.py":  {
+                                                           "file":  "test_regression_core.py",
+                                                           "selector":  "test_v21_7_python_transport"
+                                                       },
+                    "test_v21_8_python_process.py":  {
+                                                         "file":  "test_regression_core.py",
+                                                         "selector":  "test_v21_8_python_process"
+                                                     },
+                    "test_v21_9_web_host_adapter.py":  {
+                                                           "file":  "test_regression_core.py",
+                                                           "selector":  "test_v21_9_web_host_adapter"
+                                                       },
+                    "test_v22_0_operator_pdf_runtime.py":  {
+                                                               "file":  "test_regression_core.py",
+                                                               "selector":  "test_v22_0_operator_pdf_runtime"
+                                                           },
+                    "test_v22_1_source_limited.py":  {
+                                                         "file":  "test_regression_core.py",
+                                                         "selector":  "test_v22_1_source_limited"
+                                                     },
+                    "test_v22_2_adaptive_context.py":  {
+                                                           "file":  "test_regression_core.py",
+                                                           "selector":  "test_v22_2_adaptive_context"
+                                                       },
+                    "test_v22_3_discovery.py":  {
+                                                    "file":  "test_regression_core.py",
+                                                    "selector":  "test_v22_3_discovery"
+                                                },
+                    "test_v22_4_overnight_handoff.py":  {
+                                                            "file":  "test_regression_core.py",
+                                                            "selector":  "test_v22_4_overnight_handoff"
+                                                        },
+                    "test_v22_5_overnight_repair.py":  {
+                                                           "file":  "test_regression_core.py",
+                                                           "selector":  "test_v22_5_overnight_repair"
+                                                       },
+                    "test_v22_6_audit.py":  {
+                                                "file":  "test_regression_core.py",
+                                                "selector":  "test_v22_6_audit"
+                                            },
+                    "test_v22_7_evolution.py":  {
+                                                    "file":  "test_regression_core.py",
+                                                    "selector":  "test_v22_7_evolution"
+                                                },
+                    "test_v22_8_windows_evolution_fix.py":  {
+                                                                "file":  "test_regression_core.py",
+                                                                "selector":  "test_v22_8_windows_evolution_fix"
+                                                            },
+                    "test_v22_9_operator_chat_workload.py":  {
+                                                                 "file":  "test_regression_core.py",
+                                                                 "selector":  "test_v22_9_operator_chat_workload"
+                                                             },
+                    "test_v23_0_runtime_hardening.py":  {
+                                                            "file":  "test_regression_core.py",
+                                                            "selector":  "test_v23_0_runtime_hardening"
+                                                        },
+                    "test_v24_0_advisory_reports.py":  {
+                                                           "file":  "test_regression_core.py",
+                                                           "selector":  "test_v24_0_advisory_reports"
+                                                       },
+                    "test_v24_0_cleanup.py":  {
+                                                  "file":  "test_regression_core.py",
+                                                  "selector":  "test_v24_0_cleanup"
+                                              },
+                    "test_v24_0_dashboard_release.py":  {
+                                                            "file":  "test_regression_core.py",
+                                                            "selector":  "test_v24_0_dashboard_release"
+                                                        },
+                    "test_v24_0_edge_lite.py":  {
+                                                    "file":  "test_regression_core.py",
+                                                    "selector":  "test_v24_0_edge_lite"
+                                                },
+                    "test_v24_0_methodology.py":  {
+                                                      "file":  "test_regression_core.py",
+                                                      "selector":  "test_v24_0_methodology"
+                                                  },
+                    "test_v24_0_review_routing.py":  {
+                                                         "file":  "test_regression_core.py",
+                                                         "selector":  "test_v24_0_review_routing"
+                                                     },
+                    "test_v24_0_runtime_diagnostics.py":  {
+                                                              "file":  "test_regression_core.py",
+                                                              "selector":  "test_v24_0_runtime_diagnostics"
+                                                          },
+                    "test_v24_0_structured_finance.py":  {
+                                                             "file":  "test_regression_core.py",
+                                                             "selector":  "test_v24_0_structured_finance"
+                                                         },
+                    "test_v24_1_audit_hardening.py":  {
+                                                          "file":  "test_regression_core.py",
+                                                          "selector":  "test_v24_1_audit_hardening"
+                                                      },
+                    "test_v24_2_stability.py":  {
+                                                    "file":  "test_regression_core.py",
+                                                    "selector":  "test_v24_2_stability"
+                                                },
+                    "test_v24_3_overnight_windows_repair.py":  {
+                                                                   "file":  "test_regression_core.py",
+                                                                   "selector":  "test_v24_3_overnight_windows_repair"
+                                                               },
+                    "test_v24_4_web_loop_repair.py":  {
+                                                          "file":  "test_regression_core.py",
+                                                          "selector":  "test_v24_4_web_loop_repair"
+                                                      },
+                    "test_v24_5_web_stability.py":  {
+                                                        "file":  "test_regression_core.py",
+                                                        "selector":  "test_v24_5_web_stability"
+                                                    },
+                    "test_v24_6_reliability_kernel.py":  {
+                                                             "file":  "test_regression_core.py",
+                                                             "selector":  "test_v24_6_reliability_kernel"
+                                                         },
+                    "test_v24_7_reliability_hardening.py":  {
+                                                                "file":  "test_regression_core.py",
+                                                                "selector":  "test_v24_7_reliability_hardening"
+                                                            },
+                    "test_v24_8_comprehensive_web_certification.py":  {
+                                                                          "file":  "test_regression_core.py",
+                                                                          "selector":  "test_v24_8_comprehensive_web_certification"
+                                                                      },
+                    "test_v24_8_dlr_reliability.py":  {
+                                                          "file":  "test_regression_core.py",
+                                                          "selector":  "test_v24_8_dlr_reliability"
+                                                      },
+                    "test_v24_8_web_retirement_consistency.py":  {
+                                                                     "file":  "test_regression_core.py",
+                                                                     "selector":  "test_v24_8_web_retirement_consistency"
+                                                                 },
+                    "test_v24_9_overnight_exam_repair.py":  {
+                                                                "file":  "test_regression_core.py",
+                                                                "selector":  "test_v24_9_overnight_exam_repair"
+                                                            },
+                    "test_v24_9_reliability_kernel.py":  {
+                                                             "file":  "test_regression_core.py",
+                                                             "selector":  "test_v24_9_reliability_kernel"
+                                                         },
+                    "test_v25_0_endurance_phase_baseline.py":  {
+                                                                   "file":  "test_regression_runtime.py",
+                                                                   "selector":  "test_v25_0_endurance_phase_baseline"
+                                                               },
+                    "test_v25_0_focused_static_repair.py":  {
+                                                                "file":  "test_regression_runtime.py",
+                                                                "selector":  "test_v25_0_focused_static_repair"
+                                                            },
+                    "test_v25_0_live_status_console_repair.py":  {
+                                                                     "file":  "test_regression_runtime.py",
+                                                                     "selector":  "test_v25_0_live_status_console_repair"
+                                                                 },
+                    "test_v25_0_manager_routing_recovery.py":  {
+                                                                   "file":  "test_regression_runtime.py",
+                                                                   "selector":  "test_v25_0_manager_routing_recovery"
+                                                               },
+                    "test_v25_0_overnight_abort_repair.py":  {
+                                                                 "file":  "test_regression_runtime.py",
+                                                                 "selector":  "test_v25_0_overnight_abort_repair"
+                                                             },
+                    "test_v25_0_r8_web_live_screen_and_fresh_source_rescue.py":  {
+                                                                                     "file":  "test_regression_runtime.py",
+                                                                                     "selector":  "test_v25_0_r8_web_live_screen_and_fresh_source_rescue"
+                                                                                 },
+                    "test_v25_0_release_promotion.py":  {
+                                                            "file":  "test_regression_runtime.py",
+                                                            "selector":  "test_v25_0_release_promotion"
+                                                        },
+                    "test_v25_0_routing_visibility_repair.py":  {
+                                                                    "file":  "test_regression_runtime.py",
+                                                                    "selector":  "test_v25_0_routing_visibility_repair"
+                                                                },
+                    "test_v25_0_sl_process_console_recovery.py":  {
+                                                                      "file":  "test_regression_runtime.py",
+                                                                      "selector":  "test_v25_0_sl_process_console_recovery"
+                                                                  },
+                    "test_v25_1_f47_search_cooldown_resilience.py":  {
+                                                                         "file":  "test_regression_runtime.py",
+                                                                         "selector":  "test_v25_1_f47_search_cooldown_resilience"
+                                                                     },
+                    "test_v25_1_f47_stage2_release_seal.py":  {
+                                                                  "file":  "test_regression_runtime.py",
+                                                                  "selector":  "test_v25_1_f47_stage2_release_seal"
+                                                              },
+                    "test_v25_1_f48_stage3_release_seal.py":  {
+                                                                  "file":  "test_regression_certification.py",
+                                                                  "selector":  "test_v25_1_f48_stage3_release_seal"
+                                                              },
+                    "test_v25_1_f49_stage4_release_seal.py":  {
+                                                                  "file":  "test_regression_certification.py",
+                                                                  "selector":  "test_v25_1_f49_stage4_release_seal"
+                                                              },
+                    "test_v25_1_final_candidate_f10_portable_verifier_binding.py":  {
+                                                                                        "file":  "test_regression_portability.py",
+                                                                                        "selector":  "test_v25_1_final_candidate_f10_portable_verifier_binding"
+                                                                                    },
+                    "test_v25_1_final_candidate_f11_node_pi.py":  {
+                                                                      "file":  "test_regression_portability.py",
+                                                                      "selector":  "test_v25_1_final_candidate_f11_node_pi"
+                                                                  },
+                    "test_v25_1_final_candidate_f12_portable_inplace_launch_repair.py":  {
+                                                                                             "file":  "test_regression_portability.py",
+                                                                                             "selector":  "test_v25_1_final_candidate_f12_portable_inplace_launch_repair"
+                                                                                         },
+                    "test_v25_1_final_candidate_f12_portable_launch_preflight.py":  {
+                                                                                        "file":  "test_regression_portability.py",
+                                                                                        "selector":  "test_v25_1_final_candidate_f12_portable_launch_preflight"
+                                                                                    },
+                    "test_v25_1_final_candidate_f12_portable_short_session_root.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f12_portable_short_session_root"
+                                                                                      },
+                    "test_v25_1_final_candidate_f13_portable_import_archive_rebase.py":  {
+                                                                                             "file":  "test_regression_portability.py",
+                                                                                             "selector":  "test_v25_1_final_candidate_f13_portable_import_archive_rebase"
+                                                                                         },
+                    "test_v25_1_final_candidate_f14_portable_installed_code_attestation.py":  {
+                                                                                                  "file":  "test_regression_portability.py",
+                                                                                                  "selector":  "test_v25_1_final_candidate_f14_portable_installed_code_attestation"
+                                                                                              },
+                    "test_v25_1_final_candidate_f15_portable_launch_progress.py":  {
+                                                                                       "file":  "test_regression_portability.py",
+                                                                                       "selector":  "test_v25_1_final_candidate_f15_portable_launch_progress"
+                                                                                   },
+                    "test_v25_1_final_candidate_f16_portable_cim_guard.py":  {
+                                                                                 "file":  "test_regression_portability.py",
+                                                                                 "selector":  "test_v25_1_final_candidate_f16_portable_cim_guard"
+                                                                             },
+                    "test_v25_1_final_candidate_f17_utility_cancel.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_1_final_candidate_f17_utility_cancel"
+                                                                         },
+                    "test_v25_1_final_candidate_f18_portable_native_ollama_probe.py":  {
+                                                                                           "file":  "test_regression_portability.py",
+                                                                                           "selector":  "test_v25_1_final_candidate_f18_portable_native_ollama_probe"
+                                                                                       },
+                    "test_v25_1_final_candidate_f19_utility_immediate_return.py":  {
+                                                                                       "file":  "test_regression_portability.py",
+                                                                                       "selector":  "test_v25_1_final_candidate_f19_utility_immediate_return"
+                                                                                   },
+                    "test_v25_1_final_candidate_f20_utility_hard_stop.py":  {
+                                                                                "file":  "test_regression_portability.py",
+                                                                                "selector":  "test_v25_1_final_candidate_f20_utility_hard_stop"
+                                                                            },
+                    "test_v25_1_final_candidate_f21_portable_native_ownership_oneclick.py":  {
+                                                                                                 "file":  "test_regression_portability.py",
+                                                                                                 "selector":  "test_v25_1_final_candidate_f21_portable_native_ownership_oneclick"
+                                                                                             },
+                    "test_v25_1_final_candidate_f22_bounded_portable_handoff.py":  {
+                                                                                       "file":  "test_regression_portability.py",
+                                                                                       "selector":  "test_v25_1_final_candidate_f22_bounded_portable_handoff"
+                                                                                   },
+                    "test_v25_1_final_candidate_f23_end_to_end_portable_startup.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f23_end_to_end_portable_startup"
+                                                                                      },
+                    "test_v25_1_final_candidate_f24_parent_supervised_startup.py":  {
+                                                                                        "file":  "test_regression_portability.py",
+                                                                                        "selector":  "test_v25_1_final_candidate_f24_parent_supervised_startup"
+                                                                                    },
+                    "test_v25_1_final_candidate_f25_policy_shape_failfast.py":  {
+                                                                                    "file":  "test_regression_portability.py",
+                                                                                    "selector":  "test_v25_1_final_candidate_f25_policy_shape_failfast"
+                                                                                },
+                    "test_v25_1_final_candidate_f26_policy_object_map_migration.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f26_policy_object_map_migration"
+                                                                                      },
+                    "test_v25_1_final_candidate_f26_startup_diagnostics.py":  {
+                                                                                  "file":  "test_regression_portability.py",
+                                                                                  "selector":  "test_v25_1_final_candidate_f26_startup_diagnostics"
+                                                                              },
+                    "test_v25_1_final_candidate_f27_portable_boot_hardening.py":  {
+                                                                                      "file":  "test_regression_portability.py",
+                                                                                      "selector":  "test_v25_1_final_candidate_f27_portable_boot_hardening"
+                                                                                  },
+                    "test_v25_1_final_candidate_f28_usb_authoritative_portability.py":  {
+                                                                                            "file":  "test_regression_portability.py",
+                                                                                            "selector":  "test_v25_1_final_candidate_f28_usb_authoritative_portability"
+                                                                                        },
+                    "test_v25_1_final_candidate_f29_portable_validation_and_diagnostics.py":  {
+                                                                                                  "file":  "test_regression_portability.py",
+                                                                                                  "selector":  "test_v25_1_final_candidate_f29_portable_validation_and_diagnostics"
+                                                                                              },
+                    "test_v25_1_final_candidate_f2_reporting.py":  {
+                                                                       "file":  "test_regression_portability.py",
+                                                                       "selector":  "test_v25_1_final_candidate_f2_reporting"
+                                                                   },
+                    "test_v25_1_final_candidate_f30_openclaw_schema_repair.py":  {
+                                                                                     "file":  "test_regression_portability.py",
+                                                                                     "selector":  "test_v25_1_final_candidate_f30_openclaw_schema_repair"
+                                                                                 },
+                    "test_v25_1_final_candidate_f31_portable_lifecycle_hardening.py":  {
+                                                                                           "file":  "test_regression_portability.py",
+                                                                                           "selector":  "test_v25_1_final_candidate_f31_portable_lifecycle_hardening"
+                                                                                       },
+                    "test_v25_1_final_candidate_f32_portable_root_resolution.py":  {
+                                                                                       "file":  "test_regression_portability.py",
+                                                                                       "selector":  "test_v25_1_final_candidate_f32_portable_root_resolution"
+                                                                                   },
+                    "test_v25_1_final_candidate_f33_image_model_u5_visibility.py":  {
+                                                                                        "file":  "test_regression_portability.py",
+                                                                                        "selector":  "test_v25_1_final_candidate_f33_image_model_u5_visibility"
+                                                                                    },
+                    "test_v25_1_final_candidate_f34_legacy_value_count_array_wrapper.py":  {
+                                                                                               "file":  "test_regression_portability.py",
+                                                                                               "selector":  "test_v25_1_final_candidate_f34_legacy_value_count_array_wrapper"
+                                                                                           },
+                    "test_v25_1_final_candidate_f35_additive_u5_control_closure.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f35_additive_u5_control_closure"
+                                                                                      },
+                    "test_v25_1_final_candidate_f35_clean_openclaw_compatibility.py":  {
+                                                                                           "file":  "test_regression_portability.py",
+                                                                                           "selector":  "test_v25_1_final_candidate_f35_clean_openclaw_compatibility"
+                                                                                       },
+                    "test_v25_1_final_candidate_f35_derived_control_closure.py":  {
+                                                                                      "file":  "test_regression_portability.py",
+                                                                                      "selector":  "test_v25_1_final_candidate_f35_derived_control_closure"
+                                                                                  },
+                    "test_v25_1_final_candidate_f35_drive_discovery.py":  {
+                                                                              "file":  "test_regression_portability.py",
+                                                                              "selector":  "test_v25_1_final_candidate_f35_drive_discovery"
+                                                                          },
+                    "test_v25_1_final_candidate_f35_full_portable_lifecycle_audit.py":  {
+                                                                                            "file":  "test_regression_portability.py",
+                                                                                            "selector":  "test_v25_1_final_candidate_f35_full_portable_lifecycle_audit"
+                                                                                        },
+                    "test_v25_1_final_candidate_f35_package_verifier_boundary.py":  {
+                                                                                        "file":  "test_regression_portability.py",
+                                                                                        "selector":  "test_v25_1_final_candidate_f35_package_verifier_boundary"
+                                                                                    },
+                    "test_v25_1_final_candidate_f35_python_probe_cleanup.py":  {
+                                                                                   "file":  "test_regression_portability.py",
+                                                                                   "selector":  "test_v25_1_final_candidate_f35_python_probe_cleanup"
+                                                                               },
+                    "test_v25_1_final_candidate_f35_relocation_visibility.py":  {
+                                                                                    "file":  "test_regression_portability.py",
+                                                                                    "selector":  "test_v25_1_final_candidate_f35_relocation_visibility"
+                                                                                },
+                    "test_v25_1_final_candidate_f35_safe_removal_marker.py":  {
+                                                                                  "file":  "test_regression_portability.py",
+                                                                                  "selector":  "test_v25_1_final_candidate_f35_safe_removal_marker"
+                                                                              },
+                    "test_v25_1_final_candidate_f35_simple_boot_collections.py":  {
+                                                                                      "file":  "test_regression_portability.py",
+                                                                                      "selector":  "test_v25_1_final_candidate_f35_simple_boot_collections"
+                                                                                  },
+                    "test_v25_1_final_candidate_f35_single_usb_state_policy.py":  {
+                                                                                      "file":  "test_regression_portability.py",
+                                                                                      "selector":  "test_v25_1_final_candidate_f35_single_usb_state_policy"
+                                                                                  },
+                    "test_v25_1_final_candidate_f35_startup_failure_phase_truth.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f35_startup_failure_phase_truth"
+                                                                                      },
+                    "test_v25_1_final_candidate_f35_windows_path_literal_safety.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f35_windows_path_literal_safety"
+                                                                                      },
+                    "test_v25_1_final_candidate_f36_continuity.py":  {
+                                                                         "file":  "test_regression_portability.py",
+                                                                         "selector":  "test_v25_1_final_candidate_f36_continuity"
+                                                                     },
+                    "test_v25_1_final_candidate_f36_host_admission.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_1_final_candidate_f36_host_admission"
+                                                                         },
+                    "test_v25_1_final_candidate_f36_host_readiness.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_1_final_candidate_f36_host_readiness"
+                                                                         },
+                    "test_v25_1_final_candidate_f36_recovery.py":  {
+                                                                       "file":  "test_regression_portability.py",
+                                                                       "selector":  "test_v25_1_final_candidate_f36_recovery"
+                                                                   },
+                    "test_v25_1_final_candidate_f36_relocation_progress_format.py":  {
+                                                                                         "file":  "test_regression_portability.py",
+                                                                                         "selector":  "test_v25_1_final_candidate_f36_relocation_progress_format"
+                                                                                     },
+                    "test_v25_1_final_candidate_f37_recovery_parser_guard.py":  {
+                                                                                    "file":  "test_regression_portability.py",
+                                                                                    "selector":  "test_v25_1_final_candidate_f37_recovery_parser_guard"
+                                                                                },
+                    "test_v25_1_final_candidate_f38_u5_disconnect_recovery.py":  {
+                                                                                     "file":  "test_regression_portability.py",
+                                                                                     "selector":  "test_v25_1_final_candidate_f38_u5_disconnect_recovery"
+                                                                                 },
+                    "test_v25_1_final_candidate_f39_startup_cleanup_truth.py":  {
+                                                                                    "file":  "test_regression_portability.py",
+                                                                                    "selector":  "test_v25_1_final_candidate_f39_startup_cleanup_truth"
+                                                                                },
+                    "test_v25_1_final_candidate_f3_focused_native_repair.py":  {
+                                                                                   "file":  "test_regression_portability.py",
+                                                                                   "selector":  "test_v25_1_final_candidate_f3_focused_native_repair"
+                                                                               },
+                    "test_v25_1_final_candidate_f40_failure_matrix.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_1_final_candidate_f40_failure_matrix"
+                                                                         },
+                    "test_v25_1_final_candidate_f40_host_boundary.py":  {
+                                                                            "file":  "test_regression_portability.py",
+                                                                            "selector":  "test_v25_1_final_candidate_f40_host_boundary"
+                                                                        },
+                    "test_v25_1_final_candidate_f40_media_lifecycle.py":  {
+                                                                              "file":  "test_regression_portability.py",
+                                                                              "selector":  "test_v25_1_final_candidate_f40_media_lifecycle"
+                                                                          },
+                    "test_v25_1_final_candidate_f40_openclaw_config_format.py":  {
+                                                                                     "file":  "test_regression_portability.py",
+                                                                                     "selector":  "test_v25_1_final_candidate_f40_openclaw_config_format"
+                                                                                 },
+                    "test_v25_1_final_candidate_f40_openclaw_path_relocation.py":  {
+                                                                                       "file":  "test_regression_portability.py",
+                                                                                       "selector":  "test_v25_1_final_candidate_f40_openclaw_path_relocation"
+                                                                                   },
+                    "test_v25_1_final_candidate_f40_package_audit.py":  {
+                                                                            "file":  "test_regression_portability.py",
+                                                                            "selector":  "test_v25_1_final_candidate_f40_package_audit"
+                                                                        },
+                    "test_v25_1_final_candidate_f40_portable_workers.py":  {
+                                                                               "file":  "test_regression_portability.py",
+                                                                               "selector":  "test_v25_1_final_candidate_f40_portable_workers"
+                                                                           },
+                    "test_v25_1_final_candidate_f40_recovery_snapshot.py":  {
+                                                                                "file":  "test_regression_portability.py",
+                                                                                "selector":  "test_v25_1_final_candidate_f40_recovery_snapshot"
+                                                                            },
+                    "test_v25_1_final_candidate_f40_safe_remove.py":  {
+                                                                          "file":  "test_regression_portability.py",
+                                                                          "selector":  "test_v25_1_final_candidate_f40_safe_remove"
+                                                                      },
+                    "test_v25_1_final_candidate_f40_u5_preflight.py":  {
+                                                                           "file":  "test_regression_portability.py",
+                                                                           "selector":  "test_v25_1_final_candidate_f40_u5_preflight"
+                                                                       },
+                    "test_v25_1_final_candidate_f41_adaptive_portable_timing.py":  {
+                                                                                       "file":  "test_regression_portability.py",
+                                                                                       "selector":  "test_v25_1_final_candidate_f41_adaptive_portable_timing"
+                                                                                   },
+                    "test_v25_1_final_candidate_f42_gateway_plugin_repair.py":  {
+                                                                                    "file":  "test_regression_portability.py",
+                                                                                    "selector":  "test_v25_1_final_candidate_f42_gateway_plugin_repair"
+                                                                                },
+                    "test_v25_1_final_candidate_f43_post_gateway_hardening.py":  {
+                                                                                     "file":  "test_regression_portability.py",
+                                                                                     "selector":  "test_v25_1_final_candidate_f43_post_gateway_hardening"
+                                                                                 },
+                    "test_v25_1_final_candidate_f44_targeted_plugin_portability_repair.py":  {
+                                                                                                 "file":  "test_regression_portability.py",
+                                                                                                 "selector":  "test_v25_1_final_candidate_f44_targeted_plugin_portability_repair"
+                                                                                             },
+                    "test_v25_1_final_candidate_f45_absent_historical_drive_paths.py":  {
+                                                                                            "file":  "test_regression_portability.py",
+                                                                                            "selector":  "test_v25_1_final_candidate_f45_absent_historical_drive_paths"
+                                                                                        },
+                    "test_v25_1_final_candidate_f46_portability_closure.py":  {
+                                                                                  "file":  "test_regression_portability.py",
+                                                                                  "selector":  "test_v25_1_final_candidate_f46_portability_closure"
+                                                                              },
+                    "test_v25_1_final_candidate_f47_stage2_ollama.py":  {
+                                                                            "file":  "test_regression_portability.py",
+                                                                            "selector":  "test_v25_1_final_candidate_f47_stage2_ollama"
+                                                                        },
+                    "test_v25_1_final_candidate_f48_stage3_openclaw_local_cache.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f48_stage3_openclaw_local_cache"
+                                                                                      },
+                    "test_v25_1_final_candidate_f48_stage3_verifier.py":  {
+                                                                              "file":  "test_regression_portability.py",
+                                                                              "selector":  "test_v25_1_final_candidate_f48_stage3_verifier"
+                                                                          },
+                    "test_v25_1_final_candidate_f49_openclaw_plugin_portfolio.py":  {
+                                                                                        "file":  "test_regression_portability.py",
+                                                                                        "selector":  "test_v25_1_final_candidate_f49_openclaw_plugin_portfolio"
+                                                                                    },
+                    "test_v25_1_final_candidate_f49_stage4_core_boot.py":  {
+                                                                               "file":  "test_regression_portability.py",
+                                                                               "selector":  "test_v25_1_final_candidate_f49_stage4_core_boot"
+                                                                           },
+                    "test_v25_1_final_candidate_f4_portable.py":  {
+                                                                      "file":  "test_regression_portability.py",
+                                                                      "selector":  "test_v25_1_final_candidate_f4_portable"
+                                                                  },
+                    "test_v25_1_final_candidate_f5_portable_transaction.py":  {
+                                                                                  "file":  "test_regression_portability.py",
+                                                                                  "selector":  "test_v25_1_final_candidate_f5_portable_transaction"
+                                                                              },
+                    "test_v25_1_final_candidate_f6_portable_argument_forwarding.py":  {
+                                                                                          "file":  "test_regression_portability.py",
+                                                                                          "selector":  "test_v25_1_final_candidate_f6_portable_argument_forwarding"
+                                                                                      },
+                    "test_v25_1_final_candidate_f7_portable_progress.py":  {
+                                                                               "file":  "test_regression_portability.py",
+                                                                               "selector":  "test_v25_1_final_candidate_f7_portable_progress"
+                                                                           },
+                    "test_v25_1_final_candidate_f8_portable_verification_flow.py":  {
+                                                                                        "file":  "test_regression_portability.py",
+                                                                                        "selector":  "test_v25_1_final_candidate_f8_portable_verification_flow"
+                                                                                    },
+                    "test_v25_1_final_candidate_f9_portable_knowledge_sync.py":  {
+                                                                                     "file":  "test_regression_portability.py",
+                                                                                     "selector":  "test_v25_1_final_candidate_f9_portable_knowledge_sync"
+                                                                                 },
+                    "test_v25_1_final_candidate_operator_shell.py":  {
+                                                                         "file":  "test_regression_runtime.py",
+                                                                         "selector":  "test_v25_1_final_candidate_operator_shell"
+                                                                     },
+                    "test_v25_1_overnight_reliability_repair.py":  {
+                                                                       "file":  "test_regression_runtime.py",
+                                                                       "selector":  "test_v25_1_overnight_reliability_repair"
+                                                                   },
+                    "test_v25_1_r2_memory_continuity.py":  {
+                                                               "file":  "test_regression_runtime.py",
+                                                               "selector":  "test_v25_1_r2_memory_continuity"
+                                                           },
+                    "test_v25_1_r3_openclaw_cleanup_recovery.py":  {
+                                                                       "file":  "test_regression_runtime.py",
+                                                                       "selector":  "test_v25_1_r3_openclaw_cleanup_recovery"
+                                                                   },
+                    "test_v25_1_r4_cleanup_escape.py":  {
+                                                            "file":  "test_regression_runtime.py",
+                                                            "selector":  "test_v25_1_r4_cleanup_escape"
+                                                        },
+                    "test_v25_1_r5_startup_parameter_binding.py":  {
+                                                                       "file":  "test_regression_runtime.py",
+                                                                       "selector":  "test_v25_1_r5_startup_parameter_binding"
+                                                                   },
+                    "test_v25_1_r6_semantic_rejection_continuity.py":  {
+                                                                           "file":  "test_regression_runtime.py",
+                                                                           "selector":  "test_v25_1_r6_semantic_rejection_continuity"
+                                                                       },
+                    "test_v25_1_r7_dashboard_report_counts.py":  {
+                                                                     "file":  "test_regression_runtime.py",
+                                                                     "selector":  "test_v25_1_r7_dashboard_report_counts"
+                                                                 },
+                    "test_v25_2_f100_portable_diagnostic_retest_loop.py":  {
+                                                                               "file":  "test_regression_portability.py",
+                                                                               "selector":  "test_v25_2_f100_portable_diagnostic_retest_loop"
+                                                                           },
+                    "test_v25_2_f101_f100_deep_audit_closure.py":  {
+                                                                       "file":  "test_regression_portability.py",
+                                                                       "selector":  "test_v25_2_f101_f100_deep_audit_closure"
+                                                                   },
+                    "test_v25_2_f102_f101_reaudit_closure.py":  {
+                                                                    "file":  "test_regression_portability.py",
+                                                                    "selector":  "test_v25_2_f102_f101_reaudit_closure"
+                                                                },
+                    "test_v25_2_f103_openclaw_core_only_plugin_index_guard.py":  {
+                                                                                     "file":  "test_legacy_openclaw_cache_compatibility.py",
+                                                                                     "selector":  ""
+                                                                                 },
+                    "test_v25_2_f104_overnight_portable_self_preparation.py":  {
+                                                                                   "file":  "test_regression_portability.py",
+                                                                                   "selector":  "test_v25_2_f104_overnight_portable_self_preparation"
+                                                                               },
+                    "test_v25_2_f105_overnight_stability_portability_hardening.py":  {
+                                                                                         "file":  "test_regression_portability.py",
+                                                                                         "selector":  "test_v25_2_f105_overnight_stability_portability_hardening"
+                                                                                     },
+                    "test_v25_2_f53_atomic_decision_state.py":  {
+                                                                    "file":  "test_regression_portability.py",
+                                                                    "selector":  "test_v25_2_f53_atomic_decision_state"
+                                                                },
+                    "test_v25_2_f53_authoritative_state_atomicity.py":  {
+                                                                            "file":  "test_regression_portability.py",
+                                                                            "selector":  "test_v25_2_f53_authoritative_state_atomicity"
+                                                                        },
+                    "test_v25_2_f53_dashboard_atomic_persistence.py":  {
+                                                                           "file":  "test_regression_portability.py",
+                                                                           "selector":  "test_v25_2_f53_dashboard_atomic_persistence"
+                                                                       },
+                    "test_v25_2_f53_launcher_upgrade_restore_recovery.py":  {
+                                                                                "file":  "test_regression_portability.py",
+                                                                                "selector":  "test_v25_2_f53_launcher_upgrade_restore_recovery"
+                                                                            },
+                    "test_v25_2_f53_portable_path_identity.py":  {
+                                                                     "file":  "test_regression_portability.py",
+                                                                     "selector":  "test_v25_2_f53_portable_path_identity"
+                                                                 },
+                    "test_v25_2_f53_pretest_release_seal.py":  {
+                                                                   "file":  "test_regression_portability.py",
+                                                                   "selector":  "test_v25_2_f53_pretest_release_seal"
+                                                               },
+                    "test_v25_2_f53_recovery_marker_atomic.py":  {
+                                                                     "file":  "test_regression_portability.py",
+                                                                     "selector":  "test_v25_2_f53_recovery_marker_atomic"
+                                                                 },
+                    "test_v25_2_f53_restorepoint_transaction_hardening.py":  {
+                                                                                 "file":  "test_regression_portability.py",
+                                                                                 "selector":  "test_v25_2_f53_restorepoint_transaction_hardening"
+                                                                             },
+                    "test_v25_2_f53_stage5_evidence_binding.py":  {
+                                                                      "file":  "test_regression_portability.py",
+                                                                      "selector":  "test_v25_2_f53_stage5_evidence_binding"
+                                                                  },
+                    "test_v25_2_f53_stage6_upgrade_restore_faults.py":  {
+                                                                            "file":  "test_regression_portability.py",
+                                                                            "selector":  "test_v25_2_f53_stage6_upgrade_restore_faults"
+                                                                        },
+                    "test_v25_2_f53_u1_promotion_path_identity.py":  {
+                                                                         "file":  "test_regression_portability.py",
+                                                                         "selector":  "test_v25_2_f53_u1_promotion_path_identity"
+                                                                     },
+                    "test_v25_2_f53_u1_recovery_boundary.py":  {
+                                                                   "file":  "test_regression_portability.py",
+                                                                   "selector":  "test_v25_2_f53_u1_recovery_boundary"
+                                                               },
+                    "test_v25_2_f53_upgrade_restore_hardening.py":  {
+                                                                        "file":  "test_regression_portability.py",
+                                                                        "selector":  "test_v25_2_f53_upgrade_restore_hardening"
+                                                                    },
+                    "test_v25_2_f53_upgrade_snapshot_capacity.py":  {
+                                                                        "file":  "test_regression_portability.py",
+                                                                        "selector":  "test_v25_2_f53_upgrade_snapshot_capacity"
+                                                                    },
+                    "test_v25_2_f54_cleanup_ownership_hardening.py":  {
+                                                                          "file":  "test_regression_portability.py",
+                                                                          "selector":  "test_v25_2_f54_cleanup_ownership_hardening"
+                                                                      },
+                    "test_v25_2_f54_control_coordination_atomicity.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_2_f54_control_coordination_atomicity"
+                                                                         },
+                    "test_v25_2_f54_destructive_identity_hardening.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_2_f54_destructive_identity_hardening"
+                                                                         },
+                    "test_v25_2_f54_recovery_boundary_hardening.py":  {
+                                                                          "file":  "test_regression_portability.py",
+                                                                          "selector":  "test_v25_2_f54_recovery_boundary_hardening"
+                                                                      },
+                    "test_v25_2_f54_u5_and_authoritative_state_hardening.py":  {
+                                                                                   "file":  "test_regression_portability.py",
+                                                                                   "selector":  "test_v25_2_f54_u5_and_authoritative_state_hardening"
+                                                                               },
+                    "test_v25_2_f55_auto_remediated_release_seal.py":  {
+                                                                           "file":  "test_regression_portability.py",
+                                                                           "selector":  "test_v25_2_f55_auto_remediated_release_seal"
+                                                                       },
+                    "test_v25_2_f55_zero_trust_remediation.py":  {
+                                                                     "file":  "test_regression_portability.py",
+                                                                     "selector":  "test_v25_2_f55_zero_trust_remediation"
+                                                                 },
+                    "test_v25_2_f56_openclaw_path_budget.py":  {
+                                                                   "file":  "test_regression_portability.py",
+                                                                   "selector":  "test_v25_2_f56_openclaw_path_budget"
+                                                               },
+                    "test_v25_2_f57_psdrive_false_disconnect.py":  {
+                                                                       "file":  "test_regression_portability.py",
+                                                                       "selector":  "test_v25_2_f57_psdrive_false_disconnect"
+                                                                   },
+                    "test_v25_2_f58_openclaw_archive_path_budget.py":  {
+                                                                           "file":  "test_regression_portability.py",
+                                                                           "selector":  "test_v25_2_f58_openclaw_archive_path_budget"
+                                                                       },
+                    "test_v25_2_f59_openclaw_exact_tree_short_slots.py":  {
+                                                                              "file":  "test_regression_portability.py",
+                                                                              "selector":  "test_v25_2_f59_openclaw_exact_tree_short_slots"
+                                                                          },
+                    "test_v25_2_f60_parser_and_downstream_recovery.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_2_f60_parser_and_downstream_recovery"
+                                                                         },
+                    "test_v25_2_f61_maxpath_file_vs_directory.py":  {
+                                                                        "file":  "test_regression_portability.py",
+                                                                        "selector":  "test_v25_2_f61_maxpath_file_vs_directory"
+                                                                    },
+                    "test_v25_2_f62_openclaw_extended_file_paths.py":  {
+                                                                           "file":  "test_regression_portability.py",
+                                                                           "selector":  "test_v25_2_f62_openclaw_extended_file_paths"
+                                                                       },
+                    "test_v25_2_f63_windows_ps51_safehandle_stream.py":  {
+                                                                             "file":  "test_regression_portability.py",
+                                                                             "selector":  "test_v25_2_f63_windows_ps51_safehandle_stream"
+                                                                         },
+                    "test_v25_2_f64_session_root_and_bounded_reader_contract.py":  {
+                                                                                       "file":  "test_regression_portability.py",
+                                                                                       "selector":  "test_v25_2_f64_session_root_and_bounded_reader_contract"
+                                                                                   },
+                    "test_v25_2_f65_u5_transient_device_io.py":  {
+                                                                     "file":  "test_regression_portability.py",
+                                                                     "selector":  "test_v25_2_f65_u5_transient_device_io"
+                                                                 },
+                    "test_v25_2_f66_openclaw_validation_budget.py":  {
+                                                                         "file":  "test_regression_portability.py",
+                                                                         "selector":  "test_v25_2_f66_openclaw_validation_budget"
+                                                                     },
+                    "test_v25_2_f67_host_temp_and_downstream_cleanup.py":  {
+                                                                               "file":  "test_regression_portability.py",
+                                                                               "selector":  "test_v25_2_f67_host_temp_and_downstream_cleanup"
+                                                                           },
+                    "test_v25_2_f68_dashboard_and_generated_link_recovery.py":  {
+                                                                                    "file":  "test_regression_portability.py",
+                                                                                    "selector":  "test_v25_2_f68_dashboard_and_generated_link_recovery"
+                                                                                },
+                    "test_v25_2_f69_gateway_startup_probe_and_outer_cache_reparse.py":  {
+                                                                                            "file":  "test_regression_portability.py",
+                                                                                            "selector":  "test_v25_2_f69_gateway_startup_probe_and_outer_cache_reparse"
+                                                                                        },
+                    "test_v25_2_f70_ollama_api_readiness_downstream.py":  {
+                                                                              "file":  "test_regression_portability.py",
+                                                                              "selector":  "test_v25_2_f70_ollama_api_readiness_downstream"
+                                                                          },
+                    "test_v25_2_f71_fast_iteration_core_only_retry_cache.py":  {
+                                                                                   "file":  "test_regression_portability.py",
+                                                                                   "selector":  "test_v25_2_f71_fast_iteration_core_only_retry_cache"
+                                                                               },
+                    "test_v25_2_f72_upstream_portable_openclaw_integration.py":  {
+                                                                                     "file":  "test_regression_portability.py",
+                                                                                     "selector":  "test_v25_2_f72_upstream_portable_openclaw_integration"
+                                                                                 },
+                    "test_v25_2_f73_unified_overnight_portability.py":  {
+                                                                            "file":  "test_regression_certification.py",
+                                                                            "selector":  "test_v25_2_f73_unified_overnight_portability"
+                                                                        },
+                    "test_v25_2_f74_portability_execution_and_overnight_coverage.py":  {
+                                                                                           "file":  "test_regression_certification.py",
+                                                                                           "selector":  "test_v25_2_f74_portability_execution_and_overnight_coverage"
+                                                                                       },
+                    "test_v25_2_f75_comprehensive_audit_hardening.py":  {
+                                                                            "file":  "test_regression_certification.py",
+                                                                            "selector":  "test_v25_2_f75_comprehensive_audit_hardening"
+                                                                        },
+                    "test_v25_2_f77_overnight_unattended_runtime.py":  {
+                                                                           "file":  "test_regression_certification.py",
+                                                                           "selector":  "test_v25_2_f77_overnight_unattended_runtime"
+                                                                       },
+                    "test_v25_2_f78_live_portable_progress.py":  {
+                                                                     "file":  "test_regression_certification.py",
+                                                                     "selector":  "test_v25_2_f78_live_portable_progress"
+                                                                 },
+                    "test_v25_2_f79_overnight_self_consistency.py":  {
+                                                                         "file":  "test_regression_certification.py",
+                                                                         "selector":  "test_v25_2_f79_overnight_self_consistency"
+                                                                     },
+                    "test_v25_2_f79_windows_failure_closure.py":  {
+                                                                      "file":  "test_regression_certification.py",
+                                                                      "selector":  "test_v25_2_f79_windows_failure_closure"
+                                                                  },
+                    "test_v25_2_f80_diet_comprehensive_exam.py":  {
+                                                                      "file":  "test_regression_certification.py",
+                                                                      "selector":  "test_v25_2_f80_diet_comprehensive_exam"
+                                                                  },
+                    "test_v25_2_f81_diet_harness_survivability.py":  {
+                                                                         "file":  "test_regression_certification.py",
+                                                                         "selector":  "test_v25_2_f81_diet_harness_survivability"
+                                                                     },
+                    "test_v25_2_f82_diet_native_windows_closure.py":  {
+                                                                          "file":  "test_regression_certification.py",
+                                                                          "selector":  "test_v25_2_f82_diet_native_windows_closure"
+                                                                      },
+                    "test_v25_2_f83_certification_harness_deep_audit.py":  {
+                                                                               "file":  "test_regression_certification.py",
+                                                                               "selector":  "test_v25_2_f83_certification_harness_deep_audit"
+                                                                           },
+                    "test_v25_2_f84_exam_admission_hardening.py":  {
+                                                                       "file":  "test_regression_certification.py",
+                                                                       "selector":  "test_v25_2_f84_exam_admission_hardening"
+                                                                   },
+                    "test_v25_2_f85_exam_one_click_self_preparation.py":  {
+                                                                              "file":  "test_regression_certification.py",
+                                                                              "selector":  "test_v25_2_f85_exam_one_click_self_preparation"
+                                                                          },
+                    "test_v25_2_f86_diet_runtime_closure.py":  {
+                                                                   "file":  "test_regression_certification.py",
+                                                                   "selector":  "test_v25_2_f86_diet_runtime_closure"
+                                                               },
+                    "test_v25_2_f87_path_depth_self_healing.py":  {
+                                                                      "file":  "test_regression_certification.py",
+                                                                      "selector":  "test_v25_2_f87_path_depth_self_healing"
+                                                                  },
+                    "test_v25_2_f88_failed_stage_retest.py":  {
+                                                                  "file":  "test_regression_certification.py",
+                                                                  "selector":  "test_v25_2_f88_failed_stage_retest"
+                                                              },
+                    "test_v25_2_f89_portable_openclaw_validation_closure.py":  {
+                                                                                   "file":  "test_regression_certification.py",
+                                                                                   "selector":  "test_v25_2_f89_portable_openclaw_validation_closure"
+                                                                               },
+                    "test_v25_2_f90_overnight_fault_containment.py":  {
+                                                                          "file":  "test_regression_certification.py",
+                                                                          "selector":  "test_v25_2_f90_overnight_fault_containment"
+                                                                      },
+                    "test_v25_2_f91_overnight_deep_audit.py":  {
+                                                                   "file":  "test_regression_certification.py",
+                                                                   "selector":  "test_v25_2_f91_overnight_deep_audit"
+                                                               },
+                    "test_v25_2_f92_physical_diet_closure.py":  {
+                                                                    "file":  "test_regression_certification.py",
+                                                                    "selector":  "test_v25_2_f92_physical_diet_closure"
+                                                                },
+                    "test_v25_2_f93_overnight_launcher_bootstrap_recovery.py":  {
+                                                                                    "file":  "test_regression_certification.py",
+                                                                                    "selector":  "test_v25_2_f93_overnight_launcher_bootstrap_recovery"
+                                                                                },
+                    "test_v25_2_f94_overnight_script_scope_imports.py":  {
+                                                                             "file":  "test_regression_certification.py",
+                                                                             "selector":  "test_v25_2_f94_overnight_script_scope_imports"
+                                                                         },
+                    "test_v25_2_f95_overnight_physical_failure_closure.py":  {
+                                                                                 "file":  "test_regression_certification.py",
+                                                                                 "selector":  "test_v25_2_f95_overnight_physical_failure_closure"
+                                                                             },
+                    "test_v25_2_f96_physical_overnight_followup_closure.py":  {
+                                                                                  "file":  "test_regression_certification.py",
+                                                                                  "selector":  "test_v25_2_f96_physical_overnight_followup_closure"
+                                                                              },
+                    "test_v25_2_f97_physical_followup_closure.py":  {
+                                                                        "file":  "test_regression_certification.py",
+                                                                        "selector":  "test_v25_2_f97_physical_followup_closure"
+                                                                    },
+                    "test_v25_2_f98_exfat_sqlite_working_cache.py":  {
+                                                                         "file":  "test_regression_portability.py",
+                                                                         "selector":  "test_v25_2_f98_exfat_sqlite_working_cache"
+                                                                     },
+                    "test_v25_2_f99_handoff_cache_attestation.py":  {
+                                                                        "file":  "test_regression_portability.py",
+                                                                        "selector":  "test_v25_2_f99_handoff_cache_attestation"
+                                                                    },
+                    "test_v25_2_final_f52_portable_certification.py":  {
+                                                                           "file":  "test_regression_certification.py",
+                                                                           "selector":  "test_v25_2_final_f52_portable_certification"
+                                                                       },
+                    "test_v25_2_final_f52_release_seal.py":  {
+                                                                 "file":  "test_regression_certification.py",
+                                                                 "selector":  "test_v25_2_final_f52_release_seal"
+                                                             },
+                    "test_v25_2_final_f52_upgrade_protection.py":  {
+                                                                       "file":  "test_regression_certification.py",
+                                                                       "selector":  "test_v25_2_final_f52_upgrade_protection"
+                                                                   },
+                    "test_v25_2_rc1_f50_release_seal.py":  {
+                                                               "file":  "test_regression_certification.py",
+                                                               "selector":  "test_v25_2_rc1_f50_release_seal"
+                                                           },
+                    "test_v25_2_rc1_f50_stage5_cross_host.py":  {
+                                                                    "file":  "test_regression_certification.py",
+                                                                    "selector":  "test_v25_2_rc1_f50_stage5_cross_host"
+                                                                },
+                    "test_v25_2_rc2_f51_release_seal.py":  {
+                                                               "file":  "test_regression_certification.py",
+                                                               "selector":  "test_v25_2_rc2_f51_release_seal"
+                                                           },
+                    "test_v25_2_rc2_f51_stage6_failure_recovery.py":  {
+                                                                          "file":  "test_regression_certification.py",
+                                                                          "selector":  "test_v25_2_rc2_f51_stage6_failure_recovery"
+                                                                      },
+                    "test_v25_3_portable_runtime_simplification.py":  {
+                                                                          "file":  "test_regression_portability.py",
+                                                                          "selector":  "test_v25_3_portable_runtime_simplification"
+                                                                      },
+                    "test_v25_3_quick_failure_closure.py":  {
+                                                                "file":  "test_quick_certification.py",
+                                                                "selector":  ""
+                                                            },
+                    "test_v25_4_quick_launcher_cleanup.py":  {
+                                                                 "file":  "test_quick_certification.py",
+                                                                 "selector":  ""
+                                                             },
+                    "test_v25_5_quick_progress_failure_continuation.py":  {
+                                                                              "file":  "test_quick_certification.py",
+                                                                              "selector":  ""
+                                                                          },
+                    "test_v25_6_physical_quick_closure.py":  {
+                                                                 "file":  "test_quick_certification.py",
+                                                                 "selector":  ""
+                                                             }
+                },
+    "schemaVersion":  1,
+    "portableInstalledSuites":  [
+                                    "test_knowledge_bridge.py",
+                                    "test_learning_ledger.py",
+                                    "test_legacy_openclaw_cache_compatibility.py",
+                                    "test_ollama_subset.py",
+                                    "test_peer_scope.py",
+                                    "test_release_regressions.py",
+                                    "test_synthetic_pricing_exam.py",
+                                    "test_upgrade_rehearsal.py",
+                                    "test_work_journal.py",
+                                    "v20_1_static_regressions.py",
+                                    "v20_2_static_regressions.py",
+                                    "v20_3_static_regressions.py",
+                                    "v20_8_learner_modularity_regressions.py",
+                                    "v20_9_portability_regressions.py",
+                                    "v20_static_regressions.py",
+                                    "v21_1_audit_regressions.py"
+                                ],
+    "sourceReleaseSuites":  [
+                                "test_knowledge_bridge.py",
+                                "test_learning_ledger.py",
+                                "test_legacy_openclaw_cache_compatibility.py",
+                                "test_ollama_subset.py",
+                                "test_peer_scope.py",
+                                "test_release_regressions.py",
+                                "test_synthetic_pricing_exam.py",
+                                "test_upgrade_rehearsal.py",
+                                "test_work_journal.py",
+                                "v20_1_static_regressions.py",
+                                "v20_2_static_regressions.py",
+                                "v20_3_static_regressions.py",
+                                "v20_8_learner_modularity_regressions.py",
+                                "v20_9_portability_regressions.py",
+                                "v20_static_regressions.py",
+                                "v21_1_audit_regressions.py"
+                            ]
+}

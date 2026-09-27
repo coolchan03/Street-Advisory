@@ -1953,6 +1953,16 @@ function Read-StreetRuntimeHistory {
     return $data
 }
 
+function Get-StreetRuntimeHostKey {
+    # F137: the drive moves between computers and model tiers, so a timing average from a fast
+    # desktop is meaningless on a slow laptop. Samples are tagged with computer + model tier.
+    $machine=[string]$env:COMPUTERNAME
+    if([string]::IsNullOrWhiteSpace($machine)){try{$machine=[System.Net.Dns]::GetHostName()}catch{$machine='unknown'}}
+    $tier=([string]$env:STREET_ADVISORY_MODEL_TIER).Trim().ToUpperInvariant()
+    if([string]::IsNullOrWhiteSpace($tier)){$tier='T1'}
+    return ($machine.ToUpperInvariant()+'|'+$tier)
+}
+
 function Get-StreetRuntimeStats {
     param([string]$ActivityKey,[string]$AgentId='',[switch]$ExcludeSelfTest)
     $history=Read-StreetRuntimeHistory
@@ -1962,7 +1972,13 @@ function Get-StreetRuntimeStats {
             (-not [string]::IsNullOrWhiteSpace($ActivityKey) -and [string]$_.activityKey -eq $ActivityKey) -or
             ([string]::IsNullOrWhiteSpace($ActivityKey) -and -not [string]::IsNullOrWhiteSpace($AgentId) -and [string]$_.agentId -ieq $AgentId)
         )
-    }|Select-Object -Last 30)
+    })
+    # F137: for this activity, prefer samples recorded on this computer with this model tier;
+    # older untagged samples are used only until this computer has its own for the activity.
+    $currentHostKey=Get-StreetRuntimeHostKey
+    $hostSamples=@($samples|Where-Object{$null -ne $_.PSObject.Properties['hostKey'] -and [string]$_.hostKey -ceq $currentHostKey})
+    if($hostSamples.Count -gt 0){$samples=$hostSamples}else{$samples=@($samples|Where-Object{$null -eq $_.PSObject.Properties['hostKey']})}
+    $samples=@($samples|Select-Object -Last 30)
     # Newer releases store durationSeconds as model-active-to-response time. Keep legacy
     # whole-operation samples as an initial fallback, but once a new-basis sample
     # exists for this activity do not mix incompatible timing bases in the ETA.
@@ -2081,6 +2097,7 @@ function Complete-StreetRuntimeOperation {
     # durations alongside it for diagnostics so loading/queue delays remain visible.
     $duration=if($modelDuration -gt 0){$modelDuration}else{$totalDuration}
     $sample=[pscustomobject]@{releaseVersion=$(if($null -ne $record.PSObject.Properties['releaseVersion']){[string]$record.releaseVersion}else{''});runId=[string]$record.runId;agentId=[string]$record.agentId;sessionLabel=[string]$record.sessionLabel;activityKey=[string]$record.activityKey;activity=[string]$record.activity;status=$Status;startedAtUtc=[string]$record.startedAtUtc;requestStartedAtUtc=[string]$record.requestStartedAtUtc;modelActiveAtUtc=[string]$record.modelActiveAtUtc;finishedAtUtc=$finished.ToString('o');durationSeconds=[Math]::Round($duration,1);modelDurationSeconds=[Math]::Round($modelDuration,1);startupDurationSeconds=[Math]::Round($startupDuration,1);totalDurationSeconds=[Math]::Round($totalDuration,1);timingBasis=$(if($modelDuration -gt 0){'model-active-to-response'}else{'total-operation-fallback'});startupPauseSeconds=[Math]::Round($startupPauseSeconds,1);modelPauseSeconds=[Math]::Round($modelPauseSeconds,1);detail=$Detail}
+    try{$sample|Add-Member -NotePropertyName hostKey -NotePropertyValue (Get-StreetRuntimeHostKey) -Force}catch{}
     Write-StreetRuntimeHistorySample -Sample $sample
     try{if(Test-Path -LiteralPath ([string]$Operation.Path) -PathType Leaf){Remove-Item -LiteralPath ([string]$Operation.Path) -Force -ErrorAction Stop}}catch{}
 }

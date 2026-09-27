@@ -36,6 +36,22 @@ function Test-StreetResearchPublicUri {
     }catch{return $false}
 }
 
+function Test-StreetResearchReadableEvidenceText {
+    param([AllowEmptyString()][string]$Text)
+    if([string]::IsNullOrWhiteSpace($Text)){return $false}
+    $sample=if($Text.Length -gt 8192){$Text.Substring(0,8192)}else{$Text}
+    if($sample.TrimStart().StartsWith('%PDF-',[StringComparison]::OrdinalIgnoreCase)){return $false}
+    $replacement=[regex]::Matches($sample,[string][char]0xFFFD).Count
+    if($replacement -gt [Math]::Max(8,[int][Math]::Ceiling($sample.Length*0.01))){return $false}
+    $controls=0
+    foreach($ch in $sample.ToCharArray()){
+        $code=[int]$ch
+        if($code -lt 32 -and $code -notin @(9,10,13)){$controls++}
+    }
+    if($controls -gt [Math]::Max(4,[int][Math]::Ceiling($sample.Length*0.005))){return $false}
+    return $true
+}
+
 function Invoke-StreetBoundedHttpText {
     param(
         [Parameter(Mandatory=$true)][string]$Url,
@@ -74,6 +90,9 @@ function Invoke-StreetBoundedHttpText {
             break
         }
         if(-not $response.IsSuccessStatusCode){throw ('HTTP '+[int]$response.StatusCode+' '+[string]$response.ReasonPhrase)}
+        $contentType=''
+        try{$contentType=([string]$response.Content.Headers.ContentType.MediaType).ToLowerInvariant()}catch{}
+        if($contentType -match '^(application/(?:pdf|octet-stream|zip)|image/|audio/|video/)'){throw ('binary/non-text response content-type '+$contentType)}
         $stream=$response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
         $buffer=New-Object byte[] 65536
         $memory=[IO.MemoryStream]::new()
@@ -82,10 +101,13 @@ function Invoke-StreetBoundedHttpText {
                 if(($memory.Length+$read) -gt $MaximumBytes){throw ('response exceeds '+[string]$MaximumBytes+' byte limit')}
                 $memory.Write($buffer,0,$read)
             }
-            $text=[Text.Encoding]::UTF8.GetString($memory.ToArray())
+            $payload=$memory.ToArray()
+            if($payload.Length -ge 5 -and [Text.Encoding]::ASCII.GetString($payload,0,5) -ceq '%PDF-'){throw 'raw PDF response is not readable page evidence'}
+            $text=[Text.Encoding]::UTF8.GetString($payload)
         }finally{$memory.Dispose()}
         if($text.Length -gt $MaximumCharacters){$text=$text.Substring(0,$MaximumCharacters)}
         if([string]::IsNullOrWhiteSpace($text)){throw 'empty response body'}
+        if(-not(Test-StreetResearchReadableEvidenceText -Text $text)){throw 'response body is binary or unreadable text, not model-safe research evidence'}
         return [pscustomobject]@{Success=$true;Provider='direct-http';Evidence=$text;Failure='';Elapsed=$clock.Elapsed}
     }catch{return [pscustomobject]@{Success=$false;Provider='direct-http';Evidence='';Failure=$_.Exception.Message;Elapsed=$clock.Elapsed}}
     finally{if($null -ne $stream){$stream.Dispose()};if($null -ne $response){$response.Dispose()};if($null -ne $cts){$cts.Dispose()};if($null -ne $client){$client.Dispose()}}
@@ -127,7 +149,10 @@ function Invoke-StreetResearchPageFetchPortfolio {
     if($null -ne $OpenClawFetch){
         try{$oc=& $OpenClawFetch}catch{$oc=[pscustomobject]@{Success=$false;Provider='openclaw-web-fetch';Evidence='';Failure=$_.Exception.Message;Elapsed=[timespan]::Zero}}
         $attempts.Add($oc)
-        if([bool]$oc.Success){$oc|Add-Member -NotePropertyName Attempts -NotePropertyValue @($attempts.ToArray()) -Force;return $oc}
+        if([bool]$oc.Success){
+            if(Test-StreetResearchReadableEvidenceText -Text ([string]$oc.Evidence)){$oc|Add-Member -NotePropertyName Attempts -NotePropertyValue @($attempts.ToArray()) -Force;return $oc}
+            $oc.Success=$false;$oc.Failure='OpenClaw web_fetch returned binary/unreadable evidence'
+        }
     }
     $detail=(@($attempts|ForEach-Object{[string]$_.Provider+': '+[string]$_.Failure}) -join ' | ')
     return [pscustomobject]@{Success=$false;Provider='portfolio';Evidence='';Failure=$detail;Elapsed=[timespan]::Zero;Attempts=@($attempts.ToArray())}

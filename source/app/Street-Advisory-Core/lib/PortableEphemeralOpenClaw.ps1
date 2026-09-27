@@ -4,7 +4,7 @@
 # from a short host-local directory and are deleted after owned services stop.
 
 function Get-StreetPortableEphemeralControlBuild {
-    return 'v25.9-F128'
+    return 'v25.9-F130'
 }
 
 function Get-StreetPortableShortHostRoot {
@@ -66,7 +66,11 @@ function Remove-StreetPortableEphemeralOpenClawTree {
             if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){
                 $generatedRelative=$relative
                 if($generatedRelative.StartsWith('S/',[StringComparison]::OrdinalIgnoreCase)){$generatedRelative=$generatedRelative.Substring(2)}
-                if(-not(Test-StreetPortableGeneratedOpenClawReparseRelativePath -RelativePath $generatedRelative)){
+                # F138: Windows itself creates compatibility junctions (for example
+                # INetCache\Content.IE5) inside the throwaway home folder that OpenClaw's
+                # child processes use. They are deleted as links, never followed.
+                $windowsGeneratedLink=($relative -match '(?i)(^|/)AppData/(Local|LocalLow|Roaming)/Microsoft/')
+                if(-not $windowsGeneratedLink -and -not(Test-StreetPortableGeneratedOpenClawReparseRelativePath -RelativePath $generatedRelative)){
                     throw ('EPHEMERAL_OPENCLAW_UNEXPECTED_REPARSE: '+$item.FullName)
                 }
                 $links.Add($item)
@@ -78,16 +82,23 @@ function Remove-StreetPortableEphemeralOpenClawTree {
 
     foreach($link in @($links.ToArray())){
         if([bool]$link.PSIsContainer){
-            if([IO.Directory]::Exists([string]$link.FullName)){[IO.Directory]::Delete([string]$link.FullName,$false)}
+            if([IO.Directory]::Exists([string]$link.FullName)){
+                # This path is a validated generated reparse point. Remove the link object itself;
+                # do not call the ordinary-directory helper, which deliberately refuses reparses.
+                $linkAttributes=[IO.File]::GetAttributes([string]$link.FullName)
+                $linkSafeAttributes=$linkAttributes -band (-bnot ([IO.FileAttributes]::ReadOnly -bor [IO.FileAttributes]::System))
+                if($linkSafeAttributes -ne $linkAttributes){[IO.File]::SetAttributes([string]$link.FullName,$linkSafeAttributes)}
+                [IO.Directory]::Delete([string]$link.FullName,$false)
+            }
         }else{
             [void](Remove-StreetFileLongPathSafe -Path ([string]$link.FullName) -AllowMissing)
         }
     }
     foreach($file in @($files.ToArray())){[void](Remove-StreetFileLongPathSafe -Path $file -AllowMissing)}
     foreach($directory in @($directories.ToArray()|Sort-Object {$_.Length} -Descending)){
-        if([IO.Directory]::Exists($directory)){[IO.Directory]::Delete($directory,$false)}
+        if([IO.Directory]::Exists($directory)){[void](Remove-StreetDirectoryLongPathSafe -Path $directory)}
     }
-    if([IO.Directory]::Exists($candidate)){[IO.Directory]::Delete($candidate,$false)}
+    if([IO.Directory]::Exists($candidate)){[void](Remove-StreetDirectoryLongPathSafe -Path $candidate)}
     if(Test-Path -LiteralPath $candidate){throw ('EPHEMERAL_OPENCLAW_DELETE_FAILED: '+$candidate)}
 }
 
@@ -137,6 +148,140 @@ function Remove-StreetPortableAbandonedEphemeralOpenClawSessions {
     return [pscustomobject]@{Removed=$removed;Active=$active;Preserved=$preserved;SessionBase=$sessionBase}
 }
 
+function Copy-StreetPortableEphemeralWorkspaceSeed {
+    param(
+        [Parameter(Mandatory=$true)][string]$UsbOpenClawRoot,
+        [Parameter(Mandatory=$true)][string]$DisposableStateRoot
+    )
+    $usb=[IO.Path]::GetFullPath($UsbOpenClawRoot)
+    $state=[IO.Path]::GetFullPath($DisposableStateRoot)
+    [void](Assert-StreetNoReparsePointAncestors -Path $usb -Description 'USB OpenClaw workspace seed root')
+    [void](Assert-StreetNoReparsePointAncestors -Path $state -Description 'disposable OpenClaw workspace seed root')
+
+    $plans=@(
+        [pscustomobject]@{Leaf='workspace';Agent='';Files=@('AGENTS.md','HEARTBEAT.md','IDENTITY.md','SOUL.md','TOOLS.md','USER.md');Dirs=@()},
+        [pscustomobject]@{Leaf='workspace-street';Agent='street';Files=@('AGENTS.md','CHAT_CONTEXT.md','HEARTBEAT.md','IDENTITY.md','MEMORY.md','SOUL.md','USER.md');Dirs=@('skills','.street-advisory-guides','.street-advisory-maintenance','law-pricing','library')},
+        [pscustomobject]@{Leaf='workspace-louis';Agent='louis';Files=@('AGENTS.md','CURRENT_TASK.md','HEARTBEAT.md','IDENTITY.md','SOUL.md','USER.md');Dirs=@('skills','.street-advisory-guides','.street-advisory-maintenance','law-pricing','reasoning','benchmarks')},
+        [pscustomobject]@{Leaf='workspace-caine';Agent='caine';Files=@('AGENTS.md','CHAT_CONTEXT.md','IDENTITY.md','SOUL.md','USER.md');Dirs=@('skills','.street-advisory-guides','.street-advisory-manager-loop','management')}
+    )
+    $copiedFiles=0
+    foreach($plan in $plans){
+        $source=Join-Path $usb ([string]$plan.Leaf)
+        $destination=Join-Path $state ([string]$plan.Leaf)
+        if(-not(Test-Path -LiteralPath $source -PathType Container)){throw ('EPHEMERAL_OPENCLAW_WORKSPACE_SEED_MISSING: '+$source)}
+        [void](Assert-StreetPathWithinRoot -Root $usb -Path $source -Description ('USB '+[string]$plan.Leaf+' workspace seed'))
+        $sourceItem=Get-Item -LiteralPath $source -Force -ErrorAction Stop
+        if(($sourceItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('EPHEMERAL_OPENCLAW_WORKSPACE_SEED_REPARSE_REFUSED: '+$source)}
+        New-Item -ItemType Directory -Path $destination -Force -ErrorAction Stop|Out-Null
+        foreach($fileName in @($plan.Files)){
+            $sourceFile=Join-Path $source ([string]$fileName)
+            if(-not(Test-Path -LiteralPath $sourceFile -PathType Leaf)){continue}
+            $item=Get-Item -LiteralPath $sourceFile -Force -ErrorAction Stop
+            if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('EPHEMERAL_OPENCLAW_WORKSPACE_FILE_REPARSE_REFUSED: '+$sourceFile)}
+            Copy-Item -LiteralPath $sourceFile -Destination (Join-Path $destination ([string]$fileName)) -Force -ErrorAction Stop
+            $copiedFiles++
+        }
+        foreach($dirName in @($plan.Dirs)){
+            $sourceDir=Join-Path $source ([string]$dirName)
+            if(-not(Test-Path -LiteralPath $sourceDir -PathType Container)){continue}
+            $dirItem=Get-Item -LiteralPath $sourceDir -Force -ErrorAction Stop
+            if(($dirItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('EPHEMERAL_OPENCLAW_WORKSPACE_DIR_REPARSE_REFUSED: '+$sourceDir)}
+            foreach($child in @(Get-ChildItem -LiteralPath $sourceDir -Recurse -Force -ErrorAction Stop)){
+                if(($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('EPHEMERAL_OPENCLAW_WORKSPACE_DESCENDANT_REPARSE_REFUSED: '+$child.FullName)}
+            }
+            Copy-Item -LiteralPath $sourceDir -Destination $destination -Recurse -Force -ErrorAction Stop
+            $copiedFiles+=@(Get-ChildItem -LiteralPath (Join-Path $destination ([string]$dirName)) -Recurse -Force -File -ErrorAction SilentlyContinue).Count
+        }
+        if(-not[string]::IsNullOrWhiteSpace([string]$plan.Agent)){
+            $agentDestination=Join-Path $state ('agents\'+[string]$plan.Agent+'\agent')
+            New-Item -ItemType Directory -Path $agentDestination -Force -ErrorAction Stop|Out-Null
+            $modelsSource=Join-Path $usb ('agents\'+[string]$plan.Agent+'\agent\models.json')
+            if(Test-Path -LiteralPath $modelsSource -PathType Leaf){
+                Copy-Item -LiteralPath $modelsSource -Destination (Join-Path $agentDestination 'models.json') -Force -ErrorAction Stop
+                $copiedFiles++
+            }
+        }
+    }
+    return [pscustomobject]@{Success=$true;CopiedFiles=$copiedFiles;Mode='current-context-and-active-capabilities-only'}
+}
+
+function Copy-StreetPortableEphemeralSecretStoreSeed {
+    param(
+        [Parameter(Mandatory=$true)][string]$PortableRoot,
+        [Parameter(Mandatory=$true)][string]$DisposableStateRoot,
+        [Parameter(Mandatory=$true)][string]$EnvironmentRoot
+    )
+    $portable=[IO.Path]::GetFullPath($PortableRoot)
+    $sourceDb=Join-Path $portable 'OpenClawState\state\openclaw.sqlite'
+    if(-not(Test-Path -LiteralPath $sourceDb -PathType Leaf)){return [pscustomobject]@{Copied=0;Names=@()}}
+    $python=Join-Path $portable 'Runtime\Python\python.exe'
+    if(-not(Test-Path -LiteralPath $python -PathType Leaf)){throw ('EPHEMERAL_OPENCLAW_SECRET_SEED_PYTHON_MISSING: '+$python)}
+    $destState=Join-Path ([IO.Path]::GetFullPath($DisposableStateRoot)) 'state'
+    New-Item -ItemType Directory -Path $destState -Force -ErrorAction Stop|Out-Null
+    $destDb=Join-Path $destState 'openclaw.sqlite'
+    $helper=Join-Path ([IO.Path]::GetFullPath($EnvironmentRoot)) 'seed-portable-search-secrets.py'
+    $code=@'
+import os, sqlite3, sys
+src_path, dst_path = sys.argv[1], sys.argv[2]
+names = ("BRAVE_API_KEY", "TAVILY_API_KEY")
+src = sqlite3.connect(src_path)
+try:
+    user_version = int(src.execute("pragma user_version").fetchone()[0])
+    schema_objects = src.execute(
+        "select type,name,sql from sqlite_master "
+        "where sql is not null and name not like 'sqlite_%' "
+        "and type in ('table','index') order by case type when 'table' then 0 else 1 end,name"
+    ).fetchall()
+    schema_meta_rows = src.execute("select * from schema_meta").fetchall()
+    schema_meta_cols = tuple(row[1] for row in src.execute("pragma table_info(schema_meta)").fetchall())
+    secret_cols = ("scope_kind","scope_id","name","value","kind","created_at_ms","updated_at_ms","updated_by","deleted_at_ms","allowed_hosts")
+    secret_rows = src.execute(
+        "select "+",".join(secret_cols)+" from secret_store_entries "
+        "where scope_kind='team' and scope_id='' and deleted_at_ms is null and name in (?,?)",
+        names,
+    ).fetchall()
+finally:
+    src.close()
+
+os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+if os.path.exists(dst_path):
+    os.remove(dst_path)
+dst = sqlite3.connect(dst_path)
+try:
+    for obj_type, obj_name, sql in schema_objects:
+        dst.execute(sql)
+    dst.execute("pragma user_version="+str(user_version))
+    if schema_meta_rows:
+        placeholders = ",".join("?" for _ in schema_meta_cols)
+        dst.executemany(
+            "insert into schema_meta ("+",".join(schema_meta_cols)+") values ("+placeholders+")",
+            schema_meta_rows,
+        )
+    if secret_rows:
+        placeholders = ",".join("?" for _ in secret_cols)
+        dst.executemany(
+            "insert into secret_store_entries ("+",".join(secret_cols)+") values ("+placeholders+")",
+            secret_rows,
+        )
+    dst.commit()
+finally:
+    dst.close()
+print("SECRET_ROWS="+str(len(secret_rows)))
+print("SCHEMA_VERSION="+str(user_version))
+'@
+    [IO.File]::WriteAllText($helper,$code,(New-Object Text.UTF8Encoding($false)))
+    try{
+        $output=@(& $python $helper $sourceDb $destDb 2>&1|ForEach-Object{[string]$_})
+        $exit=$LASTEXITCODE
+        if($exit -ne 0){throw ('EPHEMERAL_OPENCLAW_SECRET_SEED_FAILED: exit='+$exit+' | '+($output -join ' '))}
+        $count=0
+        foreach($line in $output){if($line -match '^SECRET_ROWS=(\d+)$'){$count=[int]$Matches[1]}}
+        return [pscustomobject]@{Copied=$count;Names=@('BRAVE_API_KEY','TAVILY_API_KEY')}
+    }finally{
+        Remove-Item -LiteralPath $helper -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Start-StreetPortableEphemeralOpenClawSession {
     param([Parameter(Mandatory=$true)][string]$PortableRoot,[Parameter(Mandatory=$true)]$Manifest)
     $portable=[IO.Path]::GetFullPath($PortableRoot)
@@ -171,17 +316,30 @@ function Start-StreetPortableEphemeralOpenClawSession {
         New-Item -ItemType Directory -Path $stateRoot -ErrorAction Stop|Out-Null
         New-Item -ItemType Directory -Path $environmentRoot -ErrorAction Stop|Out-Null
         $usbState=Join-Path $portable 'OpenClawState'
-        $sourceConfig=Join-Path $usbState 'openclaw.json'
-        if(-not(Test-Path -LiteralPath $sourceConfig -PathType Leaf)){throw ('EPHEMERAL_OPENCLAW_CONFIG_SEED_MISSING: '+$sourceConfig)}
+        # Prefer the validated active seed when present. This gives exFAT recovery a
+        # clean filename without mutating or deleting a locked legacy openclaw.json.
+        $activeSeed=Join-Path $usbState 'openclaw.active.json'
+        $legacySeed=Join-Path $usbState 'openclaw.json'
+        $sourceConfig=if(Test-Path -LiteralPath $activeSeed -PathType Leaf){$activeSeed}else{$legacySeed}
+        if(-not(Test-Path -LiteralPath $sourceConfig -PathType Leaf)){throw ('EPHEMERAL_OPENCLAW_CONFIG_SEED_MISSING: active='+$activeSeed+' legacy='+$legacySeed)}
         $destinationConfig=Join-Path $stateRoot 'openclaw.json'
         $bytes=[IO.File]::ReadAllBytes($sourceConfig)
         Write-StreetBytesAtomic -Path $destinationConfig -Bytes $bytes
         $expectedHash=Get-StreetPortableFileSha256 -Path $sourceConfig
         $actualHash=Get-StreetPortableFileSha256 -Path $destinationConfig
         if($expectedHash -cne $actualHash){throw 'EPHEMERAL_OPENCLAW_CONFIG_SEED_HASH_MISMATCH'}
+        # Seed only the optional search-provider secrets needed by this disposable
+        # runtime. Chat/session/plugin registry state remains disposable and is not copied.
+        $secretSeed=Copy-StreetPortableEphemeralSecretStoreSeed -PortableRoot $portable -DisposableStateRoot $stateRoot -EnvironmentRoot $environmentRoot
+        # The config is rebased from USB paths into this disposable S root later in
+        # startup. Seed the current role workspaces now so OpenClaw's agent loader
+        # sees real Street/Louis/Caine context instead of skipping nonexistent paths.
+        # Historical git/bootstrap/memory archives are intentionally not copied.
+        $workspaceSeed=Copy-StreetPortableEphemeralWorkspaceSeed -UsbOpenClawRoot $usbState -DisposableStateRoot $stateRoot
         return [pscustomobject][ordered]@{
             SessionId=$sessionId;LocalRoot=$localRoot;StateRoot=$stateRoot;EnvironmentRoot=$environmentRoot
             ConfigPath=$destinationConfig;UsbOpenClawRoot=$usbState;DurableStateAuthority='StreetAdvisoryData'
+            WorkspaceSeed=$workspaceSeed;SecretStoreSeed=$secretSeed
         }
     }catch{
         $message=$_.Exception.Message

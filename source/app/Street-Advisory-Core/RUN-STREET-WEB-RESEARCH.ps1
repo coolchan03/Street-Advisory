@@ -829,7 +829,7 @@ function Remove-StreetNewlyRetiredEvidenceSources {
             $reason='legacy/hot completed history'
         }else{
             $marker=Test-StreetWebRetirementIndexed -HistoryPath $HistoryPath -CanonicalUrl $canonical -Head $currentHead
-            if($null -ne $marker){$reason='durable retirement index'}
+            if($null -ne $marker -and (Test-StreetWebRetirementMarkerBlocksReuse -Marker $marker)){$reason='durable retirement cooldown'}
         }
         if([string]::IsNullOrWhiteSpace($reason)){$kept.Add($source)}
         else{$removed.Add([pscustomobject]@{Url=[string]$source.Url;CanonicalUrl=$canonical;Reason=$reason})}
@@ -917,6 +917,7 @@ try {
         Add-ResultRow -Stage 'Managed work-context sync' -Status 'INFO' -Detail 'Inherited the parent workflow context synchronization; redundant child resync skipped.'
     }
 
+    if(Get-Command Assert-StreetLearningAllowedForModelTier -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetLearningAllowedForModelTier -Activity 'Web research learning')}  # F137: no learning on the emergency model tier
     $expectedModel = if ($null -ne $releaseProfile.PSObject.Properties['CertificationModel']) { [string]$releaseProfile.CertificationModel } else { 'deepseek' }
     $streetModel = Get-StreetDirectOllamaModelForAgent -AgentId $StreetAgentId
     if ([string]$streetModel -ine [string]$expectedModel) { throw ('Focused DeepSeek web test will not silently change or certify a different model. configured=' + [string]$streetModel + '; expected=' + [string]$expectedModel) }
@@ -936,7 +937,7 @@ try {
     $sourceHistory = Read-StreetWebSourceHistory -Path $script:SourceHistoryPath
     $retirementHead = Initialize-StreetWebRetirementIndex -HistoryPath $script:SourceHistoryPath
     $historyStatus = Get-StreetWebSourceHistoryStatus -Path $script:SourceHistoryPath
-    Add-ResultRow -Stage 'Source rotation' -Status 'INFO' -Detail ('History entries=' + [string]$historyStatus.UrlCount + '; completed URLs permanently retired=' + [string]$historyStatus.BlockedUrlCount + '; durableLedgerRetired=' + [string]$historyStatus.LedgerBlockedUrlCount + '; hotCompleted=' + [string]$historyStatus.HotBlockedUrlCount + '; unindexedHotCompleted=' + [string]$historyStatus.UnindexedHotBlockedCount + '; failed-attempt-only URLs recoverable=' + [string]$historyStatus.AttemptOnlyUrlCount + '; history=' + $script:SourceHistoryPath)
+    Add-ResultRow -Stage 'Source rotation' -Status 'INFO' -Detail ('History entries=' + [string]$historyStatus.UrlCount + '; durable provenance records=' + [string]$historyStatus.LedgerBlockedUrlCount + '; hot completed URLs still in cooldown=' + [string]$historyStatus.HotBlockedUrlCount + '; hot completed URLs reusable after cooldown=' + [string]$historyStatus.ReusableCompletedUrlCount + '; failed-attempt-only URLs recoverable=' + [string]$historyStatus.AttemptOnlyUrlCount + '; history=' + $script:SourceHistoryPath)
 
     Add-ResultRow -Stage 'Prior knowledge' -Status 'INFO' -Detail 'Fresh web synthesis is source-pure; prior/legacy learning is intentionally excluded from the model prompt to reduce drift and prompt cost.'
 
@@ -952,7 +953,7 @@ try {
     $searchQueries=@(Get-StreetWebSearchPortfolio -Question $ResearchQuestion -CustomQuery $SearchQuery)
     if($searchQueries.Count -lt 1){throw 'Controller search portfolio is empty.'}
     Add-ResultRow -Stage 'Research complexity' -Status 'INFO' -Detail ('mode='+$(if([bool]$complexityPlan.Extended){'extended'}else{'standard'})+'; dimensions='+[string]$complexityPlan.DimensionCount+'; contextHint='+$contextHint+'; reason='+[string]$complexityPlan.Reason+'.')
-    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (3 initial, up to 3 rescue) across Parallel Free + DuckDuckGo plus verified optional providers; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; exact URL-once remains strict.')
+    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (2 initial, up to 4 diversified rescue; stops as soon as the source target is met; each credentialed provider is bounded to one rescue query) across Parallel Free + DuckDuckGo plus verified optional providers; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; same-run URL dedup is strict and completed URLs use a 30-day reuse cooldown.')
 
     $candidateMap=@{};$providerStats=@{};$searchOrdinal=0
     $searchAttemptCount=0;$searchHealthyResponseCount=0;$searchInfrastructureFailureCount=0;$searchCooldownSkipCount=0;$searchCooldownUntilUtc=$null
@@ -974,7 +975,7 @@ try {
             if([string]::IsNullOrWhiteSpace($canonicalUrl)){continue}
             if($currentSourceBlockMap.ContainsKey($canonicalUrl)){Add-ResultRow -Stage 'Source rotation' -Status 'INFO' -Detail ('Skipping previously used URL from legacy/hot completed history: '+[string]$source.Url);continue}
             $retiredMarker=Test-StreetWebRetirementIndexed -HistoryPath $script:SourceHistoryPath -CanonicalUrl $canonicalUrl -Head $currentRetirementHead
-            if($null -ne $retiredMarker){Add-ResultRow -Stage 'Source rotation' -Status 'INFO' -Detail ('Skipping previously used URL from durable retirement index: '+[string]$source.Url);continue}
+            if($null -ne $retiredMarker -and (Test-StreetWebRetirementMarkerBlocksReuse -Marker $retiredMarker)){Add-ResultRow -Stage 'Source rotation' -Status 'INFO' -Detail ('Skipping completed URL still inside reuse cooldown: '+[string]$source.Url);continue}
             if($candidateMap.ContainsKey($canonicalUrl)){
                 $existing=$candidateMap[$canonicalUrl]
                 $providers=@($existing.Providers)
@@ -992,31 +993,49 @@ try {
     Add-ResultRow -Stage 'Search provider portfolio' -Status 'INFO' -Detail ('providers='+(@($providerPortfolio|ForEach-Object{[string]$_.Id}) -join ',')+'. Optional OpenClaw providers are used only when their verified plugin state and credential requirements permit them.')
     $completedSearchQueries=0
     $rescueQueryBudget=$null
+    $credentialedProviderUses=@{}
+    $searchTargetMet=$false
     foreach($query in $searchQueries){
-        if($completedSearchQueries -ge 2){
+        if($searchTargetMet){
+            Add-ResultRow -Stage 'Search early stop' -Status 'INFO' -Detail ('Source target met after '+[string]$completedSearchQueries+' query/queries; no further search calls. target='+[string]$targetEvidenceSources+'.')
+            break
+        }
+        if($completedSearchQueries -ge 1){
             $freshHostCount=Get-StreetFreshDiscoveryHostCount -Sources @($candidateMap.Values|ForEach-Object{$_})
             if($freshHostCount -ge $targetEvidenceSources){
                 Add-ResultRow -Stage 'Search early stop' -Status 'INFO' -Detail ('Preferred evidence target already met after '+[string]$completedSearchQueries+' query/queries; skipping unused discovery queries. freshDistinctHosts='+[string]$freshHostCount+'; target='+[string]$targetEvidenceSources+'.')
                 break
             }
         }
-        if($completedSearchQueries -ge 3){
+        if($completedSearchQueries -ge 2){
             $freshHostCount=Get-StreetFreshDiscoveryHostCount -Sources @($candidateMap.Values|ForEach-Object{$_})
             if($null -eq $rescueQueryBudget){
                 $rescueQueryBudget=Get-StreetWebSearchRescueQueryBudget -DistinctHostCount $freshHostCount -MinimumSources $minimumEvidenceSources
                 if([int]$rescueQueryBudget -le 0){break}
-                if([int]$rescueQueryBudget -eq 1){
-                    Add-ResultRow -Stage 'Search rescue' -Status 'INFO' -Detail ('Initial discovery found 0 fresh distinct hosts; reduced rescue budget=1 alternate query. No model call or evidence-rule relaxation.')
-                }else{
-                    Add-ResultRow -Stage 'Search rescue' -Status 'INFO' -Detail ('Initial discovery found '+$freshHostCount+' fresh distinct hosts; full rescue budget='+[string]$rescueQueryBudget+' different queries because evidence breadth is close to the required minimum. No model call or evidence-rule relaxation.')
-                }
+                Add-ResultRow -Stage 'Search rescue' -Status 'INFO' -Detail ('Initial discovery found '+[string]$freshHostCount+' fresh distinct host(s); trying up to '+[string]$rescueQueryBudget+' remaining diversified query forms before declaring source-limited. Credentialed providers remain independently quota-bounded.')
             }
-            if($completedSearchQueries -ge (3+[int]$rescueQueryBudget)){break}
+            if($completedSearchQueries -ge (2+[int]$rescueQueryBudget)){break}
         }
         $completedSearchQueries++
         foreach($providerSpec in $providerPortfolio){
-            $searchOrdinal++
+            if($searchTargetMet){break}
             $providerId=[string]$providerSpec.Id;$providerSlug=[string]$providerSpec.Slug
+            # Credentialed/quota-limited providers are held in reserve and used only as a rescue,
+            # after two free queries still leave fewer than the minimum fresh sources.
+            if($providerId -match '^(?i)(exa|brave|tavily|firecrawl)$'){
+                $freshForReserve=Get-StreetFreshDiscoveryHostCount -Sources @($candidateMap.Values|ForEach-Object{$_})
+                if($completedSearchQueries -lt 3 -or $freshForReserve -ge $minimumEvidenceSources){
+                    Add-ResultRow -Stage 'Real web_search' -Status 'INFO' -Detail ('provider='+$providerId+' held in reserve to save its limited quota; freshDistinctHosts='+[string]$freshForReserve+'.')
+                    continue
+                }
+                $maxReserveUses=if($null -ne $releaseProfile.PSObject.Properties['WebSearchCredentialedRescueMaxQueriesPerProvider']){[int]$releaseProfile.WebSearchCredentialedRescueMaxQueriesPerProvider}else{1}
+                if(-not $credentialedProviderUses.ContainsKey($providerId)){$credentialedProviderUses[$providerId]=0}
+                if([int]$credentialedProviderUses[$providerId] -ge $maxReserveUses){
+                    Add-ResultRow -Stage 'Real web_search' -Status 'INFO' -Detail ('provider='+$providerId+' already used its bounded credentialed rescue allowance for this question; continuing with free diversified queries.')
+                    continue
+                }
+            }
+            $searchOrdinal++
             $circuit=Get-StreetProviderCircuitDecision -ProviderId $providerId -StateBase $script:ReliabilityStateBase
             if(-not [bool]$circuit.Allow){
                 $searchCooldownSkipCount++
@@ -1028,6 +1047,7 @@ try {
             }
             Show-LiveStage -Action ('Searching ('+$providerId+')') -Detail $query
             $searchAttemptCount++
+            if($providerId -match '^(?i)(exa|brave|tavily|firecrawl)$'){$credentialedProviderUses[$providerId]=[int]$credentialedProviderUses[$providerId]+1}
             Add-ResultRow -Stage 'Real web_search' -Status 'INFO' -Detail ('provider='+$providerId+'; query='+$query)
             $searchArgs=@('infer','web','search','--provider',$providerId,'--query',$query,'--json')
             $started=Get-Date;$capture=Invoke-StreetOpenClawCapture -Arguments $searchArgs;$elapsed=(Get-Date)-$started
@@ -1052,6 +1072,7 @@ try {
             if($null -eq $outputs -or @($outputs).Count -lt 1){Add-ResultRow -Stage 'Real web_search' -Status 'WARN' -Detail ($providerId+' returned no structured outputs.');continue}
             Add-StreetDiscoveryOutputs -Outputs @($outputs) -Provider $actualProvider -Query $query -Ordinal $searchOrdinal
             Add-ResultRow -Stage 'Real web_search' -Status 'PASS' -Detail ('provider='+$actualProvider+'; merged fresh candidates='+[string]$candidateMap.Count+'; elapsed='+('{0:hh\:mm\:ss}' -f $elapsed))
+            if((Get-StreetFreshDiscoveryHostCount -Sources @($candidateMap.Values|ForEach-Object{$_})) -ge ($targetEvidenceSources+1)){$searchTargetMet=$true}  # one spare candidate in case a page fetch fails
         }
     }
 
@@ -1088,7 +1109,7 @@ try {
         if($searchInfrastructureFailureCount -gt 0){
             Add-ResultRow -Stage 'Search provider warning' -Status 'WARN' -Detail ('Minor provider/runtime degradation did not outweigh healthy discovery responses; insufficient breadth is classified as source-limited rather than infrastructure-failed. healthyResponses='+[string]$searchHealthyResponseCount+'; infrastructureFailures='+[string]$searchInfrastructureFailureCount+'; attempts='+[string]$searchAttemptCount+'.')
         }
-        throw ('SOURCE_POOL_EXHAUSTED: Dual-engine discovery could not find the required '+[string]$minimumEvidenceSources+' fresh distinct-host evidence candidates while enforcing strict canonical URL-once rotation. usableFresh='+[string]$searchEvidence.Count+'; freshCanonicalUrls='+[string]$candidateRows.Count+'; completedBlockedUrls='+[string]$historyStatus.BlockedUrlCount+'; recoverableAttemptOnlyUrls='+[string]$historyStatus.AttemptOnlyUrlCount+'; historyEntries='+[string]$historyStatus.UrlCount+'; history='+$script:SourceHistoryPath)
+        throw ('SOURCE_POOL_EXHAUSTED: Diversified discovery could not find the required '+[string]$minimumEvidenceSources+' distinct-host evidence candidates after all bounded query forms while enforcing same-run dedup and the completed-source reuse cooldown. usableFresh='+[string]$searchEvidence.Count+'; freshCanonicalUrls='+[string]$candidateRows.Count+'; hotCooldownBlocked='+[string]$historyStatus.HotBlockedUrlCount+'; durableProvenanceRecords='+[string]$historyStatus.LedgerBlockedUrlCount+'; reusableCompletedHot='+[string]$historyStatus.ReusableCompletedUrlCount+'; recoverableAttemptOnlyUrls='+[string]$historyStatus.AttemptOnlyUrlCount+'; history='+$script:SourceHistoryPath)
     }
     if($searchEvidence.Count -lt $targetEvidenceSources){Add-ResultRow -Stage 'Search diversity' -Status 'WARN' -Detail ('Minimum evidence breadth is satisfied ('+[string]$searchEvidence.Count+'), but the preferred target is '+[string]$targetEvidenceSources+'.')}
     $candidateUrls=@($searchEvidence|ForEach-Object{[string]$_.Url})
@@ -1370,13 +1391,13 @@ try {
         $sourceHistory=Register-StreetWebSourceUse -HistoryPath $script:SourceHistoryPath -Sources $fetchedSources -ResearchQuestion $ResearchQuestion -RunId $script:RunId -Outcome 'report-completed'
     }catch{
         $retirementCommitMessage=[string]$_.Exception.Message
-        if($retirementCommitMessage -match '^Strict URL-once (?:policy|retirement index) rejected'){
-            throw ('SOURCE_POOL_EXHAUSTED: A source became retired between evidence selection and final commit. The validated report was preserved but was not promoted, and the parent should rotate/research again without counting this as a system failure. '+$retirementCommitMessage)
+        if($retirementCommitMessage -match '^(?:Completed URL is still inside its reuse cooldown|Strict URL-once retirement index rejected)'){
+            throw ('SOURCE_POOL_EXHAUSTED: A source became temporarily ineligible between evidence selection and final commit. The validated report was preserved but was not promoted, and the parent should rotate/research again without counting this as a system failure. '+$retirementCommitMessage)
         }
         throw
     }
     $completedHistoryStatus=Get-StreetWebSourceHistoryStatus -Path $script:SourceHistoryPath
-    Add-ResultRow -Stage 'Source rotation' -Status 'PASS' -Detail ('Retired '+[string]$fetchedSources.Count+' canonical source URL(s) only after the Street report passed validation. completedBlocked='+[string]$completedHistoryStatus.BlockedUrlCount+'; recoverableAttemptOnly='+[string]$completedHistoryStatus.AttemptOnlyUrlCount)
+    Add-ResultRow -Stage 'Source rotation' -Status 'PASS' -Detail ('Recorded '+[string]$fetchedSources.Count+' completed canonical source URL(s) after report validation. Recent completions enter the reuse cooldown while immutable first-use provenance is retained. hotCooldownBlocked='+[string]$completedHistoryStatus.HotBlockedUrlCount+'; durableProvenanceRecords='+[string]$completedHistoryStatus.LedgerBlockedUrlCount+'; recoverableAttemptOnly='+[string]$completedHistoryStatus.AttemptOnlyUrlCount)
 
     Add-ResultRow -Stage 'Web research end-to-end' -Status 'PASS' -Detail ('Real OpenClaw search -> source rotation -> resilient fetch/search evidence -> Street/DeepSeek analysis -> preserved evidence for Judge/Manager completed. Evidence mode=' + $script:FetchMode + '.')
     $script:Overall = if ($script:HadWarnings) { 'PASS WITH WARNINGS' } else { 'PASS' }

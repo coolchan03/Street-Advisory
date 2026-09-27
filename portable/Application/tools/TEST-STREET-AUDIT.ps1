@@ -158,8 +158,11 @@ try{
     Test-ReleaseAudit 'Operator log rejects a directory as its target' {
         Assert-ReleaseAuditThrows {Assert-StreetOperatorLogTarget -Path $scratch}
     }
-    Test-ReleaseAudit 'Managed provenance rejects two sources' {
-        Assert-ReleaseAuditThrows {Set-ReleaseAuditSources @('https://a.example/a','https://b.example/b')}
+    Test-ReleaseAudit 'Managed provenance accepts configured two-source minimum' {
+        $profile=Get-StreetAdvisoryReleaseProfile
+        Assert-ReleaseAudit ([int]$profile.WebEvidenceSourceMinimum -eq 2) 'Release profile no longer advertises the F137 two-source minimum.'
+        $urls=@(Set-ReleaseAuditSources @('https://a.example/a','https://b.example/b'))
+        Assert-ReleaseAudit ($urls.Count -eq 2) 'Configured two-host provenance minimum was rejected.'
     }
     Test-ReleaseAudit 'Managed provenance rejects three URLs from one host' {
         Assert-ReleaseAuditThrows {Set-ReleaseAuditSources @('https://a.example/a','https://a.example/b','https://a.example/c')}

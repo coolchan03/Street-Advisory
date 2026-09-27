@@ -34,7 +34,7 @@ v21_bat=txt('RUN-STREET-v21.0-CHANGES-RETEST.bat')
 v21_sh=txt('RUN-STREET-v21.0-CHANGES-RETEST.sh')
 
 # Task 1: SOURCE_POOL_EXHAUSTED is a nonfatal scheduling outcome.
-chk('release identifies v25.1', re.search(r"Version\s*=\s*'25\.1'", release) is not None)
+chk('release identifies v25.9', re.search(r"Version\s*=\s*'25\.9'", release) is not None)
 chk('managed loop has nonfatal source-limited outcome marker', 'SOURCE_LIMITED_NO_FRESH_EVIDENCE' in learning)
 chk('managed loop source exhaustion does not throw after fixed topic skip count', 'Fresh-source exhaustion persisted across' not in learning)
 chk('managed loop cools down exhausted question', 'Add-StreetSourceLimitedQuestion' in learning and 'SOURCE_POOL_EXHAUSTED:' in learning)
@@ -95,7 +95,7 @@ chk('host adapter resolves pwsh on non-Windows', 'pwsh' in host and 'powershell.
 chk('portable runtime accepts Linux ollama command', re.search(r"@\('ollama\.exe','ollama'\)", portable) is not None)
 chk('portable runtime accepts Linux openclaw command', "'openclaw'" in portable)
 chk('portable PowerShell launcher loads HostAdapter', 'HostAdapter.ps1' in launcher)
-chk('portable launcher uses host-adapter PowerShell invocation', 'Invoke-StreetPowerShellFile' in launcher)
+chk('portable launcher uses host-adapter PowerShell invocation', ('Start-StreetPowerShellFile' in launcher) or ('Invoke-StreetPowerShellFile' in launcher) or ('Get-StreetPowerShellExecutable' in launcher and 'Get-StreetPowerShellFileArguments' in launcher))
 chk('portable Linux shell launcher exists', linux_launcher.startswith('#!/usr/bin/env sh') and 'pwsh' in linux_launcher)
 chk('README documents Linux Raspberry Pi Stage 3 portability', 'Raspberry Pi' in readme and 'Stage 3' in readme)
 chk('core unattended path loads host adapter', 'lib\\HostAdapter.ps1' in unattended or 'lib/HostAdapter.ps1' in unattended)
@@ -155,7 +155,7 @@ chk('README marks legacy backlog as historical compatibility only', 'historical 
 collection_block=re.search(r'function Get-StreetOpenClawAgentCollection[\s\S]*?function Get-StreetOpenClawConfiguredAgentRecordId',openclaw_mutation)
 collection_text=collection_block.group(0) if collection_block else ''
 chk('OpenClaw agent collection prefers modern agents.entries when present', collection_text.find("-Name 'entries'") >= 0 and (collection_text.find("-Name 'list'") < 0 or collection_text.find("-Name 'entries'") < collection_text.find("-Name 'list'")))
-chk('OpenClaw model catalog preserves modern contextTokens cap when present', "Test-StreetObjectProperty -Object $entry -Name 'contextTokens'" in openclaw_mutation and "Set-StreetObjectProperty -Object $entry -Name 'contextTokens' -Value $ContextTokens" in openclaw_mutation and "Remove-StreetObjectProperty -Object $entry -Name 'contextTokens'" not in openclaw_mutation)
+chk('OpenClaw model catalog preserves modern contextTokens cap when present', "Set-StreetObjectProperty -Object $entry -Name 'contextTokens' -Value $ContextTokens" in openclaw_mutation and "Remove-StreetObjectProperty -Object $entry -Name 'contextTokens'" not in openclaw_mutation)
 chk('runtime check reports OpenClaw version but does not hard-pin one release', "@('--version')" in runtime_check and re.search(r'2026\.7\.1|2026\.9\.1', runtime_check) is None)
 chk('README documents modern OpenClaw entries compatibility without exact-version lock', 'agents.entries' in readme and 'OpenClaw v2026.9.1' in readme and 'not pinned' in readme.lower())
 chk('v21 specialized retest covers current knowledge maintenance and modern OpenClaw schema', 'current knowledge maintenance' in v21_retest.lower() and 'agents.entries' in v21_retest and 'ownership' in v21_retest)

@@ -7,7 +7,7 @@ if($FocusedGatewayStreetCertification){$CertificationMode=$true}
 $ErrorActionPreference='Stop'
 # F128 retains the F127 safeguard: never let an inherited smoke-test flag alter an ordinary operator launch.
 Remove-Item Env:STREET_ADVISORY_PORTABLE_DASHBOARD_SMOKE_MODE -ErrorAction SilentlyContinue
-$script:StreetPortableControlBuild='v25.9-F128'
+$script:StreetPortableControlBuild='v25.9-F130'
 $Root=[System.IO.Path]::GetFullPath($PSScriptRoot)
 # PortableDiagnostics is written before the full application libraries are loaded so
 # startup can leave an early breadcrumb. Refuse an existing reparse-point diagnostics
@@ -170,7 +170,11 @@ function Get-StreetPortableCertificationFailureSummary {
 
 function Test-StreetPortableGatewayDeterministicFailure {
     param([string]$Detail='')
-    return ([string]$Detail -match '(?i)EADDRINUSE|port 18790 is already in use|unknown option|unknown command|not recognized|executable is missing|access is denied|permission denied|gateway\.mode|config(?:uration)?[^\r\n]*(?:invalid|parse|schema)|OPENCLAW_CONFIG_PATH|cannot find|not found')
+    # F135: PowerShell writes a '#< CLIXML ... xmlns="http://schemas.microsoft.com/..."' progress
+    # record to redirected stderr. Its 'schemas' text used to satisfy the config...schema pattern,
+    # so a plain slow-start timeout was misclassified as a deterministic config error and never retried.
+    $clean=([string]$Detail) -replace '(?s)#<\s*CLIXML.*?</Objs>',''
+    return ($clean -match '(?i)EADDRINUSE|port 18790 is already in use|unknown option|unknown command|not recognized|executable is missing|access is denied|permission denied|gateway\.mode|config(?:uration)?[^\r\n|]{0,120}(?:invalid|parse error|schema)|OPENCLAW_CONFIG_PATH|cannot find|not found')
 }
 
 function Test-StreetPortableGatewayOpaqueLifecycleFailure {
@@ -305,12 +309,7 @@ function Invoke-StreetPortableCertificationAgentTurn {
     $openClawTurnTimeoutSeconds=300
     for($attempt=1;$attempt -le $maxAttempts;$attempt++){
         if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 300 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
-        # F124a: the private Gateway agent-run resolves its owner from the session
-        # key. With multiple configured agents (street/louis/caine) and no default,
-        # an unscoped legacy key trips AgentSelectionRequiredError and the Gateway
-        # returns an unmapped 500 "internal error". Scope the key exactly like the
-        # production dashboard transport (agent:<id>:<key>).
-        $sessionId=('agent:'+$Agent+':street-portable-cert-'+$Agent+'-'+[guid]::NewGuid().ToString('N')+'-'+[string]$attempt)
+        $sessionId=('street-portable-cert-'+$Agent+'-'+[guid]::NewGuid().ToString('N')+'-'+[string]$attempt)
         $prompt='Reply with exact ASCII text '+$Marker+' only.'
         $promptPath=Join-Path ([IO.Path]::GetTempPath()) ('street-portable-cert-'+[guid]::NewGuid().ToString('N')+'.txt')
         try{
@@ -321,7 +320,17 @@ function Invoke-StreetPortableCertificationAgentTurn {
         }
         $parsed=$null
         try{$parsed=ConvertFrom-StreetOpenClawAgentJson -Raw ([string]$turn.Output) -ExitCode ([int]$turn.ExitCode)}catch{}
-        $markerFound=($null -ne $parsed -and [bool]$parsed.ModelOk -and ([string]$parsed.AssistantText).Trim() -ceq $Marker)
+        # F132: DeepSeek replies like "STREET_PORTABLE_CERT_OK.\n[/reply_to:current]" -- the
+        # marker plus a trailing period and an OpenClaw reply-routing tag. Strip only
+        # those (tags, wrapping quotes/backticks/asterisks, trailing . or !) and still
+        # require an exact, case-sensitive match, so the check keeps proving the model
+        # follows instructions without failing every launch on punctuation.
+        $normalizedReply=''
+        if($null -ne $parsed){
+            $normalizedReply=(([string]$parsed.AssistantText) -replace '\[\[?\s*/?\s*reply_to[^\]]*\]\]?','').Trim()
+            $normalizedReply=$normalizedReply.Trim([char[]]@([char]96,[char]34,[char]39,[char]42)).TrimEnd([char[]]@([char]46,[char]33)).Trim()
+        }
+        $markerFound=($null -ne $parsed -and [bool]$parsed.ModelOk -and $normalizedReply -ceq $Marker)
         if([bool]$turn.Success -and $markerFound){return [pscustomobject]@{Success=$true;Attempt=$attempt;SessionId=$sessionId;Detail='PASS'}}
         $detail='exit='+[string]$turn.ExitCode
         if($null -ne $parsed -and -not[string]::IsNullOrWhiteSpace([string]$parsed.Summary)){$detail+=' | '+[string]$parsed.Summary}
@@ -334,6 +343,8 @@ function Invoke-StreetPortableCertificationAgentTurn {
     }
     return [pscustomobject]@{Success=$false;Attempt=$maxAttempts;SessionId='';Detail='certification turn exhausted without a result';Retryable=$false}
 }
+$script:PortableBootstrapGuardActive=$true
+try{
 Set-StreetPortableStartupPhase -Phase 'bootstrap' -Message 'Portable launcher entered.'
 Write-Host ('PORTABLE_CONTROL_BUILD: '+$script:StreetPortableControlBuild) -ForegroundColor DarkCyan
 $manifestPath=Join-Path $Root 'portable-runtime.json'
@@ -368,6 +379,13 @@ foreach($bootstrapLibrary in $bootstrapLibraries){
 . (Join-Path $libRoot 'HostAdapter.ps1')
 . (Join-Path $libRoot 'PortableRuntime.ps1')
 foreach($library in @('ReleaseProfile.ps1','AtomicFiles.ps1','ControllerLock.ps1','PortableSync.ps1','PortableSession.ps1','PortableOpenClawCache.ps1','PortableEphemeralOpenClaw.ps1','PortableOpenClawUpstream.ps1','PortableWorker.ps1','PortableOllamaLifecycle.ps1','PortableHostReadiness.ps1','PortableRecovery.ps1','PortableUpgradeProtection.ps1','PortableCapabilityAudit.ps1','OpenClawMemory.ps1','OpenClawConfigMutation.ps1','OpenClawAgentJson.ps1','RuntimeTelemetry.ps1','AgentContextProfile.ps1')){. (Join-Path $libRoot $library)}
+# F131: corrected PortableSync path-rebase functions (PortableSync.ps1 itself is
+# integrity-pinned). Must load after PortableSync.ps1; see the file header.
+$portableSyncArrayFix=Join-Path $libRoot 'PortableSyncArrayFix.ps1'
+if(Test-Path -LiteralPath $portableSyncArrayFix -PathType Leaf){
+    if(((Get-Item -LiteralPath $portableSyncArrayFix -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('PORTABLE_BOOTSTRAP_REPARSE_REFUSED: '+$portableSyncArrayFix)}
+    . $portableSyncArrayFix
+}
 # F75: when launched by the verified one-click package, independently re-check the
 # last-moment handoff receipt against the bytes this USB process is about to execute.
 $handoffReceiptFromLauncher=[string]$env:STREET_ADVISORY_HANDOFF_ATTESTATION
@@ -527,8 +545,8 @@ $ollamaProbeTimeoutSeconds=[int]$portableBaseProfile.PortableOllamaApiProbeTimeo
 $ollamaModelListGraceSeconds=[int]$portableBaseProfile.PortableOllamaModelListGraceSeconds
 $contextParentTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 20 -TimingScale $hostTimingScale -MaximumSeconds 120
 $worktreeProbeTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 30 -TimingScale $hostTimingScale -MaximumSeconds 180
-$gatewayControlTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 240 -TimingScale $hostTimingScale -MaximumSeconds 600
-$gatewayParentTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 270 -TimingScale $hostTimingScale -MaximumSeconds 660
+$gatewayControlTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 720 -TimingScale $hostTimingScale -MaximumSeconds 1080
+$gatewayParentTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 840 -TimingScale $hostTimingScale -MaximumSeconds 1200
 if($FocusedGatewayStreetCertification){$ollamaReadyTimeoutSeconds=[Math]::Min(120,$ollamaReadyTimeoutSeconds);$gatewayControlTimeoutSeconds=[Math]::Min(180,$gatewayControlTimeoutSeconds);$gatewayParentTimeoutSeconds=[Math]::Min(210,$gatewayParentTimeoutSeconds);$contextParentTimeoutSeconds=[Math]::Min(20,$contextParentTimeoutSeconds);$worktreeProbeTimeoutSeconds=[Math]::Min(20,$worktreeProbeTimeoutSeconds)}
 $portableReleaseProfile=Get-StreetAdvisoryReleaseProfile
 $dashboardReadyBaseSeconds=[int]$portableReleaseProfile.PortableDashboardReadyTimeoutSeconds
@@ -617,6 +635,13 @@ $env:OPENCLAW_STATE_DIR=$activeOpenClawStateRoot
 $baseOpenClawConfig=Join-Path $env:OPENCLAW_STATE_DIR 'openclaw.json'
 if(-not(Test-Path -LiteralPath $baseOpenClawConfig -PathType Leaf)){throw ('Portable OpenClaw config was not found in the active disposable OpenClaw state: '+$baseOpenClawConfig)}
 $env:OPENCLAW_CONFIG_PATH=$baseOpenClawConfig
+# F130: OPENCLAW_STATE_DIR/OPENCLAW_CONFIG_PATH only override two specific paths.
+# Without OPENCLAW_HOME, OpenClaw's internal path defaults (plugin installer cache,
+# credentials, onboarding workspace) still fall back to the real Windows user
+# profile's %USERPROFILE%\.openclaw -- i.e. host residue, on every launch, silently.
+# Anchoring OPENCLAW_HOME to the same disposable state root closes that gap at the
+# source instead of relying solely on post-hoc TEMP scavenging.
+$env:OPENCLAW_HOME=$env:OPENCLAW_STATE_DIR
 Set-StreetPortableStartupPhase -Phase 'host-executable-probes' -Message 'Executing bounded version probes for each bundled runtime after USB-authoritative state is bound, so host policy failures identify the exact executable without allowing runtime probes to touch host-local state.'
 $executableProbes=@()
 $executableProbes += Assert-StreetPortableExecutableReady -Name 'Ollama' -Path ([string]$ollama.Path) -Arguments @('--version') -TimeoutSeconds $executableProbeTimeoutSeconds
@@ -664,6 +689,140 @@ if(-not[bool]$pythonDependencyProbe.Success){
     if([string]::IsNullOrWhiteSpace($pythonProbeDetail)){$pythonProbeDetail='exit code '+[string]$pythonDependencyProbe.ExitCode}
     throw ('Portable PDF learning requires PyMuPDF in the selected Python. The bounded dependency probe failed: '+$pythonProbeDetail)
 }
+
+# ---------------------------------------------------------------------------
+# F137: model tiers. The drive carries up to four models (data\model-tiers.json):
+# T1 primary 8B 5-bit, T2 same 8B 4-bit, T3 4B 4-bit, T4 emergency 3B (no learning).
+# The tier is chosen per computer and remembered on the drive in
+# StreetAdvisoryData\config\model-tier-hosts.json. A computer moves down one tier
+# after two slow speed checks in a row, or at once when its model fails to run.
+# Only tiers that are actually installed on the drive are ever selected.
+# ---------------------------------------------------------------------------
+function Get-StreetPortableModelTierMemoryPath {param([string]$Root) return (Join-Path $Root 'StreetAdvisoryData\config\model-tier-hosts.json')}
+function Get-StreetPortableModelTierHostKey {$n=[string]$env:COMPUTERNAME;if([string]::IsNullOrWhiteSpace($n)){$n='UNKNOWN'};return $n.ToUpperInvariant()}
+function Read-StreetPortableModelTierMemory {
+    param([string]$Root)
+    $path=Get-StreetPortableModelTierMemoryPath -Root $Root
+    $hosts=New-Object 'System.Collections.Generic.List[object]'
+    if(Test-Path -LiteralPath $path -PathType Leaf){
+        try{$raw=[IO.File]::ReadAllText($path,[Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop;foreach($h in @($raw.hosts)){if($null -ne $h -and -not[string]::IsNullOrWhiteSpace([string]$h.host)){$hosts.Add($h)}}}
+        catch{Write-Warning ('Model tier memory was unreadable and will be rebuilt: '+$_.Exception.Message)}
+    }
+    return ,$hosts
+}
+function Save-StreetPortableModelTierMemory {
+    param([string]$Root,$Hosts)
+    $path=Get-StreetPortableModelTierMemoryPath -Root $Root
+    $dir=Split-Path -Parent $path;if(-not(Test-Path -LiteralPath $dir -PathType Container)){[void](New-Item -ItemType Directory -Path $dir -Force)}
+    $out=[pscustomobject][ordered]@{schemaVersion=1;note='Per-computer model tier for Street Advisory. mode=auto lets Street choose; T1-T4 forces a tier. Delete a computer entry to reset it.';updatedAt=(Get-Date).ToString('o');hosts=@($Hosts|ForEach-Object{$_})}
+    Write-StreetJsonAtomic -Path $path -Object $out -Depth 8
+}
+function Get-StreetPortableModelTierEntry {
+    param($Hosts,[string]$HostKey)
+    foreach($h in $Hosts){if(([string]$h.host).ToUpperInvariant() -ceq $HostKey){
+        foreach($pair in @(@('mode','auto'),@('currentTier','T1'),@('slowStreak',0),@('lastTokensPerSecond',0),@('lastMeasuredTier',''),@('lastMeasuredAt',''),@('lastFailure',''),@('history',@()))){if($null -eq $h.PSObject.Properties[$pair[0]]){$h|Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1] -Force}}
+        return $h
+    }}
+    $entry=[pscustomobject][ordered]@{host=$HostKey;mode='auto';currentTier='T1';slowStreak=0;lastTokensPerSecond=0;lastMeasuredTier='';lastMeasuredAt='';lastFailure='';history=@()}
+    $Hosts.Add($entry)
+    return $entry
+}
+function Test-StreetPortableModelTagInstalled {
+    param([string]$ModelsRoot,[string]$RuntimeModel)
+    if([string]::IsNullOrWhiteSpace($ModelsRoot) -or [string]::IsNullOrWhiteSpace($RuntimeModel)){return $false}
+    $name=$RuntimeModel;$tag='latest'
+    if($RuntimeModel -match '^(?<n>[^:]+):(?<t>[^:]+)$'){$name=$Matches['n'];$tag=$Matches['t']}
+    $relative=if($name -match '/'){$name.Replace('/','\')}else{'library\'+$name}
+    return (Test-Path -LiteralPath (Join-Path $ModelsRoot ('manifests\registry.ollama.ai\'+$relative+'\'+$tag)) -PathType Leaf)
+}
+function Get-StreetPortableInstalledModelTiers {
+    param([string]$ModelsRoot,[string]$PrimaryTag)
+    $installed=[ordered]@{}
+    $installed['T1']=Test-StreetPortableModelTagInstalled -ModelsRoot $ModelsRoot -RuntimeModel $PrimaryTag
+    $catalog=$null;try{$catalog=Get-StreetAdvisoryModelTierCatalog}catch{$catalog=$null}
+    foreach($id in @('T2','T3','T4')){
+        $installed[$id]=$false
+        if($null -eq $catalog){continue}
+        $def=@($catalog.tiers|Where-Object{[string]$_.id -eq $id})|Select-Object -First 1
+        if($null -ne $def -and $null -ne $def.profile){$installed[$id]=Test-StreetPortableModelTagInstalled -ModelsRoot $ModelsRoot -RuntimeModel ([string]$def.profile.runtimeModel)}
+    }
+    return $installed
+}
+function Get-StreetPortableNextLowerTier {
+    param($Installed,[string]$Tier,[switch]$AllowEmergency)
+    $order=@('T1','T2','T3','T4');$i=[Array]::IndexOf($order,$Tier)
+    for($j=$i+1;$j -lt $order.Count;$j++){$candidate=$order[$j];if($candidate -eq 'T4' -and -not $AllowEmergency){continue};if([bool]$Installed[$candidate]){return $candidate}}
+    return ''
+}
+function Select-StreetPortableModelTier {
+    param([string]$Root,[string]$ModelsRoot,[string]$PrimaryTag,$HostProfile,[string]$ForcedTier='',[string]$ForcedReason='')
+    $installed=Get-StreetPortableInstalledModelTiers -ModelsRoot $ModelsRoot -PrimaryTag $PrimaryTag
+    $hosts=Read-StreetPortableModelTierMemory -Root $Root
+    $entry=Get-StreetPortableModelTierEntry -Hosts $hosts -HostKey (Get-StreetPortableModelTierHostKey)
+    $mode=([string]$entry.mode).Trim().ToUpperInvariant()
+    $tier='T1';$reason='primary model'
+    if(-not[string]::IsNullOrWhiteSpace($ForcedTier)){
+        $tier=$ForcedTier;$reason=$ForcedReason
+        # a smaller tier remembered for this computer (after a failure) still wins over the forced one
+        $rememberedForced=([string]$entry.currentTier).Trim().ToUpperInvariant()
+        if($rememberedForced -match '^T[1-4]$' -and [string]::CompareOrdinal($rememberedForced,$tier) -gt 0 -and [bool]$installed[$rememberedForced]){$tier=$rememberedForced;$reason=($ForcedReason+'; stepped down earlier: '+[string]$entry.lastFailure)}
+    }
+    elseif($mode -match '^T[1-4]$'){$tier=$mode;$reason='chosen for this computer with SET-STREET-MODEL-TIER'}
+    else{
+        $remembered=([string]$entry.currentTier).Trim().ToUpperInvariant()
+        if($remembered -match '^T[1-4]$' -and $remembered -ne 'T1'){$tier=$remembered;$reason=('remembered for this computer: '+[string]$entry.lastFailure).Trim().TrimEnd(':')}
+        if($tier -eq 'T1' -and [double]$HostProfile.RamGB -gt 0 -and [double]$HostProfile.RamGB -lt 12 -and [bool]$installed['T2']){$tier='T2';$reason=('this computer has '+[string]$HostProfile.RamGB+' GB RAM (under 12 GB)')}
+    }
+    if(-not [bool]$installed[$tier]){
+        $fallback=Get-StreetPortableNextLowerTier -Installed $installed -Tier $tier -AllowEmergency:($tier -eq 'T4' -or -not[string]::IsNullOrWhiteSpace($ForcedTier))
+        if([string]::IsNullOrWhiteSpace($fallback)){$fallback='T1'}
+        $reason=($reason+'; '+$tier+' is not installed on the drive, using '+$fallback)
+        $tier=$fallback
+    }
+    Save-StreetPortableModelTierMemory -Root $Root -Hosts $hosts
+    return [pscustomobject]@{Tier=$tier;Reason=$reason;Installed=$installed;Mode=$mode}
+}
+function Update-StreetPortableModelTierAfterSpeedCheck {
+    param([string]$Root,[string]$ModelsRoot,[string]$PrimaryTag,[string]$Tier,[double]$TokensPerSecond)
+    try{
+        $hosts=Read-StreetPortableModelTierMemory -Root $Root
+        $entry=Get-StreetPortableModelTierEntry -Hosts $hosts -HostKey (Get-StreetPortableModelTierHostKey)
+        $entry.lastTokensPerSecond=$TokensPerSecond;$entry.lastMeasuredTier=$Tier;$entry.lastMeasuredAt=(Get-Date).ToString('o')
+        $entry.history=@(@($entry.history)+@([pscustomobject]@{tier=$Tier;tokensPerSecond=$TokensPerSecond;at=(Get-Date).ToString('o')})|Select-Object -Last 20)
+        $message=''
+        $definition=$null;try{$definition=Get-StreetAdvisoryModelTierDefinition -Tier $Tier}catch{}
+        $minimum=if($null -ne $definition){[double]$definition.minTokensPerSecond}else{0}
+        if(([string]$entry.mode).Trim().ToUpperInvariant() -eq 'AUTO' -and $TokensPerSecond -gt 0 -and $minimum -gt 0){
+            if($TokensPerSecond -lt $minimum){$entry.slowStreak=[int]$entry.slowStreak+1}else{$entry.slowStreak=0}
+            if([int]$entry.slowStreak -ge 2){
+                $installed=Get-StreetPortableInstalledModelTiers -ModelsRoot $ModelsRoot -PrimaryTag $PrimaryTag
+                $lower=Get-StreetPortableNextLowerTier -Installed $installed -Tier $Tier
+                if(-not[string]::IsNullOrWhiteSpace($lower)){
+                    $entry.currentTier=$lower;$entry.slowStreak=0
+                    $entry.lastFailure=($Tier+' measured '+[string]$TokensPerSecond+' tokens/s twice, below its '+[string]$minimum+' minimum')
+                    $message=('This computer is slow for model '+$Tier+' ('+[string]$TokensPerSecond+' tokens/s). Street will use the smaller '+$lower+' model from the next launch.')
+                }
+            }
+        }
+        Save-StreetPortableModelTierMemory -Root $Root -Hosts $hosts
+        return $message
+    }catch{Write-Warning ('Model tier speed record skipped: '+$_.Exception.Message);return ''}
+}
+function Register-StreetPortableModelTierFailure {
+    param([string]$Root,[string]$ModelsRoot,[string]$PrimaryTag,[string]$Tier,[string]$Detail)
+    try{
+        $hosts=Read-StreetPortableModelTierMemory -Root $Root
+        $entry=Get-StreetPortableModelTierEntry -Hosts $hosts -HostKey (Get-StreetPortableModelTierHostKey)
+        if(([string]$entry.mode).Trim().ToUpperInvariant() -ne 'AUTO'){return ''}
+        $installed=Get-StreetPortableInstalledModelTiers -ModelsRoot $ModelsRoot -PrimaryTag $PrimaryTag
+        $lower=Get-StreetPortableNextLowerTier -Installed $installed -Tier $Tier -AllowEmergency
+        if([string]::IsNullOrWhiteSpace($lower)){return ''}
+        $shortDetail=[string]$Detail;if($shortDetail.Length -gt 200){$shortDetail=$shortDetail.Substring(0,200)}
+        $entry.currentTier=$lower;$entry.slowStreak=0;$entry.lastFailure=($Tier+' failed to run: '+$shortDetail)
+        Save-StreetPortableModelTierMemory -Root $Root -Hosts $hosts
+        return $lower
+    }catch{return ''}
+}
     . (Join-Path $libRoot 'HostProfile.ps1')
     Set-StreetPortableStartupPhase -Phase 'host-profile' -Message 'Profiling destination host.'
     Write-Host 'Portable startup: profiling destination host and enforcing resource admission...' -ForegroundColor Cyan
@@ -674,13 +833,44 @@ if(-not[bool]$pythonDependencyProbe.Success){
     Write-Host ('Destination host: '+(Get-StreetHostProfileSummary -HostProfile $destinationHost)) -ForegroundColor Cyan
     Write-Host ('Portable resource preflight: totalRAM='+[string]$destinationHost.RamGB+'GiB | availableRAM='+[string]$destinationHost.AvailableRamGB+'GiB | commitHeadroom='+[string]$destinationHost.CommitHeadroomGB+'GiB | runtimeClass='+[string]$destinationHost.RuntimeClass+' | memoryPressure='+[string]$destinationHost.MemoryPressureClass+' | admission='+[string]$destinationHost.AdmissionStatus) -ForegroundColor DarkCyan
     if([string]$destinationHost.MemoryPressureClass -eq 'LOW'){Write-Warning ('LOW MEMORY ADVISORY: '+[string]$destinationHost.ResourceReason+' Top memory consumers: '+(Get-StreetHostTopMemoryConsumersSummary -Top 5))}
-    if($fullPortable -and [string]$destinationHost.AdmissionStatus -ne 'PASS'){throw ('HOST COMPATIBILITY: '+[string]$destinationHost.ResourceReason+' Top memory consumers: '+(Get-StreetHostTopMemoryConsumersSummary -Top 5))}
+    $script:StreetForcedModelTier='';$script:StreetForcedModelTierReason=''
+    if($fullPortable -and [string]$destinationHost.AdmissionStatus -ne 'PASS'){
+        # F137: a computer with too little RAM for the 8B model can still run a smaller
+        # installed tier (T3 from 6 GB, emergency T4 from 4 GB) at an 8K context.
+        $lowRam=[double]$destinationHost.RamGB
+        $lowRamInstalled=$null;try{$lowRamInstalled=Get-StreetPortableInstalledModelTiers -ModelsRoot (Join-Path $Root 'OllamaModels') -PrimaryTag $(if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'})}catch{$lowRamInstalled=$null}
+        if($lowRam -gt 0 -and $lowRam -lt [double]$destinationHost.MinimumFullPortableRamGB -and $null -ne $lowRamInstalled -and (($lowRam -ge 6 -and [bool]$lowRamInstalled['T3']) -or ($lowRam -ge 4 -and [bool]$lowRamInstalled['T4']))){
+            $script:StreetForcedModelTier=if($lowRam -ge 6 -and [bool]$lowRamInstalled['T3']){'T3'}else{'T4'}
+            $script:StreetForcedModelTierReason=('this computer has only '+[string]$lowRam+' GB RAM')
+            $destinationHost.ContextCapTokens=8192
+            Write-Warning ('LOW-RAM COMPUTER: '+[string]$destinationHost.ResourceReason+' Continuing on the smaller installed model tier '+$script:StreetForcedModelTier+' with an 8K context.')
+        }else{
+            throw ('HOST COMPATIBILITY: '+[string]$destinationHost.ResourceReason+' Top memory consumers: '+(Get-StreetHostTopMemoryConsumersSummary -Top 5))
+        }
+    }
     if([int]$destinationHost.ContextCapTokens -le 0){throw 'HOST COMPATIBILITY: destination host did not produce a usable context ceiling.'}
-    $portableContextTokens=16384
+    $portableContextTokens=[Math]::Max(8192,[int]$portableReleaseProfile.AdaptiveStandardContextTokens)
     if([int]$destinationHost.ContextCapTokens -lt $portableContextTokens){$portableContextTokens=[int]$destinationHost.ContextCapTokens}
     $env:STREET_ADVISORY_HOST_CONTEXT_CAP=[string]$portableContextTokens
     Write-Host ('Host context ceiling ENFORCED: '+[string]$portableContextTokens+' tokens | Stage 2 conservative portable default; detected host maximum='+[string]$destinationHost.ContextCapTokens+'. '+[string]$destinationHost.ResourceReason) -ForegroundColor Yellow
     if([bool]$destinationHost.IsRaspberryPi){Write-Host 'Raspberry Pi host detected. Street Advisory uses the shared PowerShell controller through the Linux host adapter; model speed/acceleration remains hardware-runtime dependent.' -ForegroundColor Yellow}
+    # F137: choose this session's model tier before the OpenClaw policy is prepared, so every
+    # child (policy worker, Gateway, dashboard, learners) inherits the same model.
+    $modelTierPrimaryTag=if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}
+    $modelTierModelsRoot=Join-Path $Root 'OllamaModels'
+    $modelTierSelection=$null
+    try{
+        $modelTierSelection=Select-StreetPortableModelTier -Root $Root -ModelsRoot $modelTierModelsRoot -PrimaryTag $modelTierPrimaryTag -HostProfile $destinationHost -ForcedTier $script:StreetForcedModelTier -ForcedReason $script:StreetForcedModelTierReason
+    }catch{Write-Warning ('Model tier selection failed; using the primary model. '+$_.Exception.Message)}
+    $env:STREET_ADVISORY_MODEL_TIER=if($null -ne $modelTierSelection){[string]$modelTierSelection.Tier}else{'T1'}
+    $env:STREET_ADVISORY_MODEL_TIER_REASON=if($null -ne $modelTierSelection){[string]$modelTierSelection.Reason}else{'primary model'}
+    $activeTierProfile=Get-StreetAdvisoryActiveModelProfile
+    if([string]$activeTierProfile.Tier -ne 'T1'){
+        if([int]$activeTierProfile.ContextTokens -lt $portableContextTokens){$portableContextTokens=[int]$activeTierProfile.ContextTokens;$env:STREET_ADVISORY_HOST_CONTEXT_CAP=[string]$portableContextTokens}
+        Write-Warning ('MODEL TIER '+[string]$activeTierProfile.Tier+': using '+[string]$activeTierProfile.RuntimeModel+' ('+[string]$activeTierProfile.TierLabel+') because '+[string]$env:STREET_ADVISORY_MODEL_TIER_REASON+'.'+$(if(-not[bool]$activeTierProfile.LearningAllowed){' LEARNING IS OFF on this emergency tier; chat still works.'}else{''}))
+    }else{
+        Write-Host ('Model tier T1: primary model '+$modelTierPrimaryTag+' | '+[string]$env:STREET_ADVISORY_MODEL_TIER_REASON) -ForegroundColor Cyan
+    }
     $ollamaServer=$null;$ollamaIdentity=$null
     $env:STREET_ADVISORY_PORTABLE_SESSION=$runtimeDir
     $env:OPENCLAW_GATEWAY_PORT='18790'
@@ -792,6 +982,8 @@ if(-not[bool]$pythonDependencyProbe.Success){
         $env:STREET_ADVISORY_PORTABLE_OLLAMA_BINDING=[string]$ollamaIdentity.networkBinding
         Write-StreetJsonAtomic -Path (Join-Path $runtimeDir 'ollama-process.json') -Object $ollamaIdentity
         $requiredTag=if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}
+        # F137: the session's model tier decides which installed model is loaded and proven.
+        if([string]$env:STREET_ADVISORY_MODEL_TIER -match '^T[2-4]$'){$requiredTag=[string](Get-StreetAdvisoryActiveModelProfile).RuntimeModel}
         if($FocusedGatewayStreetCertification){$ollamaReadyTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $ollamaReadyTimeoutSeconds -ReserveSeconds 360 -MinimumSeconds 30 -Phase 'private Ollama readiness'}
         Set-StreetPortableStartupPhase -Phase 'ollama-readiness' -Message ('Waiting up to '+[string]$ollamaReadyTimeoutSeconds+' seconds for the Street-owned Ollama API/model tag.')
         try{
@@ -818,8 +1010,23 @@ if(-not[bool]$pythonDependencyProbe.Success){
         }else{
             Set-StreetPortableStartupPhase -Phase 'ollama-inference-smoke' -Message ('Proving a real '+[string]$portableContextTokens+'-token generation with a 600-second cold-load ceiling.')
             $ollamaProofWorker=Join-Path $appRoot 'tools/workers/INVOKE-STREET-PORTABLE-OLLAMA-PROOF-WORKER.ps1'
-            $smoke=Invoke-StreetPortableOllamaGenerationProof -OllamaBaseUrl $portableBaseUrl -RequiredModel $requiredTag -RuntimeDirectory $runtimeDir -WorkerScriptPath $ollamaProofWorker -ContextTokens $portableContextTokens -TimeoutSeconds 600 -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds
-            Write-Host ('Portable startup: private Ollama ready and inference-proven at '+[string]$portableContextTokens+' tokens | model '+$requiredTag+' | generation '+[string]$smoke.ElapsedSeconds+'s') -ForegroundColor Green
+            try{
+                $smoke=Invoke-StreetPortableOllamaGenerationProof -OllamaBaseUrl $portableBaseUrl -RequiredModel $requiredTag -RuntimeDirectory $runtimeDir -WorkerScriptPath $ollamaProofWorker -ContextTokens $portableContextTokens -TimeoutSeconds 600 -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds
+            }catch{
+                # F137: if this model cannot run on this computer, the next launch uses the next smaller installed tier.
+                $tierFallback=''
+                # Only a model that loaded but could not generate counts; a slow cold load, a pulled drive or Ctrl+C does not.
+                if($_.Exception.Message -match 'STREET_PORTABLE_OLLAMA_(INFERENCE_FAILED|INFERENCE_WORKER_EXIT|EMPTY_RESPONSE)'){$tierFallback=Register-StreetPortableModelTierFailure -Root $Root -ModelsRoot (Join-Path $Root 'OllamaModels') -PrimaryTag $(if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}) -Tier ([string]$env:STREET_ADVISORY_MODEL_TIER) -Detail $_.Exception.Message}
+                if(-not[string]::IsNullOrWhiteSpace($tierFallback)){Write-Warning ('MODEL TIER FALLBACK: '+$requiredTag+' could not run on this computer. The next launch will use the smaller model tier '+$tierFallback+'. Please start Street again.')}
+                throw
+            }
+            $smokeTokensPerSecond=0.0;try{if($null -ne $smoke.PSObject.Properties['TokensPerSecond']){$smokeTokensPerSecond=[double]$smoke.TokensPerSecond}}catch{}
+            Write-Host ('Portable startup: private Ollama ready and inference-proven at '+[string]$portableContextTokens+' tokens | model '+$requiredTag+' | generation '+[string]$smoke.ElapsedSeconds+'s | speed '+$(if($smokeTokensPerSecond -gt 0){[string]$smokeTokensPerSecond+' tokens/s'}else{'not measured'})) -ForegroundColor Green
+            $env:STREET_ADVISORY_MODEL_TOKENS_PER_SECOND=[string]$smokeTokensPerSecond
+            if($smokeTokensPerSecond -gt 0){
+                $tierMessage=Update-StreetPortableModelTierAfterSpeedCheck -Root $Root -ModelsRoot (Join-Path $Root 'OllamaModels') -PrimaryTag $(if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}) -Tier ([string]$env:STREET_ADVISORY_MODEL_TIER) -TokensPerSecond $smokeTokensPerSecond
+                if(-not[string]::IsNullOrWhiteSpace($tierMessage)){Write-Warning ('MODEL TIER: '+$tierMessage)}
+            }
         }
     }else{
         throw 'This copy has no private model store. Re-export with Ollama models for standalone operation.'
@@ -898,15 +1105,22 @@ if(-not[bool]$pythonDependencyProbe.Success){
     # that plugins are unhealthy and must not pre-empt OpenClaw's own bounded startup
     # convergence/repair path. Authoritative USB config/plugin state remains unchanged.
     if($FocusedGatewayStreetCertification){
-        Set-StreetPortableStartupPhase -Phase 'openclaw-plugin-preflight' -Message 'Focused retest uses isolated core-only Gateway config immediately; unrelated plugin convergence is not retested.'
-        $coreOnly=Disable-StreetPortableOpenClawAllPluginsForSession -PortableRoot $Root -RuntimeDirectory $runtimeDir -OpenClawPath ([string]$openclaw.Path) -Reason 'Focused Gateway/Street failure retest: remove optional plugin startup variables.' -ValidationTimeoutSeconds ([int](Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds ([int][Math]::Min(120,$policyValidationTimeoutSeconds)) -ReserveSeconds 330 -MinimumSeconds 30 -Phase 'focused core-only OpenClaw validation'))
-        $pluginsGloballyDisabled=$true
+        Set-StreetPortableStartupPhase -Phase 'openclaw-plugin-preflight' -Message 'Focused retest quarantines only optional external search plugins; required local model/browser/memory plugins remain enabled.'
+        $focusedOptionalPlugins=@('duckduckgo','parallel','exa','firecrawl','searxng')
+        $focusedQuarantine=Disable-StreetPortableOpenClawPluginForSession -PortableRoot $Root -RuntimeDirectory $runtimeDir -OpenClawPath ([string]$openclaw.Path) -PluginIds $focusedOptionalPlugins -Reason 'Focused Gateway/agent certification: isolate optional external search startup variables while retaining required local plugins.' -ValidationTimeoutSeconds ([int](Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds ([int][Math]::Min(120,$policyValidationTimeoutSeconds)) -ReserveSeconds 330 -MinimumSeconds 30 -Phase 'focused OpenClaw plugin isolation'))
+        $pluginsGloballyDisabled=$false
         $env:STREET_ADVISORY_INTERNET_RESEARCH_READY='false'
-        Write-Host ('FOCUSED RETEST: OpenClaw session is core-only before Gateway attempt 1. Diagnostic: '+[string]$coreOnly.Diagnostic) -ForegroundColor Yellow
+        Write-Host ('FOCUSED RETEST: optional external search plugins quarantined for this session; Ollama/browser/memory plugins remain available. Diagnostic: '+[string]$focusedQuarantine.Diagnostic) -ForegroundColor Yellow
+    }elseif([string]$env:STREET_ADVISORY_PLUGIN_PREFLIGHT -ne '1'){
+        # F135: the cold 'plugins list' inventory re-reads all of OpenClaw from the USB right before the
+        # Gateway does the same, costing minutes on slow media and competing with the Gateway for I/O.
+        # It is advisory only; the Gateway retry path below already quarantines positively broken plugins.
+        # Set STREET_ADVISORY_PLUGIN_PREFLIGHT=1 to run it for troubleshooting.
+        Write-Host 'Portable startup: skipping advisory cold plugin inventory; the Gateway start verifies plugins itself.' -ForegroundColor DarkCyan
     }else{
         Set-StreetPortableStartupPhase -Phase 'openclaw-plugin-preflight' -Message 'Running bounded cold OpenClaw plugin inventory before Gateway attempt 1.'
         $pluginPreflightBaseSeconds=[Math]::Max(15,[int]$portableReleaseProfile.OpenClawUtilityTimeoutSeconds)
-        $pluginPreflightTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds $pluginPreflightBaseSeconds -TimingScale $hostTimingScale -MaximumSeconds 180
+        $pluginPreflightTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds $pluginPreflightBaseSeconds -TimingScale $hostTimingScale -MaximumSeconds 300
         $pluginPreflight=Invoke-StreetPortableCommandCapture -FilePath ([string]$openclaw.Path) -Arguments @('plugins','list','--json') -TimeoutSeconds $pluginPreflightTimeoutSeconds
         $pluginPreflightDetail=[string]$pluginPreflight.Output
         $pluginPreflightPositivelyBroken=[bool]($pluginPreflightDetail -match '(?i)missing-openclaw-peer-link|configured plugin payload verification failed|peer link audit failed|points to\s+.*AppData\\Roaming\\npm\\node_modules\\openclaw|dependencyStatus[^\r\n]{0,160}(?:missing|broken|error)')
@@ -928,7 +1142,7 @@ if(-not[bool]$pythonDependencyProbe.Success){
         $gatewayAttempt++
         Remove-Item -LiteralPath $gatewayResultPath,$gatewayProgressPath -Force -ErrorAction SilentlyContinue
         $activeGatewayParentTimeoutSeconds=$gatewayParentTimeoutSeconds;$activeGatewayControlTimeoutSeconds=$gatewayControlTimeoutSeconds
-        if($FocusedGatewayStreetCertification){$focusedRequested=[Math]::Min(135,$gatewayParentTimeoutSeconds);$activeGatewayParentTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $focusedRequested -ReserveSeconds 300 -MinimumSeconds 60 -Phase 'private Gateway startup';$activeGatewayControlTimeoutSeconds=[Math]::Min($gatewayControlTimeoutSeconds,[Math]::Max(30,$activeGatewayParentTimeoutSeconds-15))}
+        if($FocusedGatewayStreetCertification){$focusedRequested=[Math]::Min(210,$gatewayParentTimeoutSeconds);$activeGatewayParentTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $focusedRequested -ReserveSeconds 300 -MinimumSeconds 120 -Phase 'private Gateway startup';$activeGatewayControlTimeoutSeconds=[Math]::Min($gatewayControlTimeoutSeconds,[Math]::Max(60,$activeGatewayParentTimeoutSeconds-15))}
         Write-Host ('Portable startup: starting private OpenClaw gateway ('+[string]$activeGatewayControlTimeoutSeconds+'s controller / '+[string]$activeGatewayParentTimeoutSeconds+'s parent; '+$hostTimingClass+'; attempt '+[string]$gatewayAttempt+'/'+[string]$gatewayAttemptLimit+')...') -ForegroundColor Cyan
         $gatewayLaunchAttempted=$true
         $gatewayRun=Invoke-StreetPortableBoundedWorker -ScriptPath $gatewayWorkerPath -Arguments @('-PackRoot',$appRoot,'-ResultPath',$gatewayResultPath,'-ProgressPath',$gatewayProgressPath,'-GatewayTimeoutSeconds',[string]$activeGatewayControlTimeoutSeconds) -ProgressPath $gatewayProgressPath -ResultPath $gatewayResultPath -TimeoutSeconds $activeGatewayParentTimeoutSeconds -Description 'gateway worker' -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds -NoticeIntervalSeconds $mediaIdentityCheckIntervalSeconds
@@ -1040,7 +1254,7 @@ if(-not[bool]$pythonDependencyProbe.Success){
     if($null -eq $handoff -or -not[bool]$handoff.Success){$detail=if($null -ne $handoff){[string]$handoff.Detail}else{'no handoff probe completed'};throw ('Portable runtime handoff did not stabilize within '+[string]$handoffDeadlineSeconds+' seconds. '+$detail)}
     $env:STREET_ADVISORY_LOCAL_AI_READY='true'
     Write-Host 'Portable startup: private runtime handoff ready. LOCAL AI READY.' -ForegroundColor Green
-    $requiredGatewayAgents=if($FocusedGatewayStreetCertification){@('street')}else{@('street','louis','caine')}
+    $requiredGatewayAgents=@('street','louis','caine')
     $gatewayRouteProbe=Test-StreetPortableGatewayAgentRoutes -RequiredAgents $requiredGatewayAgents -TimeoutSeconds 5
     if(-not[bool]$gatewayRouteProbe.Success){throw ('PORTABLE_GATEWAY_AGENT_ROUTE_UNAVAILABLE: '+[string]$gatewayRouteProbe.Detail)}
     Write-Host ('Portable startup: Gateway Chat Completions agent-route preflight PASS | '+[string]$gatewayRouteProbe.Detail) -ForegroundColor Green
@@ -1049,31 +1263,52 @@ if(-not[bool]$pythonDependencyProbe.Success){
         Write-Host 'FOCUSED RETEST: Gateway handoff passed; skipping config commit and web canary because they are outside the failed Street agent-turn path.' -ForegroundColor Yellow
     }else{
         Set-StreetPortableStartupPhase -Phase 'openclaw-config-commit' -Message 'Committing the runtime-accepted Street policy to the authoritative USB OpenClaw config.'
-        $configCommit=Commit-StreetPortableValidatedOpenClawConfig -PortableRoot $Root -ValidatedConfigPath $policyOutputPath
-        if(-not[bool]$configCommit.Success){throw 'Runtime-accepted OpenClaw policy did not commit.'}
-        Write-Host 'Portable startup: runtime-accepted OpenClaw policy committed atomically after Gateway/runtime acceptance.' -ForegroundColor Green
+        if([string]$env:STREET_ADVISORY_MODEL_TIER -match '^T[2-4]$'){
+            # F137: a lower model tier is for this session only; never commit it as the saved policy.
+            Write-Host ('Portable startup: model tier '+[string]$env:STREET_ADVISORY_MODEL_TIER+' is session-only; the saved OpenClaw policy was left unchanged.') -ForegroundColor DarkCyan
+        }else{
+            $configCommit=Commit-StreetPortableValidatedOpenClawConfig -PortableRoot $Root -ValidatedConfigPath $policyOutputPath
+            if(-not[bool]$configCommit.Success){throw 'Runtime-accepted OpenClaw policy did not commit.'}
+            Write-Host 'Portable startup: runtime-accepted OpenClaw policy committed atomically after Gateway/runtime acceptance.' -ForegroundColor Green
+        }
         Set-StreetPortableStartupPhase -Phase 'internet-research-canary' -Message 'Checking the actual OpenClaw web-search capability without making local AI depend on it.'
         if([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY -eq 'false'){
             Write-Warning 'INTERNET RESEARCH DEGRADED: startup already identified an unavailable optional web/plugin dependency. LOCAL AI remains ready.'
         }else{
-            $webCanaryTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 30 -TimingScale $hostTimingScale -MaximumSeconds 120
+            # F134: the canary is a cold OpenClaw CLI start that loads every web plugin
+            # off USB; 30s was shorter than that load alone, so it timed out on every
+            # launch and switched web research off for the whole session.
+            $webCanaryTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 240 -TimingScale $hostTimingScale -MaximumSeconds 360
             $webCanary=Invoke-StreetPortableCommandCapture -FilePath ([string]$openclaw.Path) -Arguments @('infer','web','search','--query','Street Advisory connectivity canary','--json') -TimeoutSeconds $webCanaryTimeoutSeconds
             $webCanaryReady=$false
             if([bool]$webCanary.Success){
                 try{$webCanaryJson=([string]$webCanary.StdOut)|ConvertFrom-Json -ErrorAction Stop;$webCanaryReady=($null -ne $webCanaryJson -and $null -ne $webCanaryJson.PSObject.Properties['ok'] -and [bool]$webCanaryJson.ok)}catch{$webCanaryReady=$false}
             }
+            try{
+                $webCanaryLog=Join-Path $startupDiagnosticRoot 'WEB-CANARY-LATEST.txt'
+                $webCanaryText=((Get-Date).ToString('o')+' | ready='+[string]$webCanaryReady+' | success='+[string]$webCanary.Success+' | exit='+[string]$webCanary.ExitCode+' | timeoutSeconds='+[string]$webCanaryTimeoutSeconds+[Environment]::NewLine+([string]$webCanary.Output)+[Environment]::NewLine)
+                [IO.File]::WriteAllText($webCanaryLog,$webCanaryText,(New-Object System.Text.UTF8Encoding($false)))
+            }catch{}
             if($webCanaryReady){$env:STREET_ADVISORY_INTERNET_RESEARCH_READY='true';Write-Host 'INTERNET RESEARCH: READY | OpenClaw web-search canary passed.' -ForegroundColor Green}
+            elseif([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY -eq 'true'){
+                # F134: host HTTPS preflight already proved the network works. One failed
+                # canary search (slow cold start, one provider cooling down) must not block
+                # every research cycle, which rotates its own providers; only an explicit
+                # 'false' blocks, so mark it unknown and let research try.
+                $env:STREET_ADVISORY_INTERNET_RESEARCH_READY='unknown'
+                Write-Warning ('INTERNET RESEARCH: canary did not pass, but the network preflight did; web research stays enabled and will rotate providers. Detail: '+$webCanaryLog)
+            }
             else{$env:STREET_ADVISORY_INTERNET_RESEARCH_READY='false';Write-Warning ('INTERNET RESEARCH DEGRADED: OpenClaw web-search canary failed; LOCAL AI remains ready. '+([string]$webCanary.Output).Trim())}
         }
     }
     if($CertificationMode){
         Set-StreetPortableStartupPhase -Phase 'certification-core-turn' -Message 'Running real Street/Louis/Caine turns through the production portable runtime without opening the interactive dashboard.'
-        $certificationProbes=if($FocusedGatewayStreetCertification){@([pscustomobject]@{Agent='street';Marker='STREET_PORTABLE_CERT_OK'})}else{@(
+        $certificationProbes=@(
             [pscustomobject]@{Agent='street';Marker='STREET_PORTABLE_CERT_OK'},
             [pscustomobject]@{Agent='louis';Marker='LOUIS_PORTABLE_CERT_OK'},
             [pscustomobject]@{Agent='caine';Marker='CAINE_PORTABLE_CERT_OK'}
-        )}
-        Write-Host $(if($FocusedGatewayStreetCertification){'FOCUSED RETEST: Gateway ready; proving only the previously failed Street agent turn through the production portable transport...'}else{'Portable certification: runtime-ready; proving Street, Louis, and Caine through the exact private Gateway...'}) -ForegroundColor Cyan
+        )
+        Write-Host $(if($FocusedGatewayStreetCertification){'FOCUSED RETEST: Gateway ready; proving Street, Louis, and Caine through the production portable transport...'}else{'Portable certification: runtime-ready; proving Street, Louis, and Caine through the exact private Gateway...'}) -ForegroundColor Cyan
         foreach($probe in @($certificationProbes)){
             [void](Assert-StreetPortableCertificationInferenceLaneReady -Phase ('before '+[string]$probe.Agent+' certification turn'))
             $certTurn=Invoke-StreetPortableCertificationAgentTurn -OpenClawPath ([string]$openclaw.Path) -Agent ([string]$probe.Agent) -Marker ([string]$probe.Marker)
@@ -1082,7 +1317,7 @@ if(-not[bool]$pythonDependencyProbe.Success){
             Write-Host ('Portable certification: '+[string]$probe.Agent+' core turn PASS on attempt '+[string]$certTurn.Attempt+'; inference lane returned to idle.') -ForegroundColor Green
         }
         if($FocusedGatewayStreetCertification){
-            Write-Host 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS | private Gateway + production portable HTTP transport + Street agent turn.' -ForegroundColor Green
+            Write-Host 'FOCUSED_GATEWAY_AGENT_CERTIFICATION: PASS | private Gateway + production portable HTTP transport + Street/Louis/Caine turns.' -ForegroundColor Green
             $portableSessionCompletedNormally=$true
             Set-StreetPortableStartupPhase -Phase 'certification-complete' -Message 'Focused production portable startup certification completed; beginning normal owned-service cleanup.'
         }else{
@@ -1093,11 +1328,28 @@ if(-not[bool]$pythonDependencyProbe.Success){
     if(-not $CertificationMode -or ($CertificationMode -and -not $FocusedGatewayStreetCertification)){
     Set-StreetPortableStartupPhase -Phase 'dashboard-start' -Message 'Opening Street Advisory dashboard.'
     Write-Host 'Portable startup: opening Street Advisory dashboard...' -ForegroundColor Cyan
+    # F133: one visible window. Once the dashboard confirms its first menu, this
+    # launcher console has nothing to show until shutdown, so it is hidden; every
+    # exit path (dashboard close, dashboard failure, launcher cleanup) shows it
+    # again so cleanup progress and errors stay visible. Best-effort: any failure
+    # here just leaves the window as it was.
+    function Set-StreetLauncherConsoleVisible {
+        param([bool]$Visible)
+        if($CertificationMode){return}
+        try{
+            if(-not('StreetF133.ConsoleWindow' -as [type])){
+                Add-Type -Namespace StreetF133 -Name ConsoleWindow -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);' -ErrorAction Stop
+            }
+            $consoleHandle=[StreetF133.ConsoleWindow]::GetConsoleWindow()
+            if($consoleHandle -ne [IntPtr]::Zero){[void][StreetF133.ConsoleWindow]::ShowWindow($consoleHandle,$(if($Visible){5}else{0}))}
+        }catch{}
+    }
     $dashboard=Join-Path $appRoot 'Street-Advisory-Dashboard.ps1'
     if(-not(Test-Path -LiteralPath $dashboard -PathType Leaf)){throw 'Street-Advisory-Dashboard.ps1 is missing from portable Application.'}
     $dashboardReadyFile=Join-Path $runtimeDir 'dashboard-first-menu.ready'
     $env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_FILE=$dashboardReadyFile
     $dashboardRestartCount=0
+    $dashboardSharedConsole=(-not $CertificationMode)
     do{
         if(Test-Path -LiteralPath $dashboardReadyFile -PathType Leaf){Remove-Item -LiteralPath $dashboardReadyFile -Force -ErrorAction Stop}
         $dashboardReadyNonce=[guid]::NewGuid().ToString('N')
@@ -1105,7 +1357,19 @@ if(-not[bool]$pythonDependencyProbe.Success){
         # F40: use the shared PowerShell child launcher so the dashboard is placed
         # in Street's kill-on-parent-close Job Object. This also removes a second
         # hand-written ProcessStartInfo implementation from the portable path.
-        $dashboardProc=Start-StreetPowerShellFile -ScriptPath $dashboard -WorkingDirectory $appRoot
+        # F137: one window. The dashboard now runs inside this same console instead of opening
+        # a second PowerShell window (hiding the launcher window does not work under Windows
+        # Terminal, the Windows 11 default). It is still placed in Street's kill-on-parent-close
+        # Job Object. Certification smoke keeps the original separate-window path.
+        if($dashboardSharedConsole){
+            $dashboardArgText=(@(Get-StreetPowerShellFileArguments -ScriptPath $dashboard -Arguments @())|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
+            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -NoNewWindow -PassThru -ErrorAction Stop
+            $null=$dashboardProc.Handle  # cache the handle so ExitCode is available after exit
+            Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue  # one-shot: a dashboard restart must not start the exam again
+            try{[void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)}catch{Write-Warning ('Portable startup: dashboard Job Object containment was not applied: '+$_.Exception.Message)}
+        }else{
+            $dashboardProc=Start-StreetPowerShellFile -ScriptPath $dashboard -WorkingDirectory $appRoot
+        }
         if($null -eq $dashboardProc){throw 'Portable dashboard process did not start.'}
         $dashboardProcessStartUtc=''
         try{$dashboardProcessStartUtc=$dashboardProc.StartTime.ToUniversalTime().ToString('o')}catch{}
@@ -1121,7 +1385,7 @@ if(-not[bool]$pythonDependencyProbe.Success){
                 }
                 if(Test-Path -LiteralPath $dashboardReadyFile -PathType Leaf){$dashboardReadyConfirmed=[bool](Test-StreetPortableDashboardReadyHandshake -Path $dashboardReadyFile -Nonce $dashboardReadyNonce -ProcessId ([int]$dashboardProc.Id) -ProcessStartUtc $dashboardProcessStartUtc)}
                 $elapsed=[int][Math]::Floor($dashboardClock.Elapsed.TotalSeconds)
-                if(-not $dashboardReadyConfirmed -and $elapsed -ge 5 -and ($lastDashboardNotice -lt 0 -or ($elapsed-$lastDashboardNotice) -ge 5)){Write-Host ('Portable startup: dashboard still initializing | elapsed '+$elapsed+'s / '+[string]$dashboardReadyTimeoutSeconds+'s') -ForegroundColor DarkCyan;$lastDashboardNotice=$elapsed}
+                if(-not $dashboardSharedConsole -and -not $dashboardReadyConfirmed -and $elapsed -ge 5 -and ($lastDashboardNotice -lt 0 -or ($elapsed-$lastDashboardNotice) -ge 5)){Write-Host ('Portable startup: dashboard still initializing | elapsed '+$elapsed+'s / '+[string]$dashboardReadyTimeoutSeconds+'s') -ForegroundColor DarkCyan;$lastDashboardNotice=$elapsed}
                 if(-not $dashboardReadyConfirmed){try{[void]$dashboardProc.WaitForExit($dashboardPollMilliseconds)}catch{Start-Sleep -Milliseconds $dashboardPollMilliseconds}}
             }
             $dashboardClock.Stop()
@@ -1130,7 +1394,11 @@ if(-not[bool]$pythonDependencyProbe.Success){
                 throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.')
             }
             $dashboardHandoffConfirmed=$true
-            Write-Host 'Portable startup: dashboard first-menu handoff confirmed.' -ForegroundColor Green
+            if(-not $dashboardSharedConsole){
+                Write-Host 'Portable startup: dashboard first-menu handoff confirmed.' -ForegroundColor Green
+                Write-Host 'Portable startup: hiding this launcher window while the dashboard is open; it reappears when Street closes.' -ForegroundColor DarkGray
+                Set-StreetLauncherConsoleVisible -Visible $false
+            }
             if($CertificationMode){Write-Host 'Portable certification: dashboard first-menu smoke PASS.' -ForegroundColor Green}
             $dashboardSmokeExitTimeoutSeconds=20
             $dashboardExitClock=[System.Diagnostics.Stopwatch]::StartNew()
@@ -1154,6 +1422,7 @@ if(-not[bool]$pythonDependencyProbe.Success){
             }
             throw
         }finally{
+            Set-StreetLauncherConsoleVisible -Visible $true
             if($dashboardClock -and $dashboardClock.IsRunning){$dashboardClock.Stop()}
             if($dashboardExitClock -and $dashboardExitClock.IsRunning){$dashboardExitClock.Stop()}
             $dashboardProc.Dispose()
@@ -1176,6 +1445,7 @@ if(-not[bool]$pythonDependencyProbe.Success){
     $portableStartupPrimaryError=$_.Exception
     throw
 }finally{
+    if(Get-Command Set-StreetLauncherConsoleVisible -CommandType Function -ErrorAction SilentlyContinue){Set-StreetLauncherConsoleVisible -Visible $true}
     Set-StreetPortableStartupPhase -Phase 'cleanup' -Message 'Stopping owned portable services before direct-USB OpenClaw/temp cleanup.'
     $cleanupErrors=@()
     $gatewayOwnedRecord=$null
@@ -1261,7 +1531,7 @@ if(-not[bool]$pythonDependencyProbe.Success){
             Write-Warning ('Portable cleanup: host temp sandbox retained because owned runtime quiescence could not be proven. It will be scavenged only after its owner is definitely stale. Temp='+[string]$hostTempSession.Root)
         }
     }
-    foreach($name in @('STREET_ADVISORY_PORTABLE_ROOT','STREET_ADVISORY_HOME','OPENCLAW_STATE_DIR','OPENCLAW_CONFIG_PATH','OPENCLAW_GATEWAY_PORT','OLLAMA_MODELS','OLLAMA_HOST','STREET_ADVISORY_PORTABLE_CONTEXT_READY','STREET_ADVISORY_PORTABLE_CONTEXT_REFRESH_STATUS','STREET_ADVISORY_PORTABLE_DASHBOARD_READY_FILE','STREET_ADVISORY_PORTABLE_DASHBOARD_READY_NONCE','STREET_ADVISORY_HOST_CONTEXT_CAP','STREET_ADVISORY_LOCAL_AI_READY','STREET_ADVISORY_INTERNET_RESEARCH_READY','STREET_ADVISORY_PORTABLE_OPENCLAW_PATH','STREET_ADVISORY_PORTABLE_OLLAMA_PATH','STREET_ADVISORY_PORTABLE_OLLAMA_PID','STREET_ADVISORY_PORTABLE_OLLAMA_START_UTC','STREET_ADVISORY_PORTABLE_OLLAMA_BINDING','STREET_ADVISORY_PORTABLE_GATEWAY_HTTP','STREET_ADVISORY_PORTABLE_GATEWAY_HTTP_URL','STREET_ADVISORY_PORTABLE_OPENCLAW_CACHE_ROOT')){Remove-Item -LiteralPath ('Env:'+ $name) -ErrorAction SilentlyContinue}
+    foreach($name in @('STREET_ADVISORY_MODEL_TIER','STREET_ADVISORY_MODEL_TIER_REASON','STREET_ADVISORY_MODEL_TOKENS_PER_SECOND','STREET_ADVISORY_PORTABLE_ROOT','STREET_ADVISORY_HOME','OPENCLAW_STATE_DIR','OPENCLAW_HOME','OPENCLAW_CONFIG_PATH','OPENCLAW_GATEWAY_PORT','OLLAMA_MODELS','OLLAMA_HOST','STREET_ADVISORY_PORTABLE_CONTEXT_READY','STREET_ADVISORY_PORTABLE_CONTEXT_REFRESH_STATUS','STREET_ADVISORY_PORTABLE_DASHBOARD_READY_FILE','STREET_ADVISORY_PORTABLE_DASHBOARD_READY_NONCE','STREET_ADVISORY_HOST_CONTEXT_CAP','STREET_ADVISORY_LOCAL_AI_READY','STREET_ADVISORY_INTERNET_RESEARCH_READY','STREET_ADVISORY_PORTABLE_OPENCLAW_PATH','STREET_ADVISORY_PORTABLE_OLLAMA_PATH','STREET_ADVISORY_PORTABLE_OLLAMA_PID','STREET_ADVISORY_PORTABLE_OLLAMA_START_UTC','STREET_ADVISORY_PORTABLE_OLLAMA_BINDING','STREET_ADVISORY_PORTABLE_GATEWAY_HTTP','STREET_ADVISORY_PORTABLE_GATEWAY_HTTP_URL','STREET_ADVISORY_PORTABLE_OPENCLAW_CACHE_ROOT')){Remove-Item -LiteralPath ('Env:'+ $name) -ErrorAction SilentlyContinue}
     if($cleanupErrors.Count -gt 0){
         $cleanupMessage=('Portable cleanup incomplete; SAFE-TO-REMOVE is blocked. '+($cleanupErrors -join ' | '))
         if($null -ne $portableStartupPrimaryError){
@@ -1330,4 +1600,32 @@ Set-StreetPortableStartupPhase -Phase 'complete' -Message 'Portable Street Advis
     Remove-Item Env:STREET_ADVISORY_PORTABLE_LAUNCH_PID -ErrorAction SilentlyContinue
     if($powerHoldActive){[void](Stop-StreetPortablePowerHold)}
     Exit-StreetControllerLock -LockPath $launcherLockPath -LockRecord $launcherLock
+}
+}catch{
+    $fatalRecord=$_
+    $fatalMessage=[string]$fatalRecord.Exception.Message
+    $fatalPosition=''
+    try{$fatalPosition=[string]$fatalRecord.InvocationInfo.PositionMessage}catch{}
+    try{
+        if($script:PortableStartupDiagnosticEnabled){
+            Write-StreetPortableStartupDiagnosticEvent -Status 'FAIL' -Phase $script:PortableStartupPhase -Message $fatalMessage
+            Write-StreetPortableStartupDiagnosticSummary -Status 'FAIL' -ErrorDetail $fatalMessage
+        }
+    }catch{}
+    Write-Host ''
+    Write-Host '===============================================================================' -ForegroundColor Red
+    Write-Host '                 STREET ADVISORY PORTABLE STARTUP FAILED' -ForegroundColor Red
+    Write-Host '===============================================================================' -ForegroundColor Red
+    Write-Host ('Build : '+$script:StreetPortableControlBuild) -ForegroundColor Yellow
+    Write-Host ('Phase : '+[string]$script:PortableStartupPhase) -ForegroundColor Yellow
+    Write-Host ('Error : '+$fatalMessage) -ForegroundColor Red
+    if(-not[string]::IsNullOrWhiteSpace($fatalPosition)){
+        Write-Host 'Location:' -ForegroundColor Yellow
+        Write-Host $fatalPosition -ForegroundColor Yellow
+    }
+    if($script:PortableStartupDiagnosticEnabled -and (Test-Path -LiteralPath $startupDiagnosticLatest -PathType Leaf)){
+        Write-Host ('Diagnostic: '+$startupDiagnosticLatest) -ForegroundColor Yellow
+    }
+    Write-Host 'The launcher will return a non-zero exit code. The .bat wrapper will keep the window open.' -ForegroundColor Yellow
+    exit 1
 }

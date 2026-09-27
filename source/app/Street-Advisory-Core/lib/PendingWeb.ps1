@@ -123,6 +123,7 @@ $streetText
                 return Complete-StreetPendingWebReview -Paths $Paths -State $State -Work $Work -StreetAgentId $StreetAgentId -LouisAgentId $LouisAgentId -ManagerAgentId $ManagerAgentId -TimeoutSeconds $TimeoutSeconds -Compact:$Compact
             }
             [void](Set-StreetWebWorkStage -Paths $Paths -Work $Work -Status rejected -Details @{reason='Judge did not accept the bounded correction';judgeDecision=$decision})
+            if(Get-Command Update-StreetOpenQuestion -CommandType Function -ErrorAction SilentlyContinue){Update-StreetOpenQuestion -Paths $Paths -Question $question -Reasons @('judge-rejected: '+[string]$decision) -SourceUrls @($sourceUrls) -WorkId ([string]$Work.id)}
             if(-not [string]::IsNullOrWhiteSpace([string]$Work.peerNoteId)){
                 [void](Invoke-StreetEvolutionRequest -Action finish_note -Arguments @{record_id=[string]$Work.peerNoteId;status='rejected';chain=@{workId=[string]$Work.id;reason='Local Judge did not accept the bounded correction'}})
             }
@@ -207,6 +208,19 @@ $(Read-StreetUtf8Text -Path $louisPath)
         [void](Invoke-StreetEvolutionRequest -Action finish_note -Arguments @{record_id=[string]$Work.peerNoteId;status='promoted';chain=@{workId=[string]$Work.id;capsuleId=[string]$Work.details.capsuleId;judgeDecision=[string]$Work.details.judgeDecision;managerGate=[string]$Work.details.managerGate;evidenceHosts=[int]$distinctSourceHostCount}})
     }
     [void](Set-StreetWebWorkStage -Paths $Paths -Work $Work -Status committed -Details @{stateEntry=@{workId=[string]$Work.id;commitId=$commitId}})
+    # F137: record whether this question was fully answered, for later revisits.
+    try{
+        if(Get-Command Update-StreetOpenQuestion -CommandType Function -ErrorAction SilentlyContinue){
+            $openGaps=New-Object 'System.Collections.Generic.List[string]'
+            if([string]$Work.details.judgeDecision -eq 'ACCEPT_WITH_CAUTION'){$openGaps.Add('judge accepted with caution')}
+            if([string]$Work.details.managerGate -match '(?i)caution'){$openGaps.Add('manager passed with caution')}
+            $openTarget=3;try{$openTarget=[int](Get-StreetAdvisoryReleaseProfile).WebEvidenceSourceTarget}catch{}
+            if([int]$distinctSourceHostCount -lt $openTarget){$openGaps.Add('only '+[string]$distinctSourceHostCount+' of '+[string]$openTarget+' sources')}
+            $openJudgeText=if(Test-Path -LiteralPath $louisPath -PathType Leaf){Read-StreetUtf8Text -Path $louisPath}else{''}
+            if($openJudgeText -match '(?i)\b(?:missing|insufficient) evidence\b|\bunanswered\b|\bdoes not (?:fully )?answer\b|\bfurther (?:research|evidence) (?:is )?needed\b'){$openGaps.Add('judge noted missing evidence')}
+            Update-StreetOpenQuestion -Paths $Paths -Question $question -Status $(if($openGaps.Count -gt 0){'open'}else{'resolved'}) -Reasons $openGaps.ToArray() -SourceUrls @($sourceUrls) -WorkId ([string]$Work.id)
+        }
+    }catch{Write-Warning ('Open-question ledger update skipped: '+$_.Exception.Message)}
     $next=''
     try{
         $next=Advance-StreetLearningWebQuestion -State $State -CurrentQuestion $question -Paths $Paths -StreetAgentId $StreetAgentId -TimeoutSeconds $TimeoutSeconds

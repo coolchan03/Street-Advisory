@@ -22,7 +22,7 @@ class UpgradeCertificationGuards(unittest.TestCase):
         self.assertNotIn('notepad.exe', focused.lower())
 
     def test_release_and_core_suites(self):
-        self.assertIn("Version -ne '25.1'", self.text)
+        self.assertIn("Version -ne '25.9'", self.text)
         self.assertIn('TEST-STREET-NATIVE.ps1', self.text)
         for name in ('RUN-STREET-v21.0-CHANGES-RETEST.ps1','v20_8_learner_modularity_regressions.py',
                      'v20_9_portability_regressions.py','v21_stage3_regressions.py',
@@ -47,7 +47,7 @@ class UpgradeCertificationGuards(unittest.TestCase):
         self.assertIn('Get-UpgradeDurableTreeItems', self.text)
 
     def test_learner_and_model_rehearsal(self):
-        for needle in ('New-StreetAdvisoryLearnerMigrationPlan','test-learner-v251-cert',
+        for needle in ('New-StreetAdvisoryLearnerMigrationPlan','test-learner-v253-cert',
                        'Louis/Caine unchanged during learner replacement rehearsal',
                        'Learner rollback restores exact config/profile bytes',
                        'Model route unchanged by learner replacement rehearsal',

@@ -27,7 +27,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           & ./tools/TEST-STREET-EVOLUTION.ps1 -NoPause -JsonReportPath "$env:RUNNER_TEMP/evolution.json"
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: All packaged Python regressions through native transport
+      - name: Current source release regressions through native transport
         shell: ${{ matrix.shell }}
         run: |
           & ./tools/TEST-STREET-PYTHON.ps1 -NoPause -JsonReportPath "$env:RUNNER_TEMP/python-results.json"

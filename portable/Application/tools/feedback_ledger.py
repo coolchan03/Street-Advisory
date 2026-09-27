@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Controller-owned Street Advisory report outcome/client-feedback ledger."""
 from __future__ import annotations
-import argparse, json, os, re, sys, tempfile
+import argparse, json, os, re, sys, tempfile, time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -18,9 +19,69 @@ def atomic_write(path: Path, text: str) -> None:
     try:
         with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
             f.write(text); f.flush(); os.fsync(f.fileno())
-        os.replace(temp, path)
+        last_exc: Exception | None = None
+        for attempt in range(6):
+            try:
+                os.replace(temp, path)
+                last_exc = None
+                break
+            except PermissionError as exc:
+                last_exc = exc
+                time.sleep(0.05 * (attempt + 1))
+            except OSError as exc:
+                if getattr(exc, 'winerror', None) == 5:
+                    last_exc = exc
+                    time.sleep(0.05 * (attempt + 1))
+                else:
+                    raise
+        if last_exc is not None:
+            raise last_exc
     finally:
-        if os.path.exists(temp): os.unlink(temp)
+        try:
+            if os.path.exists(temp): os.unlink(temp)
+        except OSError:
+            pass
+
+
+@contextmanager
+def feedback_store_lock(root: Path, timeout: float = 60.0):
+    """Serialize the complete read-modify-write transaction across processes.
+
+    The lock is held by the operating system and is automatically released if the
+    writer dies.  This prevents two successful feedback writers from replacing
+    each other's ledger snapshots.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    lock_path = root / '.feedback-ledger.lock'
+    with lock_path.open('a+b') as handle:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            handle.write(b'0'); handle.flush()
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                if os.name == 'nt':
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError('Timed out acquiring feedback ledger store lock')
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            if os.name == 'nt':
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def clean_text(value: str, name: str, required: bool = False) -> str:
@@ -83,7 +144,6 @@ def run(ns: argparse.Namespace) -> dict[str, Any]:
         try: rating = int(ns.rating)
         except Exception as exc: raise ValueError('rating must be an integer from 1 to 5') from exc
         if rating < 1 or rating > 5: raise ValueError('rating must be an integer from 1 to 5')
-    rows = load_existing(ledger)
     row = {
         'schemaVersion': 1,
         'kind': 'street-advisory-report-feedback',
@@ -97,12 +157,25 @@ def run(ns: argparse.Namespace) -> dict[str, Any]:
         'eligibleForDirectKnowledgePromotion': False,
         'reviewRoute': 'Manager coaching/calibration only until separately reviewed and promoted through governed learning.'
     }
-    rows.append(row)
-    text = ''.join(json.dumps(x, ensure_ascii=False, separators=(',', ':')) + '\n' for x in rows)
-    atomic_write(ledger, text)
-    summary_path = ledger.parent / 'feedback-summary.json'
-    atomic_write(summary_path, json.dumps(build_summary(rows), ensure_ascii=False, indent=2) + '\n')
-    return {'ok': True, 'ledger': str(ledger), 'summary': str(summary_path), 'count': len(rows), 'reportId': report_id}
+    # Atomic replacement alone prevents torn files but does not prevent lost
+    # updates. Hold one OS-backed lock across read + append + ledger write +
+    # summary write so every successful writer observes the previous commit.
+    with feedback_store_lock(ledger.parent):
+        rows = load_existing(ledger)
+        rows.append(row)
+        text = ''.join(json.dumps(x, ensure_ascii=False, separators=(',', ':')) + '\n' for x in rows)
+        atomic_write(ledger, text)
+        summary_path = ledger.parent / 'feedback-summary.json'
+        atomic_write(summary_path, json.dumps(build_summary(rows), ensure_ascii=False, indent=2) + '\n')
+        # Verify the durable view while the lock is still held. If this fails the
+        # writer reports failure instead of claiming success for a lost record.
+        committed = load_existing(ledger)
+        if len(committed) != len(rows) or str(committed[-1].get('reportId')) != report_id:
+            raise RuntimeError('feedback ledger read-back verification failed')
+        summary = json.loads(summary_path.read_text(encoding='utf-8-sig'))
+        if int(summary.get('count', -1)) != len(rows):
+            raise RuntimeError('feedback summary read-back verification failed')
+        return {'ok': True, 'ledger': str(ledger), 'summary': str(summary_path), 'count': len(rows), 'reportId': report_id}
 
 
 def main() -> int:

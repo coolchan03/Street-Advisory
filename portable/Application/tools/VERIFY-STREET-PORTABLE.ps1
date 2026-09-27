@@ -61,8 +61,10 @@ if($Quick){
     if(-not $integrity.Success){throw ('Portable payload integrity failed: '+(@($integrity.Errors)-join ' | '))}
 }
 if([bool]$manifest.includedOpenClawState){
-    $config=Join-Path $Root 'OpenClawState\openclaw.json'
-    if(-not(Test-Path -LiteralPath $config -PathType Leaf)){throw 'Portable OpenClaw state is declared but openclaw.json is missing.'}
+    $activeConfig=Join-Path $Root 'OpenClawState\openclaw.active.json'
+    $legacyConfig=Join-Path $Root 'OpenClawState\openclaw.json'
+    $config=if(Test-Path -LiteralPath $activeConfig -PathType Leaf){$activeConfig}else{$legacyConfig}
+    if(-not(Test-Path -LiteralPath $config -PathType Leaf)){throw 'Portable OpenClaw state is declared but neither openclaw.active.json nor openclaw.json is available.'}
     try{[void](Read-StreetPortableRuntimeJsonBounded -Path $config -MaximumBytes 1048576 -Description 'portable OpenClaw config')}catch{throw ('Portable OpenClaw config is invalid JSON: '+$_.Exception.Message)}
 }
 if([bool]$manifest.includedOllamaModels){

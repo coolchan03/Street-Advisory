@@ -119,7 +119,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                                      "            self.assertIn('Get-StreetPortableLaunchControlClosure', "
                                                                      's)\n'
                                                                      '            '
-                                                                     'self.assertIn("@(\'lib\',\'tools\',\'agent-guides\',\'agent-skills\',\'data\',\'third_party\')", '
+                                                                     'self.assertIn("@(\'lib\',\'tools\',\'tests\',\'agent-guides\',\'agent-skills\',\'data\',\'third_party\')", '
                                                                      'runtime)\n'
                                                                      "            self.assertIn('Get-ChildItem -LiteralPath $folder -File "
                                                                      "-Force -Recurse', runtime)\n"
@@ -205,14 +205,14 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                                   'class F12PortableShortSessionRootTests(unittest.TestCase):\n'
                                                                   '    def '
                                                                   'test_user_reproduced_path_has_safe_headroom_with_new_layout(self):\n'
-                                                                  "        instance = '2e45008d0edc456cb6c9bf0123adcec5'\n"
+                                                                  "        instance = '0123456789abcdef0123456789abcdef'\n"
                                                                   "        session = 'a3323b570d0b456b82c1728679db8e73'\n"
                                                                   '        leaf = '
                                                                   "'001379d0eac35cdf65f1339473d33242cc3c5467ee066d3c0be3160ec5596a4e.json'\n"
-                                                                  "        old = '\\\\'.join(['C:', 'Users', 'coolc', 'AppData', 'Local', "
+                                                                  "        old = '\\\\'.join(['C:', 'Users', 'alice', 'AppData', 'Local', "
                                                                   "'StreetAdvisoryPortableSessions', instance, 'session-'+session, "
                                                                   "'StreetAdvisoryData', 'learning', 'accepted-work', '00', '13', leaf])\n"
-                                                                  "        new = '\\\\'.join(['C:', 'Users', 'coolc', 'AppData', 'Local', "
+                                                                  "        new = '\\\\'.join(['C:', 'Users', 'alice', 'AppData', 'Local', "
                                                                   "'SA', instance, 's-'+session, 'StreetAdvisoryData', 'learning', "
                                                                   "'accepted-work', '00', '13', leaf])\n"
                                                                   '        self.assertGreaterEqual(len(old), 248)\n'
@@ -293,7 +293,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                                      '    def '
                                                                      'test_user_reproduced_atomic_sibling_path_exceeds_guard(self):\n'
                                                                      '        path = '
-                                                                     "r'C:\\Users\\coolc\\AppData\\Local\\SA\\2e45008d0edc456cb6c9bf0123adcec5\\s-df5b46066d8b439cbd1101f4ac9c55d7\\StreetAdvisoryData\\learning\\knowledge\\imports\\fb254251f02e4ef8e33b4f9545961b2665db17134eab0ee69aa757f708acf6a3\\artifacts\\0099db8633a3235a7dbf640926a80b3e68f528eeda4cb991712107acae36dc39\\.sa-tmp-bda173374e.tmp'\n"
+                                                                     "r'C:\\Users\\alice\\AppData\\Local\\SA\\0123456789abcdef0123456789abcdef\\s-df5b46066d8b439cbd1101f4ac9c55d7\\StreetAdvisoryData\\learning\\knowledge\\imports\\fb254251f02e4ef8e33b4f9545961b2665db17134eab0ee69aa757f708acf6a3\\artifacts\\0099db8633a3235a7dbf640926a80b3e68f528eeda4cb991712107acae36dc39\\.sa-tmp-bda173374e.tmp'\n"
                                                                      '        self.assertEqual(len(path), 308)\n'
                                                                      '        self.assertGreater(len(path), 248)\n'
                                                                      '\n'
@@ -364,7 +364,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                                      "            self.assertIn('Get-StreetPortableLaunchControlClosure', "
                                                                      's)\n'
                                                                      '            '
-                                                                     'self.assertIn("@(\'lib\',\'tools\',\'agent-guides\',\'agent-skills\',\'data\',\'third_party\')", '
+                                                                     'self.assertIn("@(\'lib\',\'tools\',\'tests\',\'agent-guides\',\'agent-skills\',\'data\',\'third_party\')", '
                                                                      'runtime)\n'
                                                                      '            '
                                                                      "self.assertTrue((ROOT/'lib/PortableSession.ps1').is_file())\n"
@@ -8811,14 +8811,14 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                            '\n'
                                            'def '
                                            'test_reproduced_f55_openclaw_migration_artifact_exceeded_budget_but_f56_layout_does_not():\n'
-                                           "    instance = '2e45008d0edc456cb6c9bf0123adcec5'\n"
+                                           "    instance = '0123456789abcdef0123456789abcdef'\n"
                                            "    session = '65d723437b754f16a0b857ed1df54c14'\n"
                                            '    relative = '
                                            "r'workspace\\openclaw-workspace-state.json.migrated.f006993b0b728929557ce5aab82557da2c6443ada090195fed77133984b5e6d0.19bfb479-1f10-42db-b6d8-2149fee23103'\n"
                                            '    f55 = '
-                                           "rf'C:\\Users\\coolc\\AppData\\Local\\SA\\{instance}\\oc-{session}\\OpenClawState\\{relative}'\n"
+                                           "rf'C:\\Users\\alice\\AppData\\Local\\SA\\{instance}\\oc-{session}\\OpenClawState\\{relative}'\n"
                                            '    f56 = '
-                                           "rf'C:\\Users\\coolc\\AppData\\Local\\SA\\{instance}\\oc-{session[:16]}\\O\\{relative}'\n"
+                                           "rf'C:\\Users\\alice\\AppData\\Local\\SA\\{instance}\\oc-{session[:16]}\\O\\{relative}'\n"
                                            '    assert len(f55) == 265\n'
                                            '    assert len(f56) <= 248\n'
                                            "    assert len(f56) <= 240, 'F56 should retain practical headroom, not merely scrape under the "
@@ -8978,7 +8978,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                    '\n'
                                                    'def '
                                                    'test_reproduced_f57_caine_import_archive_path_is_shortened_with_real_log_values():\n'
-                                                   "    instance = '2e45008d0edc456cb6c9bf0123adcec5'\n"
+                                                   "    instance = '0123456789abcdef0123456789abcdef'\n"
                                                    "    session = '82d6ce1cd28d40b4'\n"
                                                    '    relative = (\n'
                                                    "        'agents\\\\caine\\\\session-sqlite-import-archive\\\\'\n"
@@ -8986,8 +8986,8 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                    "        r'af0fcac1-844d-4e79-9ff3-dd1ec99fac3d.jsonl.imported-1788637980629'\n"
                                                    '    )\n'
                                                    '    f57 = '
-                                                   "rf'C:\\Users\\coolc\\AppData\\Local\\SA\\{instance}\\oc-{session}\\O\\{relative}'\n"
-                                                   "    f58 = rf'C:\\Users\\coolc\\SA\\i-{instance[:8]}\\oc-{session}\\O\\{relative}'\n"
+                                                   "rf'C:\\Users\\alice\\AppData\\Local\\SA\\{instance}\\oc-{session}\\O\\{relative}'\n"
+                                                   "    f58 = rf'C:\\Users\\alice\\SA\\i-{instance[:8]}\\oc-{session}\\O\\{relative}'\n"
                                                    '    assert len(f57) == 255\n'
                                                    '    assert len(f58) == 219\n'
                                                    '    assert len(f58) <= 220\n'
@@ -9064,7 +9064,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                       '\n'
                                                       '\n'
                                                       'def test_real_f58_caine_archive_failure_has_large_f59_headroom_without_renaming():\n'
-                                                      "    instance = '2e45008d0edc456cb6c9bf0123adcec5'\n"
+                                                      "    instance = '0123456789abcdef0123456789abcdef'\n"
                                                       "    session = '7d9cd82a3bad46eb'\n"
                                                       '    relative = (\n'
                                                       "        'agents\\\\caine\\\\session-sqlite-import-archive\\\\'\n"
@@ -9072,8 +9072,8 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                       '        '
                                                       "'model-run-4f054582-b4ab-4307-a744-094ff74074a9.trajectory-path.json.imported-1788637976918'\n"
                                                       '    )\n'
-                                                      "    f58 = rf'C:\\Users\\coolc\\SA\\i-{instance[:8]}\\oc-{session}\\O\\{relative}'\n"
-                                                      "    f59_host = rf'C:\\Users\\coolc\\SO\\O\\{relative}'\n"
+                                                      "    f58 = rf'C:\\Users\\alice\\SA\\i-{instance[:8]}\\oc-{session}\\O\\{relative}'\n"
+                                                      "    f59_host = rf'C:\\Users\\alice\\SO\\O\\{relative}'\n"
                                                       "    f59_usb_next = rf'E:\\Street Advisory\\.ocn\\{relative}'\n"
                                                       '    assert len(f58) == 252\n'
                                                       '    assert len(f59_host) == 221\n'
@@ -9280,7 +9280,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                 "r'coredownload.inline-20260821-011113-plan-att.97d58f3c-0ee7-4fcb-bf95-76ce6f351460.'\n"
                                                 "        r'jsonl.imported-1788637976591'\n"
                                                 '    )\n'
-                                                "    host = rf'C:\\Users\\coolc\\SO\\O\\{relative}'\n"
+                                                "    host = rf'C:\\Users\\alice\\SO\\O\\{relative}'\n"
                                                 "    usb_source = rf'E:\\Street Advisory\\OpenClawState\\{relative}'\n"
                                                 "    usb_commit = rf'E:\\Street Advisory\\.ocn\\{relative}'\n"
                                                 '    assert len(host) == 249\n'
@@ -9407,7 +9407,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                    "r'coredownload.inline-20260821-011113-plan-att.97d58f3c-0ee7-4fcb-bf95-76ce6f351460.'\n"
                                                    "        r'trajectory-path.json.imported-1788637976599'\n"
                                                    '    )\n'
-                                                   "    host = rf'C:\\Users\\coolc\\SO\\O\\{relative}'\n"
+                                                   "    host = rf'C:\\Users\\alice\\SO\\O\\{relative}'\n"
                                                    "    usb_next = rf'E:\\Street Advisory\\.ocn\\{relative}'\n"
                                                    '    assert len(host) == 264\n'
                                                    '    assert len(host) > 259\n'
@@ -9555,7 +9555,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                                '\n'
                                                                'def '
                                                                'test_f63_physical_gateway_failure_current_short_cache_is_authorized_by_portable_session_validator():\n'
-                                                               '    # Real F63 path from Windows: C:\\\\Users\\\\coolc\\\\SO\\\\O.\n'
+                                                               '    # Real F63 path from Windows: C:\\\\Users\\\\alice\\\\SO\\\\O.\n'
                                                                "    compat = fn(SESSION, 'Get-StreetPortableF59OpenClawLocalSessionBase')\n"
                                                                '    assert "[IO.Path]::Combine($hostBase,\'SO\')" in compat\n'
                                                                "    validator = fn(SESSION, 'Assert-StreetPortableLocalSessionPath')\n"
@@ -10118,7 +10118,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                                     'def '
                                                                     'test_exact_f68_failure_path_is_classified_without_broad_link_allowance():\n'
                                                                     '    # Structural regression for '
-                                                                    'C:\\\\Users\\\\coolc\\\\SO\\\\O\\\\plugin-skills\\\\browser-automation.\n'
+                                                                    'C:\\\\Users\\\\alice\\\\SO\\\\O\\\\plugin-skills\\\\browser-automation.\n'
                                                                     '    '
                                                                     "b=block(read('lib/PortableRuntime.ps1'),'Test-StreetPortableGeneratedOpenClawRuntimeSurfaceRelativePath')\n"
                                                                     '    assert "if($segments.Count -gt 1" in b\n'
@@ -10801,7 +10801,8 @@ def test_ephemeral_openclaw_cleanup_keeps_unknown_reparse_points_fail_closed():
     start=src.index('function Remove-StreetPortableEphemeralOpenClawTree ')
     end=src.find('\nfunction ',start+1)
     b=src[start:] if end<0 else src[start:end]
-    assert "if(-not(Test-StreetPortableGeneratedOpenClawReparseRelativePath" in b
+    assert "$windowsGeneratedLink=($relative -match '(?i)(^|/)AppData/(Local|LocalLow|Roaming)/Microsoft/')" in b
+    assert "if(-not $windowsGeneratedLink -and -not(Test-StreetPortableGeneratedOpenClawReparseRelativePath" in b
     assert "throw ('EPHEMERAL_OPENCLAW_UNEXPECTED_REPARSE: '+$item.FullName)" in b
     assert 'Validation of the complete' in b
 

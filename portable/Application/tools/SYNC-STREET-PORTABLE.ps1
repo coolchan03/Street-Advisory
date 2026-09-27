@@ -22,6 +22,9 @@ $portable=[System.IO.Path]::GetFullPath($PortableRoot)
 $appRoot=$PackRoot # Never load a potentially older target's sync implementation.
 if(-not(Test-Path -LiteralPath (Join-Path $portable 'portable-runtime.json') -PathType Leaf)){throw 'Select an exported portable root containing portable-runtime.json.'}
 foreach($relative in @('lib\ReleaseProfile.ps1','lib\PathCompat.ps1','lib\AtomicFiles.ps1','lib\HostAdapter.ps1','lib\ControllerLock.ps1','lib\ArtifactRecord.ps1','lib\KnowledgeLifecycle.ps1','lib\KnowledgeTransfer.ps1','lib\PortableRuntime.ps1','lib\PortableSync.ps1')){. (Join-Path $appRoot $relative)}
+# F131: corrected path-rebase functions; must load after PortableSync.ps1 (see file header).
+$portableSyncArrayFix=Join-Path $appRoot 'lib\PortableSyncArrayFix.ps1'
+if(Test-Path -LiteralPath $portableSyncArrayFix -PathType Leaf){. $portableSyncArrayFix}
 # Knowledge-only mode delegates to PortableSync.ps1 -> Merge-StreetPortableKnowledgeBothWays; it never raw-syncs OpenClaw state.
 if($KnowledgeOnly){
     if([string]::IsNullOrWhiteSpace($HostStreetHome) -and $runningFromPortableRoot){

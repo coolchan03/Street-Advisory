@@ -26,6 +26,7 @@ if([string]::IsNullOrWhiteSpace($StreetAgentId)){$StreetAgentId=[string](Get-Str
 foreach($requiredControllerFunction in @('Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetWebEvidenceLedger','Test-StreetEvidenceContradictions','Test-StreetValidationErrorsAdditiveOnly')){if(-not(Get-Command $requiredControllerFunction -CommandType Function -ErrorAction SilentlyContinue)){throw ('Required current-release controller function is unavailable: '+$requiredControllerFunction)}}
 $WorkflowLock=$null
 $runtimeInit=$null
+if(Get-Command Assert-StreetLearningAllowedForModelTier -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetLearningAllowedForModelTier -Activity 'The regular research cycle')}  # F137: no learning on the emergency model tier
 $expected=[string]$releaseProfile.CertificationModel
 foreach($agentId in @($StreetAgentId,$LouisAgentId,$ManagerAgentId)){
     $configured=Get-StreetDirectOllamaModelForAgent -AgentId $agentId

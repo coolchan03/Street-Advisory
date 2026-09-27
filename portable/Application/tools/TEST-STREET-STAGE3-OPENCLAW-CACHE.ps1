@@ -13,7 +13,7 @@ $heavyCliProbeSkipped=$true
 $componentEvidenceBase=if(-not[string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_COMPONENT_RESULT_ROOT)){[IO.Path]::GetFullPath([string]$env:STREET_ADVISORY_COMPONENT_RESULT_ROOT)}elseif(-not[string]::IsNullOrWhiteSpace([string]$env:LOCALAPPDATA)){[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'StreetAdvisoryAI\dashboard\portable-component-certification'))}else{[IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetTempPath()) 'StreetAdvisoryAI\portable-component-certification'))}
 $resultsRoot=Join-Path $componentEvidenceBase 'Stage3'
 $reportPath=Join-Path $resultsRoot 'STAGE3-LATEST.json'
-$verifyScript=Join-Path $coreRoot 'tools\VERIFY-STREET-RELEASE-PACKAGE.ps1'
+$verifyScript=if($portableApplication){Join-Path $coreRoot 'tools\VERIFY-STREET-PORTABLE.ps1'}else{Join-Path $coreRoot 'tools\VERIFY-STREET-RELEASE-PACKAGE.ps1'}
 $resolverScript=Join-Path $coreRoot 'tools\RESOLVE-STREET-PORTABLE-ROOT.ps1'
 
 function Invoke-Stage3Child {
@@ -52,7 +52,7 @@ $primaryError='';$cleanupErrors=New-Object 'System.Collections.Generic.List[stri
 $portableRoot='';$manifest=$null;$usbSession=$null;$ephemeral=$null;$upstream=$null;$runtimeQuiescent=$true
 $oldEnv=@{OPENCLAW_STATE_DIR=$env:OPENCLAW_STATE_DIR;OPENCLAW_CONFIG_PATH=$env:OPENCLAW_CONFIG_PATH;STREET_ADVISORY_PORTABLE_OPENCLAW_PATH=$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH;STREET_ADVISORY_PORTABLE_OPENCLAW_CACHE_ROOT=$env:STREET_ADVISORY_PORTABLE_OPENCLAW_CACHE_ROOT}
 try{
-    Invoke-Stage3Child -ScriptPath $verifyScript -Arguments @('-CoreRoot',$coreRoot,'-ExpectedRevision',$revision)
+    if($portableApplication){Invoke-Stage3Child -ScriptPath $verifyScript -Arguments @('-Root',$packageRoot,'-Quick','-NoPause')}else{Invoke-Stage3Child -ScriptPath $verifyScript -Arguments @('-CoreRoot',$coreRoot,'-ExpectedRevision',$revision)}
     $portableRoot=Get-Stage3PortableRoot
     foreach($library in @('ReleaseProfile.ps1','PathCompat.ps1','HostAdapter.ps1','AtomicFiles.ps1','OpenClawConfigMutation.ps1','PortableRuntime.ps1','PortableSync.ps1','PortableSession.ps1','PortableWorker.ps1','PortableOpenClawCache.ps1','PortableOpenClawUpstream.ps1','PortableEphemeralOpenClaw.ps1','PortableFinalCertification.ps1')){. (Join-Path $coreRoot ('lib\'+$library))}
     $manifest=Read-StreetPortableJsonBounded -Path (Join-Path $portableRoot 'portable-runtime.json') -MaximumBytes 262144 -Description 'Stage 3 portable runtime manifest'
@@ -63,6 +63,17 @@ try{
     if(-not(Test-Path -LiteralPath $originalOpenClaw -PathType Leaf)){throw ('STAGE3_RUNTIME_MISSING: '+$originalOpenClaw)}
     $upstream=Initialize-StreetPortableUpstreamOpenClawEnvironment -PortableRoot $portableRoot -OpenClawStateRoot ([string]$ephemeral.StateRoot) -RuntimeDirectory ([string]$usbSession.RuntimeRoot) -OriginalOpenClawCommand $originalOpenClaw -EnvironmentRoot ([string]$ephemeral.EnvironmentRoot) -HostLocalRoot ([string]$ephemeral.LocalRoot)
     if([string]$upstream.Mode -cne 'upstream-disposable-host-session'){throw ('STAGE3_UPSTREAM_MODE_INVALID: '+[string]$upstream.Mode)}
+    if(-not[bool]$upstream.RuntimeStaged){throw ('STAGE3_RUNTIME_STAGE_NOT_ACTIVE: '+[string]$upstream.RuntimeStageDetail)}
+    $stageRoot=[IO.Path]::GetFullPath([string]$upstream.RuntimeStageRoot)
+    $executionCommand=[IO.Path]::GetFullPath([string]$upstream.OriginalOpenClawCommand)
+    [void](Assert-StreetPathWithinRoot -Root $stageRoot -Path $executionCommand -Description 'Stage 3 persistent OpenClaw runtime execution')
+    if($executionCommand.StartsWith(([IO.Path]::GetFullPath($portableRoot).TrimEnd('\')+'\'),[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE3_RUNTIME_STAGE_USB_FALLBACK: execution still points into the USB portable root.'}
+    $reuseClock=[Diagnostics.Stopwatch]::StartNew()
+    $reuseStage=Enter-StreetPortableOpenClawRuntimeStage -PortableRoot $portableRoot -HostLocalRoot ([string]$ephemeral.LocalRoot) -TimeoutSeconds 30
+    $reuseClock.Stop()
+    if(-not[bool]$reuseStage.Staged -or [string]$reuseStage.Detail -cne 'reused host stage'){throw ('STAGE3_RUNTIME_STAGE_REUSE_FAILED: '+[string]$reuseStage.Detail)}
+    if([IO.Path]::GetFullPath([string]$reuseStage.StageRoot) -cne $stageRoot){throw 'STAGE3_RUNTIME_STAGE_REUSE_PATH_MISMATCH'}
+    if($reuseClock.Elapsed.TotalSeconds -gt 30){throw ('STAGE3_RUNTIME_STAGE_REUSE_TOO_SLOW: '+[math]::Round($reuseClock.Elapsed.TotalSeconds,2)+'s')}
     $env:OPENCLAW_STATE_DIR=[string]$ephemeral.StateRoot
     $env:OPENCLAW_CONFIG_PATH=[string]$ephemeral.ConfigPath
     $env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH=[string]$upstream.WrapperPath
@@ -81,7 +92,7 @@ try{
     [void](Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $manifest)
     $residue=@(Get-StreetPortableHostScratchResidue -Manifest $manifest)
     if($residue.Count -gt 0){throw ('STAGE3_HOST_RESIDUE: '+($residue -join '; '))}
-    Write-Stage3Report -Status 'PASS' -Evidence @{streetMemoryAuthority=$true;configOnlySeed=$true;openClawTreeSync=$false;disposableSessionDeleted=$true;bridgeVersionProbe=$true;heavyCliProbeSkipped=$heavyCliProbeSkipped;structuralPolicy=$structuralPolicy;runtimeAcceptanceAuthority=$runtimeAcceptanceAuthority;mode=[string]$upstream.Mode;portableInstanceId=[string]$manifest.portableInstanceId}
+    Write-Stage3Report -Status 'PASS' -Evidence @{streetMemoryAuthority=$true;configOnlySeed=$true;openClawTreeSync=$false;disposableSessionDeleted=$true;bridgeVersionProbe=$true;heavyCliProbeSkipped=$heavyCliProbeSkipped;structuralPolicy=$structuralPolicy;runtimeAcceptanceAuthority=$runtimeAcceptanceAuthority;mode=[string]$upstream.Mode;portableInstanceId=[string]$manifest.portableInstanceId;runtimeStaged=$true;runtimeStageRoot=$stageRoot;runtimeStageReuseSeconds=[math]::Round($reuseClock.Elapsed.TotalSeconds,3);executionOpenClawCommand=$executionCommand}
     Write-Host 'STAGE3 PASS - portable OpenClaw ran from a disposable short host session; only config was seeded and no OpenClaw state tree was synchronized to USB.' -ForegroundColor Green
 }catch{$primaryError=[string]$_.Exception.Message}
 finally{

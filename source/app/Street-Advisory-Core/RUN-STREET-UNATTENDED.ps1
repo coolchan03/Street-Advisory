@@ -32,6 +32,7 @@ if([string]::IsNullOrWhiteSpace($StreetAgentId)){$StreetAgentId=[string](Get-Str
 foreach($requiredControllerFunction in @('Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetPdfEvidenceLedger','Test-StreetEvidenceContradictions','Test-StreetValidationErrorsAdditiveOnly')){if(-not(Get-Command $requiredControllerFunction -CommandType Function -ErrorAction SilentlyContinue)){throw ('Required current-release controller function is unavailable: '+$requiredControllerFunction)}}
 $WorkflowLock=$null
 $runtimeInit=$null
+if(Get-Command Assert-StreetLearningAllowedForModelTier -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetLearningAllowedForModelTier -Activity 'Unattended learning')}  # F137: no learning on the emergency model tier
 $ExpectedModel=[string]$ReleaseProfile.CertificationModel
 foreach($agentId in @($StreetAgentId,$LouisAgentId,$ManagerAgentId)){
     $configured=Get-StreetDirectOllamaModelForAgent -AgentId $agentId
@@ -61,16 +62,30 @@ $script:LastRuntimeFingerprint=''
 
 function Write-RunLine([string]$Status,[string]$Text){
     $line=(Get-Date).ToString('HH:mm:ss')+' ['+$Status+'] '+$Text
+    $logFailures=New-Object 'System.Collections.Generic.List[string]'
     if($script:RunLogReady){
-        Invoke-StreetTextLogRollover -Path $RunPath -Prefix 'unattended' -MaximumBytes 10485760 -KeepArchives 20 -MaximumAgeDays 14
-        Add-StreetUtf8NoBomLine -Path $RunPath -Text $line
-        [void](Write-StreetOperatorLog -Component 'CONTROLLER' -Status $Status -Text $Text)
+        try{
+            Invoke-StreetTextLogRollover -Path $RunPath -Prefix 'unattended' -MaximumBytes 10485760 -KeepArchives 20 -MaximumAgeDays 14
+            Add-StreetUtf8NoBomLine -Path $RunPath -Text $line
+        }catch{$logFailures.Add('run log: '+[string]$_.Exception.Message)}
+        try{[void](Write-StreetOperatorLog -Component 'CONTROLLER' -Status $Status -Text $Text)}
+        catch{$logFailures.Add('operator log: '+[string]$_.Exception.Message)}
     }
     if($Compact){
         if($Status -eq 'FAIL'){[void](Write-StreetConsoleBestEffort -Text $line -ForegroundColor 'Red')}elseif($Status -eq 'WARN'){[void](Write-StreetConsoleBestEffort -Text $line -ForegroundColor 'Yellow')}
     }else{
         $color=if($Status -eq 'PASS'){'Green'}elseif($Status -eq 'WARN'){'Yellow'}elseif($Status -eq 'FAIL'){'Red'}else{''}
         [void](Write-StreetConsoleBestEffort -Text $line -ForegroundColor $color)
+    }
+    if($logFailures.Count -gt 0){
+        $degraded=(Get-Date).ToString('HH:mm:ss')+' [WARN] Controller logging degraded: '+($logFailures.ToArray() -join ' | ')
+        [void](Write-StreetConsoleBestEffort -Text $degraded -ForegroundColor 'Yellow')
+        try{
+            $fallback=Join-Path (Get-StreetAdvisoryHome) 'runtime\controller-log-fallback.txt'
+            $parent=Split-Path -Parent $fallback
+            if(-not(Test-Path -LiteralPath $parent -PathType Container)){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
+            [IO.File]::AppendAllText($fallback,$degraded+[Environment]::NewLine,(New-Object Text.UTF8Encoding($false)))
+        }catch{}
     }
 }
 
@@ -281,6 +296,11 @@ try{
                 Write-RunLine WARN ('Scheduled calibration audit failed safely; routine learning state remains valid. '+$_.Exception.Message)
             }
             if($Once){break}
+            if(Test-Path -LiteralPath $Paths.StopFile -PathType Leaf){
+                Remove-Item -LiteralPath $Paths.StopFile -Force -ErrorAction SilentlyContinue
+                Write-RunLine INFO 'Stop request detected after the committed cycle; optional governed-learning maintenance was skipped and pending work remains resumable.'
+                break
+            }
             Invoke-StreetLearningEvolutionIfDue -Paths $Paths -State $State -PackRoot $PackRoot
             if($result -eq 'idle-no-documents'){
                 Write-RunLine INFO ('No queued documents. DocumentsOnly mode will check again in '+$IdleSeconds+' seconds.')
@@ -392,9 +412,21 @@ try{
         }
     }while($true)
 }catch{
-    Write-RunLine FAIL $_.Exception.Message
-    if(Get-Command Write-StreetOperatorPath -CommandType Function -ErrorAction SilentlyContinue){Write-StreetOperatorPath -Label 'Primary log' -Path $LatestPath}
-    if(-not $NoPause){[void](Read-Host 'Press Enter to close')}
+    $fatalError=$_
+    $fatalMessage=[string]$fatalError.Exception.Message
+    $fatalStack=[string]$fatalError.ScriptStackTrace
+    $fallbackText=((Get-Date).ToString('o')+' [FAIL] '+$fatalMessage+[Environment]::NewLine+'ScriptStackTrace: '+$fatalStack+[Environment]::NewLine)
+    try{
+        $fallbackDir=Join-Path $script:ReliabilityStateBase 'runtime'
+        if(-not(Test-Path -LiteralPath $fallbackDir -PathType Container)){[IO.Directory]::CreateDirectory($fallbackDir)|Out-Null}
+        [IO.File]::WriteAllText((Join-Path $fallbackDir 'UNATTENDED-FATAL-LATEST.txt'),$fallbackText,(New-Object Text.UTF8Encoding($false)))
+    }catch{}
+    try{Write-RunLine FAIL $fatalMessage}catch{
+        $loggerFailure=[string]$_.Exception.Message
+        try{[void](Write-StreetConsoleBestEffort -Text ('FATAL: '+$fatalMessage+' | primary logger also failed: '+$loggerFailure) -ForegroundColor 'Red')}catch{}
+    }
+    if(Get-Command Write-StreetOperatorPath -CommandType Function -ErrorAction SilentlyContinue){try{Write-StreetOperatorPath -Label 'Primary log' -Path $LatestPath}catch{}}
+    if(-not $NoPause){try{[void](Read-Host 'Press Enter to close')}catch{}}
     exit 1
 }finally{
     if($null -ne $LockRecord){Exit-StreetLearningLock -Paths $Paths -LockRecord $LockRecord}

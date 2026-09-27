@@ -85,6 +85,16 @@ try{
 
     $script:LastStage='BOOTSTRAP-SOURCE-VALIDATION'
     $PackRoot=[IO.Path]::GetFullPath($PSScriptRoot)
+    # A live portable appliance stores the certified controller at <portable>\Application
+    # rather than the extracted source-package layout <package>\app\Street-Advisory-Core.
+    # In that layout, portable-integrity.json is the authoritative seal; do not reject
+    # the real USB application merely because it is not a source ZIP extraction.
+    $script:LivePortableApplicationRoot=''
+    $portableParent=[IO.Path]::GetFullPath((Join-Path $PackRoot '..'))
+    $expectedPortableApplication=[IO.Path]::GetFullPath((Join-Path $portableParent 'Application'))
+    if($PackRoot -ceq $expectedPortableApplication -and (Test-Path -LiteralPath (Join-Path $portableParent 'portable-runtime.json') -PathType Leaf)){
+        $script:LivePortableApplicationRoot=$portableParent
+    }
     $sourceValidationPath=Join-Path $PackRoot 'lib\SourceValidation.ps1'
     if(-not(Test-Path -LiteralPath $sourceValidationPath -PathType Leaf)){throw 'Diet certification source gate missing: lib\SourceValidation.ps1'}
     . $sourceValidationPath
@@ -817,11 +827,17 @@ try{
     }
     if($RetestLastFailures){Initialize-DietRetestSelection}
     if(-not $script:RetestNothingToRun){
-        $manifestPath=Join-Path $PackRoot 'PACKAGE-MANIFEST.json'
-        $packageManifest=Read-StreetJsonBounded -Path $manifestPath -MaximumBytes 16777216 -Description 'diet package manifest'
-        $expectedRevision=[string]$packageManifest.certificationPackageRevision
-        $verify=Invoke-DietPowerShellStage -Name 'D00-PACKAGE-VERIFY' -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-RELEASE-PACKAGE.ps1') -Arguments @('-CoreRoot',$PackRoot,'-ExpectedRevision',$expectedRevision) -CeilingMinutes 5 -MinimumStartMinutes 2 -Mandatory $true
-        if(-not(Test-DietStagePassed $verify)){throw 'Package verification failed; later evidence would not describe a sealed release.'}
+        $expectedRevision=''
+        if(-not[string]::IsNullOrWhiteSpace([string]$script:LivePortableApplicationRoot)){
+            $verify=Invoke-DietPowerShellStage -Name 'D00-PACKAGE-VERIFY' -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-PORTABLE.ps1') -Arguments @('-Root',$script:LivePortableApplicationRoot,'-Quick','-NoPause') -CeilingMinutes 5 -MinimumStartMinutes 2 -Mandatory $true
+            if(-not(Test-DietStagePassed $verify)){throw 'Portable integrity verification failed; later evidence would not describe the sealed live USB application.'}
+        }else{
+            $manifestPath=Join-Path $PackRoot 'PACKAGE-MANIFEST.json'
+            $packageManifest=Read-StreetJsonBounded -Path $manifestPath -MaximumBytes 16777216 -Description 'diet package manifest'
+            $expectedRevision=[string]$packageManifest.certificationPackageRevision
+            $verify=Invoke-DietPowerShellStage -Name 'D00-PACKAGE-VERIFY' -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-RELEASE-PACKAGE.ps1') -Arguments @('-CoreRoot',$PackRoot,'-ExpectedRevision',$expectedRevision) -CeilingMinutes 5 -MinimumStartMinutes 2 -Mandatory $true
+            if(-not(Test-DietStagePassed $verify)){throw 'Package verification failed; later evidence would not describe a sealed release.'}
+        }
         $source=Invoke-DietPowerShellStage -Name 'D01-SOURCE-GATE' -ScriptPath (Join-Path $PackRoot 'tools\TEST-STREET-SOURCE-GATE.ps1') -Arguments @('-NoPause') -CeilingMinutes 5 -MinimumStartMinutes 2 -Mandatory $true
         if(-not(Test-DietStagePassed $source)){throw 'PowerShell/source gate failed; later evidence would not be trustworthy.'}
 
@@ -832,7 +848,11 @@ try{
             if($Mode -in @('Regular','Both')){[void](Invoke-DietPowerShellStage -Name 'D90-FINAL-RUNTIME-READINESS' -ScriptPath (Join-Path $PackRoot 'CHECK-STREET-RUNTIME.ps1') -Arguments @('-NoPause') -CeilingMinutes 3 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)}
         }
         [void](Invoke-DietPowerShellStage -Name 'D91-FINAL-SOURCE-GATE' -ScriptPath (Join-Path $PackRoot 'tools\TEST-STREET-SOURCE-GATE.ps1') -Arguments @('-NoPause') -CeilingMinutes 4 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)
-        [void](Invoke-DietPowerShellStage -Name 'D92-FINAL-PACKAGE-VERIFY' -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-RELEASE-PACKAGE.ps1') -Arguments @('-CoreRoot',$PackRoot,'-ExpectedRevision',$expectedRevision) -CeilingMinutes 5 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)
+        if(-not[string]::IsNullOrWhiteSpace([string]$script:LivePortableApplicationRoot)){
+            [void](Invoke-DietPowerShellStage -Name 'D92-FINAL-PACKAGE-VERIFY' -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-PORTABLE.ps1') -Arguments @('-Root',$script:LivePortableApplicationRoot,'-Quick','-NoPause') -CeilingMinutes 5 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)
+        }else{
+            [void](Invoke-DietPowerShellStage -Name 'D92-FINAL-PACKAGE-VERIFY' -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-RELEASE-PACKAGE.ps1') -Arguments @('-CoreRoot',$PackRoot,'-ExpectedRevision',$expectedRevision) -CeilingMinutes 5 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)
+        }
     }
 }catch{
     $caughtMessage=[string]$_.Exception.Message

@@ -149,6 +149,18 @@ function Read-StreetLearningState {
         if($loadedSchemaVersion -gt 3){throw ('Learning state schema '+[string]$state.schemaVersion+' is newer than this release supports (3). Refusing to mutate it.')}
         if ($null -eq $state.documents) { $state | Add-Member -NotePropertyName documents -NotePropertyValue @() -Force }
         if ($null -eq $state.webReports) { $state | Add-Member -NotePropertyName webReports -NotePropertyValue @() -Force }
+        # F136: an earlier value/Count repair could leave a list nested inside these lists
+        # (one element that is itself the whole older list). Splice any such element back
+        # into its parent so every item is one real record again.
+        foreach($streetListName in @('documents','webReports')){
+            if($null -eq $state.PSObject.Properties[$streetListName]){continue}
+            $streetFlat=New-Object 'System.Collections.Generic.List[object]'
+            foreach($streetItem in @($state.$streetListName)){
+                if($streetItem -is [System.Array]){foreach($streetInner in $streetItem){if($null -ne $streetInner){$streetFlat.Add($streetInner)}}}
+                elseif($null -ne $streetItem){$streetFlat.Add($streetItem)}
+            }
+            $state.$streetListName=$streetFlat.ToArray()
+        }
         foreach($counterName in @('webCycleCount','documentSectionCount','managerReviewCount','lastManagerReviewedWorkCount','lastManagerReviewedFeedbackCount','consecutiveFailureCount','webInfrastructureRetryCount')){
             if($null -eq $state.PSObject.Properties[$counterName]){$state|Add-Member -NotePropertyName $counterName -NotePropertyValue 0 -Force}
         }
@@ -1684,6 +1696,7 @@ function Write-StreetAcceptedKnowledgeCapsule {
         [AllowEmptyString()][string]$CaineRecordPath=''
     )
     if(-not(Get-Command New-StreetKnowledgeCapsule -CommandType Function -ErrorAction SilentlyContinue)){throw 'ArtifactRecord knowledge capsule functions are unavailable.'}
+    if(Get-Command Assert-StreetLearningAllowedForModelTier -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetLearningAllowedForModelTier -Activity 'Publishing new knowledge')}  # F137: no learning on the emergency model tier
     $streetRecord=Read-StreetArtifactCoreRecord -Path $StreetRecordPath -RequireRawFile
     if(([string]$streetRecord.status).Trim().ToLowerInvariant() -ne 'accepted'){throw 'Refusing to publish a knowledge capsule from a Street record that is not accepted.'}
     $louisRecord=$null
@@ -2849,6 +2862,86 @@ function Get-StreetWebSourceAuditUrls {
     return @($manifestUrls)
 }
 
+# F137: open-questions ledger. Questions that were not fully answered (source-limited,
+# rejected, accepted with caution, or answered from fewer than the target number of
+# sources) are recorded here and revisited later. The durable URL retirement index
+# already guarantees a revisit can only use sources that were never used before.
+# Best-effort: a ledger problem never fails a learning cycle.
+function Get-StreetOpenQuestionLedgerPath { param([Parameter(Mandatory=$true)]$Paths) return (Join-Path ([string]$Paths.LearningRoot) 'open-questions.json') }
+function Get-StreetOpenQuestionKey { param([string]$Question) return [regex]::Replace(([string]$Question).Trim().ToLowerInvariant(),'\s+',' ') }
+
+function Read-StreetOpenQuestionLedger {
+    param([Parameter(Mandatory=$true)]$Paths)
+    $path=Get-StreetOpenQuestionLedgerPath -Paths $Paths
+    $items=New-Object 'System.Collections.Generic.List[object]';$tick=0
+    if(Test-Path -LiteralPath $path -PathType Leaf){
+        $raw=$null
+        try{$raw=Read-StreetJsonBounded -Path $path -MaximumBytes 4194304 -Description 'open-question ledger'}
+        catch{try{Move-Item -LiteralPath $path -Destination ($path+'.corrupt-'+(Get-Date).ToString('yyyyMMddHHmmss')) -Force -ErrorAction Stop}catch{};$raw=$null}
+        if($null -ne $raw){
+            if($null -ne $raw.PSObject.Properties['selectionTick']){try{$tick=[int]$raw.selectionTick}catch{$tick=0}}
+            foreach($entry in @($raw.items)){
+                if($entry -is [System.Array]){foreach($inner in $entry){if($null -ne $inner -and -not[string]::IsNullOrWhiteSpace([string]$inner.question)){$items.Add($inner)}};continue}
+                if($null -ne $entry -and -not[string]::IsNullOrWhiteSpace([string]$entry.question)){$items.Add($entry)}
+            }
+        }
+    }
+    return [pscustomobject]@{selectionTick=$tick;items=$items}
+}
+
+function Save-StreetOpenQuestionLedger {
+    param([Parameter(Mandatory=$true)]$Paths,[Parameter(Mandatory=$true)]$Ledger)
+    $open=@($Ledger.items|Where-Object{[string]$_.status -eq 'open'})
+    $closed=@($Ledger.items|Where-Object{[string]$_.status -ne 'open'}|Sort-Object {[string]$_.lastAttempt}|Select-Object -Last 200)
+    $all=New-Object 'System.Collections.Generic.List[object]'
+    foreach($row in $open){$all.Add($row)};foreach($row in $closed){$all.Add($row)}
+    $out=[pscustomobject][ordered]@{schemaVersion=1;updatedAt=(Get-Date).ToString('o');selectionTick=[int]$Ledger.selectionTick;openCount=[int]$open.Count;items=$all.ToArray()}
+    Write-StreetJsonAtomic -Path (Get-StreetOpenQuestionLedgerPath -Paths $Paths) -Object $out -Depth 8 -Durable
+}
+
+function Update-StreetOpenQuestion {
+    param([Parameter(Mandatory=$true)]$Paths,[Parameter(Mandatory=$true)][AllowEmptyString()][string]$Question,
+          [ValidateSet('open','resolved')][string]$Status='open',[string[]]$Reasons=@(),[string[]]$SourceUrls=@(),[string]$WorkId='')
+    if([string]::IsNullOrWhiteSpace($Question)){return}
+    try{
+        $ledger=Read-StreetOpenQuestionLedger -Paths $Paths
+        $key=Get-StreetOpenQuestionKey -Question $Question;$now=(Get-Date).ToString('o');$idx=-1
+        for($n=0;$n -lt $ledger.items.Count;$n++){if([string]$ledger.items[$n].key -ceq $key){$idx=$n;break}}
+        if($idx -lt 0 -and $Status -eq 'resolved'){return}
+        $old=if($idx -ge 0){$ledger.items[$idx]}else{$null}
+        $previousUrls=if($null -ne $old -and $null -ne $old.PSObject.Properties['usedSourceUrls']){@($old.usedSourceUrls)}else{@()}
+        $urls=@(@($previousUrls)+@($SourceUrls)|Where-Object{-not[string]::IsNullOrWhiteSpace([string]$_)}|ForEach-Object{[string]$_}|Select-Object -Unique|Select-Object -Last 40)
+        $hosts=@($urls|ForEach-Object{try{([uri]$_).DnsSafeHost.ToLowerInvariant()}catch{}}|Where-Object{$_}|Select-Object -Unique)
+        $attempts=1;if($null -ne $old){try{$attempts=[int]$old.attempts+1}catch{$attempts=1}}
+        $newStatus=if($Status -eq 'resolved'){'resolved'}elseif($attempts -ge 4){'abandoned'}else{'open'}
+        $reasonList=@(@($Reasons)|Where-Object{-not[string]::IsNullOrWhiteSpace([string]$_)}|ForEach-Object{$r=[string]$_;if($r.Length -gt 300){$r.Substring(0,300)}else{$r}}|Select-Object -First 6)
+        $row=[pscustomobject][ordered]@{
+            key=$key;question=$(if($null -ne $old){[string]$old.question}else{$Question.Trim()});status=$newStatus
+            firstSeen=$(if($null -ne $old){[string]$old.firstSeen}else{$now});lastAttempt=$now;attempts=$attempts
+            reason=[string[]]$reasonList;usedSourceUrls=[string[]]$urls;usedHosts=[string[]]$hosts;lastWorkId=[string]$WorkId}
+        if($idx -ge 0){$ledger.items[$idx]=$row}else{$ledger.items.Add($row)}
+        Save-StreetOpenQuestionLedger -Paths $Paths -Ledger $ledger
+    }catch{Write-Warning ('Open-question ledger update skipped: '+$_.Exception.Message)}
+}
+
+function Select-StreetOpenQuestionForRevisit {
+    param([Parameter(Mandatory=$true)]$Paths,[int]$Every=4,[int]$CooldownHours=24)
+    try{
+        $ledger=Read-StreetOpenQuestionLedger -Paths $Paths
+        $ledger.selectionTick=[int]$ledger.selectionTick+1;$pick=$null
+        if(($ledger.selectionTick % [Math]::Max(1,$Every)) -eq 0){
+            $cutoff=[DateTimeOffset]::Now.AddHours(-[Math]::Max(1,$CooldownHours))
+            $due=@($ledger.items|Where-Object{
+                $t=[DateTimeOffset]::MinValue
+                ([string]$_.status -eq 'open') -and [DateTimeOffset]::TryParse([string]$_.lastAttempt,[ref]$t) -and ($t -le $cutoff) -and (Test-StreetMissionResearchQuestion -Question ([string]$_.question))
+            }|Sort-Object @{Expression={[int]$_.attempts}},@{Expression={[string]$_.lastAttempt}})
+            if($due.Count -gt 0){$pick=$due[0]}
+        }
+        Save-StreetOpenQuestionLedger -Paths $Paths -Ledger $ledger
+        return $pick
+    }catch{Write-Warning ('Open-question revisit selection skipped: '+$_.Exception.Message);return $null}
+}
+
 function Invoke-StreetWebLearningCycle {
     param(
         [Parameter(Mandatory=$true)]$Paths,[Parameter(Mandatory=$true)]$State,[Parameter(Mandatory=$true)][string]$PackRoot,
@@ -2879,6 +2972,14 @@ function Invoke-StreetWebLearningCycle {
     }
     if($null -ne $work){$State.nextWebQuestion=[string]$work.question;$nextQuestionIsNovel=$true}
     elseif(-not [string]::IsNullOrWhiteSpace($QuestionOverride)){$State.nextWebQuestion=$QuestionOverride;$nextQuestionIsNovel=$true}
+    elseif([string]::IsNullOrWhiteSpace($PeerNoteId)){
+        # F137: every 4th new question, revisit a not-fully-answered one (24h+ since its last try).
+        $revisit=Select-StreetOpenQuestionForRevisit -Paths $Paths -Every 4 -CooldownHours 24
+        if($null -ne $revisit){
+            $State.nextWebQuestion=[string]$revisit.question;$State.lastWebQuestionSelectionMode='open-question-revisit';$nextQuestionIsNovel=$true
+            Write-Host ('Revisiting a not-fully-answered question with new sources (attempt '+([int]$revisit.attempts+1)+'): '+[string]$revisit.question) -ForegroundColor Cyan
+        }
+    }
     if(-not $nextQuestionIsNovel){$State.nextWebQuestion=$defaultQuestion;$State.webTopicCursor=[int]$defaultSeed.NextCursor;$State.lastWebQuestionSelectionMode='seed-cycle-recovery'}
     $webScript=Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1'
     $webReportRoot=Join-Path (Split-Path -Parent $Paths.LearningRoot) 'dashboard\web-research'
@@ -2932,6 +3033,7 @@ function Invoke-StreetWebLearningCycle {
                 $sourceExhaustionSkips++
                 $cooldownHours=if($null -ne $releaseProfile -and $null -ne $releaseProfile.PSObject.Properties['WebSourceLimitedCooldownHours']){[int]$releaseProfile.WebSourceLimitedCooldownHours}else{24}
                 Add-StreetSourceLimitedQuestion -State $State -Question $question -Hours $cooldownHours
+                Update-StreetOpenQuestion -Paths $Paths -Question $question -Reasons @('source-limited: '+[string]$stopReason)
                 $nextQuestion=Advance-StreetLearningWebQuestion -State $State -CurrentQuestion $question -Paths $Paths -StreetAgentId $StreetAgentId -TimeoutSeconds $TimeoutSeconds -SkipCuriosity
                 if($Compact){Write-Host ((Get-Date).ToString('HH:mm:ss')+'  Fresh URL pool exhausted; rotating topic instead of repeating search: '+$nextQuestion) -ForegroundColor Yellow}
                 if($sourceExhaustionSkips -ge $maxSourceExhaustionSkips -or -not [string]::IsNullOrWhiteSpace($PeerNoteId)){

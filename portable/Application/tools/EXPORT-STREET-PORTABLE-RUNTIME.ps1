@@ -306,7 +306,7 @@ function Copy-PortableFilteredTree {
 
 $streetHome=Get-StreetAdvisoryHome
 $openclawSource=if(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_STATE_DIR)){[System.IO.Path]::GetFullPath([string]$env:OPENCLAW_STATE_DIR)}else{Join-Path (Get-StreetHostHomeDirectory) '.openclaw'}
-$openclawConfigSource=if(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_CONFIG_PATH)){[System.IO.Path]::GetFullPath([string]$env:OPENCLAW_CONFIG_PATH)}else{Join-Path $openclawSource 'openclaw.json'}
+$openclawConfigSource=if(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_CONFIG_PATH)){[System.IO.Path]::GetFullPath([string]$env:OPENCLAW_CONFIG_PATH)}else{$activeConfig=Join-Path $openclawSource 'openclaw.active.json';if(Test-Path -LiteralPath $activeConfig -PathType Leaf){$activeConfig}else{Join-Path $openclawSource 'openclaw.json'}}
 $ollamaSource=if(-not[string]::IsNullOrWhiteSpace([string]$env:OLLAMA_MODELS)){[System.IO.Path]::GetFullPath([string]$env:OLLAMA_MODELS)}else{Join-Path (Join-Path (Get-StreetHostHomeDirectory) '.ollama') 'models'}
 $overlapSources=New-Object 'System.Collections.Generic.List[string]'
 $overlapSources.Add([string]$PackRoot);$overlapSources.Add([string]$streetHome)

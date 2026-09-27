@@ -121,6 +121,19 @@ function Remove-StreetFileLongPathSafe {
     return $true
 }
 
+function Remove-StreetDirectoryLongPathSafe {
+    param([Parameter(Mandatory=$true)][string]$Path,[switch]$AllowMissing)
+    $full=[System.IO.Path]::GetFullPath($Path)
+    if(-not[System.IO.Directory]::Exists($full)){if($AllowMissing){return $false};throw ('Directory does not exist: '+$full)}
+    $attributes=[System.IO.File]::GetAttributes($full)
+    if(($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('STREET_DIRECTORY_DELETE_REPARSE_REFUSED: '+$full)}
+    $safeAttributes=$attributes -band (-bnot ([System.IO.FileAttributes]::ReadOnly -bor [System.IO.FileAttributes]::System))
+    if($safeAttributes -ne $attributes){[System.IO.File]::SetAttributes($full,$safeAttributes)}
+    [System.IO.Directory]::Delete($full,$false)
+    if([System.IO.Directory]::Exists($full)){throw ('STREET_DIRECTORY_DELETE_FAILED: '+$full)}
+    return $true
+}
+
 function Remove-StreetDirectoryTreeLongPathSafe {
     param(
         [Parameter(Mandatory=$true)][string]$ProtectedRoot,
@@ -138,9 +151,9 @@ function Remove-StreetDirectoryTreeLongPathSafe {
     }
     foreach($dir in @($items | Where-Object { $_.PSIsContainer } | Sort-Object { ([string]$_.FullName).Length } -Descending))
     {
-        if([System.IO.Directory]::Exists([string]$dir.FullName)){[System.IO.Directory]::Delete([string]$dir.FullName,$false)}
+        if([System.IO.Directory]::Exists([string]$dir.FullName)){[void](Remove-StreetDirectoryLongPathSafe -Path ([string]$dir.FullName))}
     }
-    if([System.IO.Directory]::Exists($full)){[System.IO.Directory]::Delete($full,$false)}
+    if([System.IO.Directory]::Exists($full)){[void](Remove-StreetDirectoryLongPathSafe -Path $full)}
     if([System.IO.Directory]::Exists($full)){throw ('STREET_LONG_PATH_TREE_DELETE_FAILED: '+$full)}
     return $true
 }

@@ -8,7 +8,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $PackRoot=Split-Path -Parent $PSScriptRoot
-foreach($name in @('PathCompat','AtomicFiles','PortableRuntime')){. (Join-Path $PackRoot ('lib/'+$name+'.ps1'))}
+foreach($name in @('ReleaseProfile','PathCompat','AtomicFiles','PortableRuntime')){. (Join-Path $PackRoot ('lib/'+$name+'.ps1'))}
 
 function Resolve-StreetPortableLaunchRepairSource {
     param([Parameter(Mandatory=$true)][string]$Relative)
@@ -280,6 +280,9 @@ for($preMutationAttempt=1;$preMutationAttempt -le 3;$preMutationAttempt++){
             if($currentPolicy -eq 'hybrid-local-mutable-state'){$manifestPolicyNeedsPromotion=$true}
             elseif($currentPolicy -ne 'usb-authoritative-mutable-state'){throw ('U5 cannot safely promote unexpected portableStatePolicy: '+$currentPolicy)}
         }
+        $sourceReleaseVersion=[string](Get-StreetAdvisoryReleaseProfile).Version
+        if([string]::IsNullOrWhiteSpace($sourceReleaseVersion)){throw 'U5 could not resolve the source Application release version.'}
+        $manifestReleaseNeedsRefresh=([string]$manifest.releaseVersion -cne $sourceReleaseVersion)
 
         $records=@($inventory.files)
         $recordByPath=@{}
@@ -327,7 +330,7 @@ for($preMutationAttempt=1;$preMutationAttempt -le 3;$preMutationAttempt++){
         }
         Write-Host ('U5 repair: '+[string]$changeSpecs.Count+' / '+[string]$patchSpecs.Count+' control files require byte changes or forced durable rewrites.') -ForegroundColor DarkCyan
 
-        if($changeSpecs.Count -eq 0 -and -not $manifestPolicyNeedsPromotion){
+        if($changeSpecs.Count -eq 0 -and -not $manifestPolicyNeedsPromotion -and -not $manifestReleaseNeedsRefresh){
             $quick=Test-StreetPortableKnowledgeSyncPreflight -Root $root
             if(-not $quick.Success){throw ('Portable quick integrity failed after no-change launcher verification: '+(@($quick.Errors)-join ' | '))}
             Write-Host 'PORTABLE LAUNCHER REPAIR: PASS' -ForegroundColor Green
@@ -464,13 +467,22 @@ try{
         $inventory.fileCount=[int]@($inventory.files).Count
     }
     $manifestPolicyChanged=$false
+    $manifestReleaseChanged=$false
     if($manifestPolicyNeedsPromotion){
         $manifest.portableStatePolicy='usb-authoritative-mutable-state'
-        Write-StreetJsonAtomic -Path $manifestPath -Object $manifest -Depth 10 -Durable
         $manifestPolicyChanged=$true
+    }
+    if($manifestReleaseNeedsRefresh){
+        $manifest.releaseVersion=$sourceReleaseVersion
+        $manifestReleaseChanged=$true
+    }
+    if($manifestPolicyChanged -or $manifestReleaseChanged){
+        Write-StreetJsonAtomic -Path $manifestPath -Object $manifest -Depth 10 -Durable
         $manifestRecord=$recordByPath['portable-runtime.json']
-        if($null -eq $manifestRecord){throw 'Portable inventory does not contain portable-runtime.json for manifest-policy promotion.'}
-        $manifestItem=Get-Item -LiteralPath $manifestPath -Force -ErrorAction Stop;$manifestRecord.length=[int64]$manifestItem.Length;$manifestRecord.sha256=Get-StreetPortableFileSha256 -Path $manifestPath
+        if($null -eq $manifestRecord){throw 'Portable inventory does not contain portable-runtime.json for manifest metadata refresh.'}
+        $manifestItem=Get-Item -LiteralPath $manifestPath -Force -ErrorAction Stop
+        $manifestRecord.length=[int64]$manifestItem.Length
+        $manifestRecord.sha256=Get-StreetPortableFileSha256 -Path $manifestPath
     }
     Write-Host 'U5 repair: validating updated inventory and quick preflight...' -ForegroundColor DarkCyan
     $inventory.createdAt=(Get-Date).ToString('o');Write-StreetJsonAtomic -Path $inventoryPath -Object $inventory -Depth 10 -Durable
@@ -481,7 +493,7 @@ try{
     $receipt.inventorySha256=$newInventorySha;$receipt.verifiedAt=(Get-Date).ToString('o');$receipt.fileCount=[int]$inventory.fileCount
     if($null -eq $receipt.PSObject.Properties['repairMode']){$receipt|Add-Member -NotePropertyName repairMode -NotePropertyValue 'controlled-delta-from-full'}else{$receipt.repairMode='controlled-delta-from-full'}
     Write-StreetJsonAtomic -Path $receiptPath -Object $receipt -Depth 8 -Durable
-    $report=[pscustomobject][ordered]@{schemaVersion=2;result='PASS';portableInstanceId=$portableInstanceId;repairMode='controlled-delta-from-full';forcedCriticalRewrite=[bool]$ForceCriticalRewrite;manifestPolicy='usb-authoritative-mutable-state';manifestPolicyChanged=[bool]$manifestPolicyChanged;validatedCount=[int]$patchSpecs.Count;patched=@($changeSpecs|ForEach-Object{$_.Relative});inventorySha256=$newInventorySha;completedAt=(Get-Date).ToString('o')}
+    $report=[pscustomobject][ordered]@{schemaVersion=2;result='PASS';portableInstanceId=$portableInstanceId;repairMode='controlled-delta-from-full';forcedCriticalRewrite=[bool]$ForceCriticalRewrite;manifestPolicy='usb-authoritative-mutable-state';manifestPolicyChanged=[bool]$manifestPolicyChanged;releaseVersion=[string]$sourceReleaseVersion;manifestReleaseChanged=[bool]$manifestReleaseChanged;validatedCount=[int]$patchSpecs.Count;patched=@($changeSpecs|ForEach-Object{$_.Relative});inventorySha256=$newInventorySha;completedAt=(Get-Date).ToString('o')}
     Write-StreetJsonAtomic -Path (Join-Path $coord 'launcher-repair-latest.json') -Object $report -Depth 8 -Durable
     $journal.phase='commit-complete';Write-StreetJsonAtomic -Path $journalPath -Object $journal -Depth 8 -Durable
     Remove-Item -LiteralPath $backupRoot -Recurse -Force -ErrorAction Stop;Remove-Item -LiteralPath $journalPath -Force -ErrorAction Stop

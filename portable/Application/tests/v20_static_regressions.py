@@ -12,6 +12,7 @@ def check(name, cond, detail=''):
 release=(ROOT/'lib/ReleaseProfile.ps1').read_text(encoding='utf-8')
 native=(ROOT/'lib/NativeStreetResearch.ps1').read_text(encoding='utf-8')
 web=(ROOT/'RUN-STREET-WEB-RESEARCH.ps1').read_text(encoding='utf-8')
+provider_portfolio=(ROOT/'lib/PortableOpenClawPluginPortfolio.ps1').read_text(encoding='utf-8')
 loop=(ROOT/'lib/LearningLoop.ps1').read_text(encoding='utf-8')
 solo=(ROOT/'RUN-STREET-SOLO-LOOP.ps1').read_text(encoding='utf-8')
 selftest=(ROOT/'RUN-STREET-SELF-TEST.ps1').read_text(encoding='utf-8')
@@ -19,7 +20,7 @@ role=(ROOT/'lib/RoleRunner.ps1').read_text(encoding='utf-8')
 objective=json.loads((ROOT/'data/objectives/law-firm-pricing-profitability/objective.json').read_text(encoding='utf-8'))
 model=json.loads((ROOT/'data/model-profile.default.json').read_text(encoding='utf-8'))
 
-check('v20 cumulative release identity', "$script:StreetAdvisoryReleaseVersion = '25.1'" in release)
+check('v20 cumulative release identity', "$script:StreetAdvisoryReleaseVersion = '25.9'" in release)
 check('Q5 packaged source metadata', model.get('sourceModel') == 'deepseek-q5:latest')
 
 hard_gpu = re.findall(r"if\s*\([^\n]{0,300}GpuOnly[^\n]{0,300}\)\s*\{\s*throw\s*\('\s*Street synthesis", web, re.I)
@@ -42,8 +43,8 @@ portfolio_match=re.search(r'function Get-StreetWebSearchPortfolio\s*\{(?P<body>.
 portfolio=portfolio_match.group('body') if portfolio_match else ''
 check('question-derived query leads portfolio', bool(re.search(r'Get-StreetQuestionDerivedSearchQuery.*Add-StreetSearchPortfolioQuery\s+-List\s+\$final', portfolio, re.S)))
 
-check('Parallel Free explicit provider exists', "id='parallel-free'" in web.replace(' ', '').lower() and "'--provider'," in web.replace(' ', '').lower())
-check('DuckDuckGo explicit provider exists', "id='duckduckgo'" in web.replace(' ', '').lower() and "'--provider'," in web.replace(' ', '').lower())
+check('Parallel Free explicit provider exists', "id='parallel-free'" in provider_portfolio.replace(' ', '').lower() and "slug='parallel'" in provider_portfolio.replace(' ', '').lower())
+check('DuckDuckGo explicit provider exists', "id='duckduckgo'" in provider_portfolio.replace(' ', '').lower() and "slug='ddg'" in provider_portfolio.replace(' ', '').lower())
 check('unsupported Codex provider removed', "'--provider','codex'" not in web.replace(' ', ''))
 check('three-engine search diversity telemetry exists', 'Search diversity' in web)
 check('strict SOURCE_POOL_EXHAUSTED remains', 'SOURCE_POOL_EXHAUSTED:' in web)

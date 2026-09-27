@@ -73,21 +73,40 @@ function Enter-StreetPortableOpenClawRuntimeStage {
     param(
         [Parameter(Mandatory=$true)][string]$PortableRoot,
         [Parameter(Mandatory=$true)][string]$HostLocalRoot,
-        [int]$TimeoutSeconds=240
+        [int]$TimeoutSeconds=600
     )
-    # F130: collapse the exFAT per-file cold-import cost (34,658 files; 127-218s
-    # spawn->first-log) by staging the certified OpenClaw/Node runtime trees once
-    # into the host-local NTFS disposable session root. Measured copy: 59.5s at
-    # robocopy /MT:16. Marker-skipped, bounded, and fail-soft: any failure returns
-    # Staged=$false and the caller continues with the USB bundled runtime unchanged.
+    # F130/F136: collapse exFAT per-file cold-import cost by staging the
+    # certified OpenClaw/Node runtime into a persistent Street-owned NTFS cache.
+    # Mutable OpenClaw state/config remains per-launch and is never cached here.
+    # The physical flash drive required more than 240 seconds for the OpenClaw
+    # tree alone, so the old ceiling forced a direct-USB fallback. This cache is
+    # keyed by the sealed portable inventory, verifies runtime anchor hashes,
+    # and remains fail-soft if staging or validation cannot complete.
     $portable=[IO.Path]::GetFullPath($PortableRoot)
     $hostRoot=[IO.Path]::GetFullPath($HostLocalRoot)
     if($hostRoot.Equals($portable,(Get-StreetPathComparison)) -or $hostRoot.StartsWith($portable+[IO.Path]::DirectorySeparatorChar,(Get-StreetPathComparison))){
         return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail='Host-local root overlaps the portable root.'}
     }
     try{[void](Assert-StreetNoReparsePointAncestors -Path $hostRoot -Description 'host-local runtime stage root')}catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Host-local root rejected: '+$_.Exception.Message)}}
-    $stageRoot=[IO.Path]::GetFullPath([IO.Path]::Combine($hostRoot,'runtime-stage'))
-    try{[void](Assert-StreetPathWithinRoot -Root $hostRoot -Path $stageRoot -Description 'host-local runtime stage')}catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Runtime stage rejected: '+$_.Exception.Message)}}
+    $streetLocalRoot=[IO.Path]::GetFullPath((Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $hostRoot))))
+    if([IO.Path]::GetFileName($streetLocalRoot) -cne 'StreetAdvisoryAI'){
+        return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Host-local runtime cache root could not be proven from '+$hostRoot)}
+    }
+    $cacheBase=[IO.Path]::GetFullPath([IO.Path]::Combine($streetLocalRoot,'runtime-cache'))
+    try{
+        [void](Assert-StreetNoReparsePointAncestors -Path $cacheBase -AllowMissingLeaf -Description 'host-local runtime cache')
+        if(-not(Test-Path -LiteralPath $cacheBase -PathType Container)){New-Item -ItemType Directory -Path $cacheBase -Force -ErrorAction Stop|Out-Null}
+        [void](Assert-StreetNoReparsePointAncestors -Path $cacheBase -Description 'host-local runtime cache')
+    }catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Runtime cache rejected: '+$_.Exception.Message)}}
+    $sealPath=[IO.Path]::Combine($portable,'portable-integrity.sha256')
+    try{$integritySeal=([IO.File]::ReadAllText($sealPath,[Text.Encoding]::UTF8)).Trim().ToLowerInvariant()}catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Portable integrity seal could not be read: '+$_.Exception.Message)}}
+    if($integritySeal -notmatch '^[0-9a-f]{64}$'){return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail='Portable integrity seal is invalid.'}}
+    $manifestPath=[IO.Path]::Combine($portable,'portable-runtime.json')
+    try{$runtimeManifest=Read-StreetPortableRuntimeJsonBounded -Path $manifestPath -MaximumBytes 262144 -Description 'portable runtime manifest for host runtime cache'}catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Runtime cache manifest read failed: '+$_.Exception.Message)}}
+    $portableInstanceId=[string]$runtimeManifest.portableInstanceId
+    if($portableInstanceId -notmatch '^[0-9a-fA-F]{32}$'){return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail='Portable instance id is invalid for runtime cache.'}}
+    $stageRoot=[IO.Path]::GetFullPath([IO.Path]::Combine($cacheBase,('openclaw-'+$portableInstanceId.Substring(0,8).ToLowerInvariant())))
+    try{[void](Assert-StreetPathWithinRoot -Root $cacheBase -Path $stageRoot -Description 'host-local persistent runtime stage')}catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Runtime stage rejected: '+$_.Exception.Message)}}
     $openClawSource=[IO.Path]::Combine($portable,'Runtime','OpenClaw')
     if(-not(Test-Path -LiteralPath $openClawSource -PathType Container)){return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail='USB Runtime\OpenClaw is missing.'}}
     try{[void](Assert-StreetNoReparsePointAncestors -Path $openClawSource -Description 'bundled OpenClaw runtime source')}catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail=('Bundled runtime source rejected: '+$_.Exception.Message)}}
@@ -102,11 +121,31 @@ function Enter-StreetPortableOpenClawRuntimeStage {
     $nodeSource=[IO.Path]::Combine($portable,'Runtime','Node')
     $stagedNode=[IO.Path]::GetFullPath([IO.Path]::Combine($stageRoot,'Node'))
     $marker=[IO.Path]::Combine($stageRoot,'.street-runtime-stage.json')
+    $sourceCmd=[IO.Path]::Combine($openClawSource,'openclaw.cmd')
+    $sourcePackage=[IO.Path]::Combine($openClawSource,'node_modules','openclaw','package.json')
+    $sourceNode=[IO.Path]::Combine($nodeSource,'node.exe')
+    try{
+        $sourceCmdSha=Get-StreetPortableFileSha256 -Path $sourceCmd
+        $sourcePackageSha=Get-StreetPortableFileSha256 -Path $sourcePackage
+        $sourceNodeSha=if(Test-Path -LiteralPath $sourceNode -PathType Leaf){Get-StreetPortableFileSha256 -Path $sourceNode}else{''}
+    }catch{return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail=('Runtime source anchor hashing failed: '+$_.Exception.Message)}}
     $reuse=$false
     if((Test-Path -LiteralPath $stagedCmd -PathType Leaf) -and (Test-Path -LiteralPath $marker -PathType Leaf)){
         try{
             $existing=Read-StreetPortableRuntimeJsonBounded -Path $marker -MaximumBytes 65536 -Description 'portable runtime stage marker'
-            if([string]$existing.portableRoot -ceq $portable -and [string]$existing.schemaVersion -ceq '1'){$reuse=$true}
+            $stagedPackage=[IO.Path]::Combine($stagedOpenClaw,'node_modules','openclaw','package.json')
+            $stagedNodeExe=[IO.Path]::Combine($stagedNode,'node.exe')
+            $reuse=(
+                [int]$existing.schemaVersion -eq 2 -and
+                [string]$existing.portableInstanceId -ceq $portableInstanceId -and
+                [string]$existing.integritySeal -ceq $integritySeal -and
+                [string]$existing.openClawCmdSha256 -ceq $sourceCmdSha -and
+                [string]$existing.openClawPackageSha256 -ceq $sourcePackageSha -and
+                [string]$existing.nodeExeSha256 -ceq $sourceNodeSha -and
+                (Get-StreetPortableFileSha256 -Path $stagedCmd) -ceq $sourceCmdSha -and
+                (Get-StreetPortableFileSha256 -Path $stagedPackage) -ceq $sourcePackageSha -and
+                ([string]::IsNullOrWhiteSpace($sourceNodeSha) -or ((Get-StreetPortableFileSha256 -Path $stagedNodeExe) -ceq $sourceNodeSha))
+            )
         }catch{$reuse=$false}
     }
     if(-not $reuse){
@@ -114,12 +153,12 @@ function Enter-StreetPortableOpenClawRuntimeStage {
         if(-not(Test-Path -LiteralPath $robocopy -PathType Leaf)){return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot='';Detail='Robocopy.exe is unavailable.'}}
         try{
             $clock=[Diagnostics.Stopwatch]::StartNew()
-            $proc=Start-Process -FilePath $robocopy -ArgumentList @('"'+$openClawSource+'"','"'+$stagedOpenClaw+'"','/E','/MT:16','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP') -PassThru -Wait:$false -WindowStyle Hidden
+            $proc=Start-Process -FilePath $robocopy -ArgumentList @('"'+$openClawSource+'"','"'+$stagedOpenClaw+'"','/MIR','/MT:16','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP') -PassThru -Wait:$false -WindowStyle Hidden
             if(-not $proc.WaitForExit([int]($TimeoutSeconds*1000))){try{$proc.Kill()}catch{};return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail='Runtime stage copy exceeded its time bound.'}}
             if([int]$proc.ExitCode -ge 8){return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail=('Runtime stage copy failed with Robocopy exit '+[string]$proc.ExitCode+'.')}}
             if(-not(Test-Path -LiteralPath $stagedCmd -PathType Leaf)){return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail='Runtime stage is missing openclaw.cmd.'}}
             if(Test-Path -LiteralPath $nodeSource -PathType Container){
-                $proc2=Start-Process -FilePath $robocopy -ArgumentList @('"'+$nodeSource+'"','"'+$stagedNode+'"','/E','/MT:16','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP') -PassThru -Wait:$false -WindowStyle Hidden
+                $proc2=Start-Process -FilePath $robocopy -ArgumentList @('"'+$nodeSource+'"','"'+$stagedNode+'"','/MIR','/MT:16','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/NP') -PassThru -Wait:$false -WindowStyle Hidden
                 if(-not $proc2.WaitForExit([int]($TimeoutSeconds*1000))){try{$proc2.Kill()}catch{};return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail='Node stage copy exceeded its time bound.'}}
                 if([int]$proc2.ExitCode -ge 8){return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail=('Node stage copy failed with Robocopy exit '+[string]$proc2.ExitCode+'.')}}
             }
@@ -127,7 +166,14 @@ function Enter-StreetPortableOpenClawRuntimeStage {
             try{[void](Assert-StreetNoReparsePointAncestors -Path $stagedCmd -Description 'host-local staged OpenClaw runtime command')}catch{
                 return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail=('Staged runtime rejected: '+$_.Exception.Message)}
             }
-            Write-StreetJsonAtomic -Path $marker -Object ([pscustomobject][ordered]@{schemaVersion=1;portableRoot=$portable;stageRoot=$stageRoot;stagedAt=(Get-Date).ToString('o');copyElapsedSeconds=[math]::Round($clock.Elapsed.TotalSeconds,1);copiedBy=$PID;hostName=[Environment]::MachineName}) -Depth 6
+            if((Get-StreetPortableFileSha256 -Path $stagedCmd) -cne $sourceCmdSha){throw 'Staged OpenClaw command hash mismatch.'}
+            $stagedPackage=[IO.Path]::Combine($stagedOpenClaw,'node_modules','openclaw','package.json')
+            if((Get-StreetPortableFileSha256 -Path $stagedPackage) -cne $sourcePackageSha){throw 'Staged OpenClaw package hash mismatch.'}
+            if(-not[string]::IsNullOrWhiteSpace($sourceNodeSha)){
+                $stagedNodeExe=[IO.Path]::Combine($stagedNode,'node.exe')
+                if((Get-StreetPortableFileSha256 -Path $stagedNodeExe) -cne $sourceNodeSha){throw 'Staged Node executable hash mismatch.'}
+            }
+            Write-StreetJsonAtomic -Path $marker -Object ([pscustomobject][ordered]@{schemaVersion=2;portableRoot=$portable;portableInstanceId=$portableInstanceId;integritySeal=$integritySeal;stageRoot=$stageRoot;openClawCmdSha256=$sourceCmdSha;openClawPackageSha256=$sourcePackageSha;nodeExeSha256=$sourceNodeSha;stagedAt=(Get-Date).ToString('o');copyElapsedSeconds=[math]::Round($clock.Elapsed.TotalSeconds,1);copiedBy=$PID;hostName=[Environment]::MachineName}) -Depth 6
         }catch{
             return [pscustomobject][ordered]@{Staged=$false;OpenClawCommand='';NodeDirectory='';StageRoot=$stageRoot;Detail=('Runtime stage copy threw: '+$_.Exception.Message)}
         }
@@ -173,10 +219,11 @@ function Initialize-StreetPortableUpstreamOpenClawEnvironment {
         $staged=Enter-StreetPortableOpenClawRuntimeStage -PortableRoot $layout.PortableRoot -HostLocalRoot $layout.ContainmentRoot
         if([bool]$staged.Staged -and -not[string]::IsNullOrWhiteSpace([string]$staged.OpenClawCommand)){
             $stagedOriginal=[IO.Path]::GetFullPath([string]$staged.OpenClawCommand)
-            # Staged originals are asserted against the host-local containment root, not
-            # the USB portable root, because the disposable session root is where the
-            # certified runtime copy legitimately lives.
-            [void](Assert-StreetPathWithinRoot -Root $layout.ContainmentRoot -Path $stagedOriginal -Description 'host-local staged OpenClaw runtime command')
+            # The runtime cache is persistent and separate from the disposable
+            # OpenClaw session. Constrain execution to the exact seal-keyed stage
+            # returned by the cache builder rather than the per-launch state root.
+            $stagedContainment=[IO.Path]::GetFullPath([string]$staged.StageRoot)
+            [void](Assert-StreetPathWithinRoot -Root $stagedContainment -Path $stagedOriginal -Description 'host-local staged OpenClaw runtime command')
             [void](Assert-StreetNoReparsePointAncestors -Path $stagedOriginal -Description 'host-local staged OpenClaw runtime command')
             if(-not(Test-Path -LiteralPath $stagedOriginal -PathType Leaf)){throw ('Host-local staged OpenClaw runtime command is missing: '+$stagedOriginal)}
             $original=$stagedOriginal
@@ -203,7 +250,7 @@ function Initialize-StreetPortableUpstreamOpenClawEnvironment {
 
     $nodeDir=if($runtimeStaged -and -not[string]::IsNullOrWhiteSpace([string]$staged.NodeDirectory)){
         $stagedNodeDir=[IO.Path]::GetFullPath([string]$staged.NodeDirectory)
-        [void](Assert-StreetPathWithinRoot -Root $layout.ContainmentRoot -Path $stagedNodeDir -Description 'host-local staged Node runtime directory')
+        [void](Assert-StreetPathWithinRoot -Root $runtimeStageRoot -Path $stagedNodeDir -Description 'host-local staged Node runtime directory')
         $stagedNodeDir
     }else{[IO.Path]::Combine($layout.PortableRoot,'Runtime','Node')}
     $openClawDir=[IO.Path]::GetDirectoryName($original)
@@ -254,7 +301,7 @@ function Initialize-StreetPortableUpstreamOpenClawEnvironment {
         schemaVersion=2
         createdAt=(Get-Date).ToString('o')
         mode=$(if([bool]$layout.HostLocal){'upstream-disposable-host-session'}else{'upstream-usb-portable'})
-        description=$(if([bool]$layout.HostLocal){'Street PowerShell bridge executing the certified bundled OpenClaw runtime in a disposable short host-local session; durable intelligence remains in StreetAdvisoryData.'}else{'Street PowerShell bridge executing vendored OpenClaw-USB-Portable environment with Street certified bundled runtime; no generated cmd.exe wrapper boundary'})
+        description=$(if([bool]$layout.HostLocal){'Street PowerShell bridge executing the certified bundled OpenClaw runtime from a seal-keyed persistent host runtime cache while OpenClaw mutable state remains a disposable short host-local session; durable intelligence remains in StreetAdvisoryData.'}else{'Street PowerShell bridge executing vendored OpenClaw-USB-Portable environment with Street certified bundled runtime; no generated cmd.exe wrapper boundary'})
         openClawUsbPortableRepository='https://github.com/techjarves/OpenClaw-USB-Portable'
         openClawUsbPortableCommit='8c8d1e09db616bb82604401d90185f930e097353'
         openClawUsbPortableEnvironmentScript=$upstreamEnvScript
@@ -277,6 +324,9 @@ function Initialize-StreetPortableUpstreamOpenClawEnvironment {
         WrapperPath=$bridge
         BridgePath=$bridge
         OriginalOpenClawCommand=$original
+        RuntimeStaged=[bool]$runtimeStaged
+        RuntimeStageRoot=$(if($runtimeStaged){[string]$runtimeStageRoot}else{''})
+        RuntimeStageDetail=$runtimeStageDetail
         EnvironmentRoot=$layout.EnvironmentRoot
         Home=$layout.Home
         StateRoot=$layout.StateRoot

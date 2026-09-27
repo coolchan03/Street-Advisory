@@ -232,6 +232,19 @@ function Invoke-ExamIntegrityCheck {
     return @{Status='PASS';Detail=('critical files verified in '+$r.Minutes+' min');Log=$r.Log}
 }
 
+function Invoke-ExamSealCheck {
+    # F142: both drive seals must describe the files as they are, or knowledge sync, full
+    # verification and the self-test refuse to run. Fast mode: program files are hashed,
+    # unchanged runtime/model files are compared by size.
+    $seal=Join-Path $DriveRoot 'Maintenance\SEAL-STREET-DRIVE.ps1'
+    if(-not(Test-Path -LiteralPath $seal -PathType Leaf)){return @{Status='FAIL';Detail='Maintenance\SEAL-STREET-DRIVE.ps1 is missing'}}
+    $r=Invoke-ExamPowerShellFile -Script $seal -Arguments @('-Check','-NoPause') -TimeoutSeconds 1800 -LogName 'seal-check'
+    if($r.TimedOut){return @{Status='FAIL';Detail='seal check ran past 30 minutes';Log=$r.Log}}
+    if($r.ExitCode -eq 0 -and $r.Output -match 'SEAL CHECK: CURRENT'){return @{Status='PASS';Detail=('program and drive seals match the files ('+$r.Minutes+' min)');Log=$r.Log}}
+    if($r.ExitCode -eq 3){return @{Status='WARN';Detail=('only runtime files differ from the seal (the running OpenClaw may have written them) | '+$r.Tail);Log=$r.Log}}
+    return @{Status='FAIL';Detail=('drive seal out of date - close Street and run Maintenance\SEAL-STREET-DRIVE.bat | '+$r.Tail);Log=$r.Log}
+}
+
 function Invoke-ExamSourceCheck {
     . (Join-Path $PackRoot 'lib\SourceValidation.ps1')
     $result=Test-StreetPowerShellSourceTree -Root $PackRoot
@@ -250,25 +263,13 @@ function Invoke-ExamSourceCheck {
 }
 
 function Invoke-ExamJsonHealth([string]$Suffix){
-    if(-not(Test-Path -LiteralPath $PythonExe -PathType Leaf)){return @{Status='FAIL';Detail='bundled Python is missing'}}
-    $problems=New-Object 'System.Collections.Generic.List[string]'
-    foreach($tool in @('REPAIR-STREET-WRAPPED-JSON.py','REPAIR-STREET-NESTED-LISTS.py')){
-        $toolPath=Join-Path $DriveRoot $tool
-        if(-not(Test-Path -LiteralPath $toolPath -PathType Leaf)){$problems.Add($tool+' missing');continue}
-        $r=Invoke-ExamChild -FilePath $PythonExe -Arguments @($toolPath) -TimeoutSeconds 1200 -LogName ('json-'+[IO.Path]::GetFileNameWithoutExtension($tool)+$Suffix)
-        if($r.TimedOut -or $r.ExitCode -ne 0){$problems.Add($tool+' scan failed: '+$r.Tail);continue}
-        if($r.Output -match 'damaged:\s*([1-9]\d*)'){$problems.Add($Matches[1]+' file(s) still have value/Count wrappers - run REPAIR-STREET-WRAPPED-JSON.bat')}
-        if($r.Output -match 'files to fix:\s*([1-9]\d*)'){$problems.Add($Matches[1]+' file(s) still have nested lists - run REPAIR-STREET-NESTED-LISTS.bat')}
-    }
-    $statePath=Join-Path $StreetHome 'learning\state.json'
-    if(Test-Path -LiteralPath $statePath -PathType Leaf){
-        $state=[IO.File]::ReadAllText($statePath)|ConvertFrom-Json
-        $nested=0
-        foreach($listName in @('documents','webReports')){foreach($item in @($state.$listName)){if($item -is [Array]){$nested++}}}
-        if($nested -gt 0){$problems.Add('learning state has '+$nested+' nested list element(s)')}
-    }
-    if($problems.Count -gt 0){return @{Status='FAIL';Detail=($problems.ToArray() -join ' | ')}}
-    return @{Status='PASS';Detail='no wrapped or nested JSON lists; learning state shape ok'}
+    $toolPath=Join-Path $PackRoot 'tools\TEST-STREET-JSON-HEALTH.ps1'
+    if(-not(Test-Path -LiteralPath $toolPath -PathType Leaf)){return @{Status='FAIL';Detail='JSON health checker is missing'}}
+    $r=Invoke-ExamPowerShellFile -Script $toolPath -Arguments @('-Root',$DriveRoot) -TimeoutSeconds 1200 -LogName ('json-health'+$Suffix)
+    if($r.TimedOut){return @{Status='FAIL';Detail='JSON health scan ran past 20 minutes';Log=$r.Log}}
+    if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=('JSON health scan failed: '+$r.Tail);Log=$r.Log}}
+    if($r.Output -notmatch 'JSON_HEALTH_PASS'){return @{Status='FAIL';Detail=('JSON health scan returned no PASS marker: '+$r.Tail);Log=$r.Log}}
+    return @{Status='PASS';Detail='no wrapped or nested JSON regressions; JSON files parse cleanly';Log=$r.Log}
 }
 
 function Invoke-ExamCapsuleCheck {
@@ -321,7 +322,7 @@ function Invoke-ExamModelStoreCheck {
     if($missing -gt 0){return @{Status='FAIL';Detail=($missing.ToString()+' model file(s) missing or the wrong size for '+$active.Model)}}
     $installed=New-Object 'System.Collections.Generic.List[string]'
     foreach($t in @('street-t2','street-t3','street-t4')){if(Test-Path -LiteralPath (Join-Path $DriveRoot ('OllamaModels\manifests\registry.ollama.ai\library\'+$t+'\latest')) -PathType Leaf){$installed.Add($t)}}
-    $backups=if($installed.Count -gt 0){$installed.ToArray() -join ', '}else{'none installed (run GET-STREET-MODEL-TIERS.bat)'}
+    $backups=if($installed.Count -gt 0){$installed.ToArray() -join ', '}else{'none installed (run Maintenance\GET-STREET-MODEL-TIERS.bat)'}
     $status=if($installed.Count -gt 0){'PASS'}else{'WARN'}
     return @{Status=$status;Detail=('tier '+$active.Tier+' model '+$active.Model+' complete | backup tiers: '+$backups)}
 }
@@ -370,6 +371,19 @@ function Invoke-ExamAgentsList {
     return @{Status='PASS';Detail='OpenClaw lists street, louis and caine'}
 }
 
+function Invoke-ExamPluginCheck {
+    $r=Invoke-ExamOpenClaw -Arguments @('plugins','list','--json') -TimeoutSeconds 300 -LogName 'openclaw-plugins'
+    if($r.TimedOut){return @{Status='FAIL';Detail='openclaw plugins list ran past 5 minutes'}}
+    if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=('openclaw plugins list failed (exit '+$r.ExitCode+') | '+$r.Tail)}}
+    $required=@('browser','web-readability','memory-wiki')
+    $missing=@($required|Where-Object{$r.Output -notmatch ('(?i)'+[regex]::Escape($_))})
+    if($missing.Count -gt 0){return @{Status='FAIL';Detail=('required OpenClaw plugins were not listed: '+($missing -join ', ')+' | '+$r.Tail)}}
+    $optional=New-Object 'System.Collections.Generic.List[string]'
+    foreach($name in @('exa','brave','tavily','firecrawl')){if($r.Output -match ('(?i)'+[regex]::Escape($name))){$optional.Add($name)}}
+    $optionalText=if($optional.Count -gt 0){$optional -join ','}else{'none'}
+    return @{Status='PASS';Detail=('required plugins loaded: browser, web-readability, memory-wiki | optional search plugins present: '+$optionalText)}
+}
+
 function Invoke-ExamWebSearch {
     $last=''
     for($attempt=1;$attempt -le 2;$attempt++){
@@ -394,14 +408,42 @@ function Invoke-ExamWebFetch {
 
 function Invoke-ExamAgentTurn([string]$Agent){
     $marker='EXAM_'+$Agent.ToUpperInvariant()+'_OK'
-    $promptPath=Join-Path $script:RunRoot ('turn-'+$Agent+'.txt')
-    [IO.File]::WriteAllText($promptPath,('This is an automated health check. Reply with exactly this text and nothing else: '+$marker),(New-Object Text.UTF8Encoding($false)))
-    $session='exam-'+$Agent+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
-    $r=Invoke-ExamOpenClaw -Arguments @('agent','--agent',$Agent,'--session-key',$session,'--message-file',$promptPath,'--thinking','off','--timeout','1500','--json') -TimeoutSeconds 1800 -LogName ('turn-'+$Agent)
-    if($r.TimedOut){return @{Status='FAIL';Detail=($Agent+' turn ran past 30 minutes')}}
-    if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=($Agent+' turn exit '+$r.ExitCode+' | '+$r.Tail)}}
-    if($r.Output -match [regex]::Escape($marker)){return @{Status='PASS';Detail=($Agent+' answered through the OpenClaw gateway in '+$r.Minutes+' min')}}
-    return @{Status='WARN';Detail=($Agent+' answered but not with the exact marker (small models sometimes paraphrase) | '+$r.Tail)}
+    $prompt='Reply with exact ASCII text '+$marker+' only.'
+    $sessionBase='agent:'+$Agent+':exam-'+$Agent+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
+    $url='http://127.0.0.1:'+$GatewayPort+'/v1/chat/completions'
+    $last=''
+    for($attempt=1;$attempt -le 2;$attempt++){
+        $response=$null
+        try{
+            $body=@{model=('openclaw/'+$Agent);stream=$false;messages=@(@{role='user';content=$prompt})}|ConvertTo-Json -Depth 8 -Compress
+            $bytes=[Text.Encoding]::UTF8.GetBytes($body)
+            $request=[Net.HttpWebRequest]::Create($url)
+            $request.Method='POST';$request.Proxy=$null;$request.KeepAlive=$false
+            $request.ContentType='application/json';$request.Accept='application/json'
+            $request.Timeout=900000;$request.ReadWriteTimeout=900000
+            $request.Headers['x-openclaw-session-key']=($sessionBase+'-'+$attempt)
+            $request.ContentLength=$bytes.Length
+            $stream=$request.GetRequestStream();try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
+            $response=[Net.HttpWebResponse]$request.GetResponse()
+            $status=[int]$response.StatusCode
+            $reader=New-Object IO.StreamReader($response.GetResponseStream(),[Text.Encoding]::UTF8)
+            try{$raw=$reader.ReadToEnd()}finally{$reader.Dispose()}
+            if($status -ne 200){$last='HTTP '+$status+' | '+$raw;continue}
+            $payload=$raw|ConvertFrom-Json -ErrorAction Stop
+            $reply=[string]$payload.choices[0].message.content
+            if([string]::IsNullOrWhiteSpace($reply)){$last='HTTP 200 but assistant content was empty';continue}
+            $normalized=($reply -replace '\[\[?\s*/?\s*reply_to[^\]]*\]\]?','').Trim()
+            $normalized=$normalized.Trim([char[]]@([char]96,[char]34,[char]39,[char]42)).TrimEnd([char[]]@([char]46,[char]33)).Trim()
+            if($normalized -ceq $marker){return @{Status='PASS';Detail=($Agent+' answered through private Gateway HTTP without device identity (attempt '+$attempt+')')}}
+            return @{Status='WARN';Detail=($Agent+' answered through private Gateway HTTP but not with the exact marker | reply='+$normalized)}
+        }catch{
+            $last=$_.Exception.Message
+            if($attempt -lt 2){Start-Sleep -Seconds 2}
+        }finally{
+            if($null -ne $response){try{$response.Dispose()}catch{}}
+        }
+    }
+    return @{Status='FAIL';Detail=($Agent+' private Gateway HTTP turn failed twice | '+$last)}
 }
 
 function Invoke-ExamSyncPreview {
@@ -419,15 +461,33 @@ function Invoke-ExamLearningCycle([string]$Label){
     if($NoLearning){return @{Status='SKIP';Detail='learning cycles turned off for this run (-NoLearning)'}}
     if(Test-ExamLearningControllerRunning){return @{Status='WARN';Detail='another learning controller is already running; exam did not start a second one'}}
     $statePath=Join-Path $StreetHome 'learning\state.json'
-    $before=0;try{$before=[int](([IO.File]::ReadAllText($statePath)|ConvertFrom-Json).webCycleCount)}catch{$before=0}
-    Write-ExamLine ('    running one full web learning cycle ('+$Label+'); live output follows') 'DarkCyan'
-    $r=Invoke-ExamPowerShellFile -Script (Join-Path $PackRoot 'RUN-STREET-UNATTENDED.ps1') -Arguments @('-Mode','WebOnly','-Once','-Compact','-NoPause') -TimeoutSeconds 9000 -LogName ('learning-'+$Label) -Live
-    $after=0;try{$after=[int](([IO.File]::ReadAllText($statePath)|ConvertFrom-Json).webCycleCount)}catch{$after=0}
-    if($r.TimedOut){return @{Status='FAIL';Detail=('learning cycle ran past 150 minutes and was stopped')}}
-    if($r.ExitCode -eq 130){throw 'EXAM_STOPPED_BY_OPERATOR'}
-    if($r.ExitCode -eq 0 -and $after -gt $before){return @{Status='PASS';Detail=('Learner -> Judge -> Manager cycle committed new knowledge in '+$r.Minutes+' min (web cycles '+$before+' -> '+$after+')')}}
-    if($r.ExitCode -eq 0){return @{Status='WARN';Detail=('cycle ended cleanly in '+$r.Minutes+' min but committed nothing new (source-limited or deferred)')}}
-    return @{Status='FAIL';Detail=('learning cycle exit '+$r.ExitCode+' after '+$r.Minutes+' min; see StreetAdvisoryData\logs\LATEST.txt')}
+    $beforeWeb=0;$beforeManager=0
+    try{
+        $beforeState=[IO.File]::ReadAllText($statePath)|ConvertFrom-Json
+        $beforeWeb=[int]$beforeState.webCycleCount
+        $beforeManager=[int]$beforeState.managerReviewCount
+    }catch{}
+    for($attempt=1;$attempt -le 2;$attempt++){
+        Write-ExamLine ('    running full web learning certification ('+$Label+', attempt '+$attempt+'); live output follows') 'DarkCyan'
+        $r=Invoke-ExamPowerShellFile -Script (Join-Path $PackRoot 'RUN-STREET-UNATTENDED.ps1') -Arguments @('-Mode','WebOnly','-Once','-Compact','-NoPause') -TimeoutSeconds 9000 -LogName ('learning-'+$Label+'-'+$attempt) -Live
+        $afterWeb=$beforeWeb;$afterManager=$beforeManager
+        try{
+            $afterState=[IO.File]::ReadAllText($statePath)|ConvertFrom-Json
+            $afterWeb=[int]$afterState.webCycleCount
+            $afterManager=[int]$afterState.managerReviewCount
+        }catch{}
+        if($r.TimedOut){return @{Status='FAIL';Detail='learning cycle ran past 150 minutes and was stopped'}}
+        if($r.ExitCode -eq 130){throw 'EXAM_STOPPED_BY_OPERATOR'}
+        if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=('learning cycle exit '+$r.ExitCode+' after '+$r.Minutes+' min; see StreetAdvisoryData\logs\LATEST.txt')}}
+        if($afterWeb -gt $beforeWeb){return @{Status='PASS';Detail=('Learner -> Judge -> Manager path committed new web knowledge in '+$r.Minutes+' min (web cycles '+$beforeWeb+' -> '+$afterWeb+')')}}
+        if($afterManager -gt $beforeManager -and $attempt -lt 2){
+            Write-ExamLine ('    a due Manager review completed first (manager reviews '+$beforeManager+' -> '+$afterManager+'); continuing once to prove the web-learning commit') 'DarkGray'
+            $beforeManager=$afterManager
+            continue
+        }
+        return @{Status='WARN';Detail=('cycle ended cleanly in '+$r.Minutes+' min but committed nothing new (source-limited or deferred)')}
+    }
+    return @{Status='WARN';Detail='bounded learning certification ended without a web-cycle commit'}
 }
 
 function Invoke-ExamResourceCheck {
@@ -491,6 +551,7 @@ try{
     # Phase 1 - drive, integrity, code and data
     Invoke-ExamStage 'P1-01' 'Drive space and write test' {Invoke-ExamDriveCheck}
     Invoke-ExamStage 'P1-02' 'Portable integrity (critical files)' {Invoke-ExamIntegrityCheck}
+    Invoke-ExamStage 'P1-02S' 'Program and drive seals current' {Invoke-ExamSealCheck}
     Invoke-ExamStage 'P1-03' 'PowerShell source gate' {Invoke-ExamSourceCheck}
     Invoke-ExamStage 'P1-04' 'JSON data health' {Invoke-ExamJsonHealth '-start'}
     Invoke-ExamStage 'P1-05' 'Knowledge capsules' {Invoke-ExamCapsuleCheck}
@@ -500,6 +561,7 @@ try{
     Invoke-ExamStage 'P2-01' 'Private Ollama' {Invoke-ExamOllamaCheck}
     Invoke-ExamStage 'P2-02' 'Model speed' {Invoke-ExamSpeedCheck}
     Invoke-ExamStage 'P2-03' 'OpenClaw gateway and web page' {Invoke-ExamGatewayCheck}
+    Invoke-ExamStage 'P2-03P' 'OpenClaw required plugins' {Invoke-ExamPluginCheck}
     Invoke-ExamStage 'P2-04' 'OpenClaw agents' {Invoke-ExamAgentsList}
     Invoke-ExamStage 'P2-05' 'Web search' {Invoke-ExamWebSearch}
     Invoke-ExamStage 'P2-06' 'Web page fetch' {Invoke-ExamWebFetch}

@@ -7,12 +7,13 @@ def ck(n,c,d=''):
 release=(ROOT/'lib/ReleaseProfile.ps1').read_text('utf-8')
 profile=json.loads((ROOT/'data/model-profile.default.json').read_text('utf-8'))
 web=(ROOT/'RUN-STREET-WEB-RESEARCH.ps1').read_text('utf-8')
+provider_portfolio=(ROOT/'lib/PortableOpenClawPluginPortfolio.ps1').read_text('utf-8')
 legacy=(ROOT/'RUN-STREET-LEGACY-REVIEW.ps1').read_text('utf-8')
 runtime=(ROOT/'lib/RuntimeTelemetry.ps1').read_text('utf-8')
 selftest=(ROOT/'RUN-STREET-SELF-TEST.ps1').read_text('utf-8')
 dash=(ROOT/'Street-Advisory-Dashboard.ps1').read_text('utf-8')
 system_tools=(ROOT/'Street-System-Tools.ps1').read_text('utf-8')
-ck('current cumulative release identity', "StreetAdvisoryReleaseVersion = '25.1'" in release)
+ck('current cumulative release identity', "StreetAdvisoryReleaseVersion = '25.9'" in release)
 ck('Q5 default source', profile.get('sourceModel')=='deepseek-q5:latest')
 for prop,val in [('WebResearchNoFirstChunkSeconds',420),('LegacyLouisNoFirstChunkSeconds',420),('LegacyCaineNoFirstChunkSeconds',420),('WebEvidenceSourceMinimum',3),('WebEvidenceSourceTarget',4),('WebEvidenceSourceMaximum',5)]:
     ck(prop, bool(re.search(rf'{prop}\s*=\s*{val}\b',release)))
@@ -23,7 +24,7 @@ ck('repair mutex nested-safe', 'RepairMutexAlreadyHeld' in runtime and 'ownsRepa
 ck('selftest Host automatic-variable detector intact', r'\$host\s*=' in selftest and "$host/$Host" in selftest and "$hostProfileText/$hostProfileText" not in selftest)
 ck('stall batch shrink', all(x in legacy for x in ['TOTAL_BUDGET','NO_FIRST_CHUNK','CHUNK_STALL','single-recovery']))
 ck('unified backlog/current-maintenance dashboard', ('BACKLOG' in dash or 'MAINT' in dash))
-for provider in ['parallel-free','duckduckgo']: ck('provider '+provider, provider in web.lower())
+for provider in ['parallel-free','duckduckgo']: ck('provider '+provider, provider in (web+'\n'+provider_portfolio).lower())
 for label in ['v20.1 knowledge intelligence contract','v20.2 runtime safety contract','v20.3 portable runtime contract','v20.4 cumulative reliability contract']:
     ck('selftest '+label,label in selftest)
 ck('temporary current focused certification removed', not (ROOT/'tests/RUN-STREET-v20.4-CERTIFICATION.bat').exists() and not (ROOT/'tests/RUN-STREET-v20.4-CERTIFICATION.ps1').exists() and not (ROOT/'tests/RUN-STREET-v20.4-KNOWN-ERRORS-RETEST.ps1').exists())

@@ -154,6 +154,12 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         WebFetchCapabilityCacheMinutes = 30
         WebSourceExhaustionTopicSkips = 2
         WebSourceLimitedCooldownHours = 24
+        # F130: successful URLs remain in the immutable provenance ledger, but ordinary
+        # completed sources become eligible again after a bounded cooldown so mature
+        # learners do not permanently exhaust evergreen research results.
+        WebCompletedUrlReuseCooldownDays = 30
+        # Credentialed search engines are rescue capacity, not a per-query multiplier.
+        WebSearchCredentialedRescueMaxQueriesPerProvider = 1
         MaxStudySectionPages = 18
         MaxStudySourceChars = 120000
         LearningManagerReviewEvery = 3
@@ -175,7 +181,7 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         ReliabilityDiskResumeMarginBytes = 536870912
         ReliabilityResourcePressureRetrySeconds = 60
         HotWebReportLimit = 256
-        WebSourceHotHistoryLimit = 512
+        WebSourceHotHistoryLimit = 2048
         ReliabilityHeartbeatStaleSeconds = 180
         ReliabilityProviderFailureThreshold = 2
         ReliabilityProviderCooldownSeconds = 300

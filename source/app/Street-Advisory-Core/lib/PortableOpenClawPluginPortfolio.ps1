@@ -7,6 +7,8 @@ function Get-StreetPortableOpenClawPluginPortfolio {
         [pscustomobject][ordered]@{Id='web-readability';Package='@openclaw/web-readability-plugin';Bundled=$true;Provider='';InstallAction='enable'},
         [pscustomobject][ordered]@{Id='memory-wiki';Package='@openclaw/memory-wiki-plugin';Bundled=$true;Provider='';InstallAction='enable'},
         [pscustomobject][ordered]@{Id='exa';Package='@openclaw/exa-plugin';Bundled=$false;Provider='exa';InstallAction='install-pinned'},
+        [pscustomobject][ordered]@{Id='brave';Package='@openclaw/brave-plugin';Bundled=$false;Provider='brave';InstallAction='install-pinned'},
+        [pscustomobject][ordered]@{Id='tavily';Package='@openclaw/tavily-plugin';Bundled=$false;Provider='tavily';InstallAction='install-pinned'},
         [pscustomobject][ordered]@{Id='firecrawl';Package='@openclaw/firecrawl-plugin';Bundled=$false;Provider='firecrawl';InstallAction='install-pinned'}
     )
 }
@@ -39,6 +41,8 @@ function Test-StreetPortableOpenClawPluginReady {
 function Test-StreetPortableOpenClawConfiguredCredential {
     param([Parameter(Mandatory=$true)][string]$PluginId)
     if($PluginId -ceq 'exa' -and -not[string]::IsNullOrWhiteSpace([string]$env:EXA_API_KEY)){return $true}
+    if($PluginId -ceq 'brave' -and -not[string]::IsNullOrWhiteSpace([string]$env:BRAVE_API_KEY)){return $true}
+    if($PluginId -ceq 'tavily' -and -not[string]::IsNullOrWhiteSpace([string]$env:TAVILY_API_KEY)){return $true}
     if($PluginId -ceq 'firecrawl' -and -not[string]::IsNullOrWhiteSpace([string]$env:FIRECRAWL_API_KEY)){return $true}
     $configPath=[string]$env:OPENCLAW_CONFIG_PATH
     if([string]::IsNullOrWhiteSpace($configPath) -or -not(Test-Path -LiteralPath $configPath -PathType Leaf)){return $false}
@@ -53,12 +57,12 @@ function Test-StreetPortableOpenClawConfiguredCredential {
         if($null -ne $keyProp -and $null -ne $keyProp.Value){
             foreach($name in @('apiKey','key','token')){
                 $p=$keyProp.Value.PSObject.Properties[$name]
-                if($null -ne $p -and -not[string]::IsNullOrWhiteSpace([string]$p.Value)){return $true}
+                if($null -ne $p -and $p.Value -is [string] -and -not[string]::IsNullOrWhiteSpace([string]$p.Value)){return $true}
             }
         }
         foreach($name in @('apiKey','key','token')){
             $p=$entry.Value.config.PSObject.Properties[$name]
-            if($null -ne $p -and -not[string]::IsNullOrWhiteSpace([string]$p.Value)){return $true}
+            if($null -ne $p -and $p.Value -is [string] -and -not[string]::IsNullOrWhiteSpace([string]$p.Value)){return $true}
         }
     }catch{}
     return $false
@@ -76,6 +80,12 @@ function Get-StreetPortableWebProviderPortfolio {
     if(-not[string]::IsNullOrWhiteSpace($StateRoot)){$status=Read-StreetPortableOpenClawPluginPortfolioStatus -StateRoot $StateRoot}
     if((Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'exa') -and (Test-StreetPortableOpenClawConfiguredCredential -PluginId 'exa')){
         $providers.Add([pscustomobject][ordered]@{Id='exa';Slug='exa';Source='plugin';RequiresCredential=$true})
+    }
+    if((Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'brave') -and (Test-StreetPortableOpenClawConfiguredCredential -PluginId 'brave')){
+        $providers.Add([pscustomobject][ordered]@{Id='brave';Slug='brave';Source='plugin';RequiresCredential=$true})
+    }
+    if((Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'tavily') -and (Test-StreetPortableOpenClawConfiguredCredential -PluginId 'tavily')){
+        $providers.Add([pscustomobject][ordered]@{Id='tavily';Slug='tavily';Source='plugin';RequiresCredential=$true})
     }
     if(Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'firecrawl'){
         if(Test-StreetPortableOpenClawConfiguredCredential -PluginId 'firecrawl'){$providers.Add([pscustomobject][ordered]@{Id='firecrawl';Slug='firecrawl';Source='plugin';RequiresCredential=$true})}

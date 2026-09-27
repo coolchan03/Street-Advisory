@@ -747,8 +747,10 @@ function Start-StreetPortableUsbStateSession {
         [void](Assert-StreetPathWithinRoot -Root $portable -Path $pair.Path)
         [void](Assert-StreetNoReparsePointAncestors -Path $pair.Path -Description $pair.Description)
     }
-    $config=Join-Path $openClawRoot 'openclaw.json'
-    if(-not(Test-Path -LiteralPath $config -PathType Leaf)){throw ('Portable OpenClaw state is missing openclaw.json: '+$config)}
+    $activeConfig=Join-Path $openClawRoot 'openclaw.active.json'
+    $legacyConfig=Join-Path $openClawRoot 'openclaw.json'
+    $config=if(Test-Path -LiteralPath $activeConfig -PathType Leaf){$activeConfig}else{$legacyConfig}
+    if(-not(Test-Path -LiteralPath $config -PathType Leaf)){throw ('Portable OpenClaw state is missing both openclaw.active.json and openclaw.json: '+$openClawRoot)}
     $sessionId=[guid]::NewGuid().ToString('N')
     $runtimeRoot=Join-Path $coord ('session-'+$sessionId)
     New-Item -ItemType Directory -Path $runtimeRoot -Force -ErrorAction Stop|Out-Null
@@ -1175,7 +1177,7 @@ function Disable-StreetPortableOpenClawPluginForSession {
         $search=$config.tools.web.search
         if($null -ne $search.PSObject.Properties['provider']){
             $provider=[string]$search.provider
-            foreach($pluginId in @($disabled.ToArray())){if($provider -ieq $pluginId){Set-StreetObjectProperty -Object $search -Name 'enabled' -Value $false|Out-Null}}
+            foreach($pluginId in @($disabled.ToArray())){if($provider -ieq $pluginId -or $provider -ilike ($pluginId+'-*')){Set-StreetObjectProperty -Object $search -Name 'enabled' -Value $false|Out-Null}}
         }
     }
     $sessionConfig=Join-Path $runtime ('openclaw-session-quarantine-'+[guid]::NewGuid().ToString('N')+'.json')

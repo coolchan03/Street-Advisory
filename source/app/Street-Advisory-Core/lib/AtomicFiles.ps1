@@ -1,3 +1,11 @@
+# F136: Windows PowerShell 5.1 ships an extended-type 'Count' property for System.Array.
+# Any array that has been wrapped in a PSObject (returned from a function, stored in a
+# property, piped) then serializes through ConvertTo-Json as {"value":[...],"Count":n}
+# instead of [...]. That silently corrupted Street's JSON state files. Removing that one
+# type-data entry is the standard fix; .Count keeps working through PowerShell's intrinsic
+# Count member. PowerShell 6+ never had the problem.
+if($PSVersionTable.PSVersion.Major -lt 6){try{Remove-TypeData -TypeName System.Array -ErrorAction Stop}catch{}}
+
 function Assert-StreetAtomicFileTarget {
     param([Parameter(Mandatory=$true)][string]$Path)
     if(Get-Command Assert-StreetPortableFilePathLength -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetPortableFilePathLength -Path $Path -Description 'atomic file target')}elseif(Get-Command Assert-StreetPortablePathLength -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetPortablePathLength -Path $Path -Description 'atomic file target')}
@@ -113,6 +121,19 @@ function Remove-StreetFileLongPathSafe {
     return $true
 }
 
+function Remove-StreetDirectoryLongPathSafe {
+    param([Parameter(Mandatory=$true)][string]$Path,[switch]$AllowMissing)
+    $full=[System.IO.Path]::GetFullPath($Path)
+    if(-not[System.IO.Directory]::Exists($full)){if($AllowMissing){return $false};throw ('Directory does not exist: '+$full)}
+    $attributes=[System.IO.File]::GetAttributes($full)
+    if(($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('STREET_DIRECTORY_DELETE_REPARSE_REFUSED: '+$full)}
+    $safeAttributes=$attributes -band (-bnot ([System.IO.FileAttributes]::ReadOnly -bor [System.IO.FileAttributes]::System))
+    if($safeAttributes -ne $attributes){[System.IO.File]::SetAttributes($full,$safeAttributes)}
+    [System.IO.Directory]::Delete($full,$false)
+    if([System.IO.Directory]::Exists($full)){throw ('STREET_DIRECTORY_DELETE_FAILED: '+$full)}
+    return $true
+}
+
 function Remove-StreetDirectoryTreeLongPathSafe {
     param(
         [Parameter(Mandatory=$true)][string]$ProtectedRoot,
@@ -130,9 +151,9 @@ function Remove-StreetDirectoryTreeLongPathSafe {
     }
     foreach($dir in @($items | Where-Object { $_.PSIsContainer } | Sort-Object { ([string]$_.FullName).Length } -Descending))
     {
-        if([System.IO.Directory]::Exists([string]$dir.FullName)){[System.IO.Directory]::Delete([string]$dir.FullName,$false)}
+        if([System.IO.Directory]::Exists([string]$dir.FullName)){[void](Remove-StreetDirectoryLongPathSafe -Path ([string]$dir.FullName))}
     }
-    if([System.IO.Directory]::Exists($full)){[System.IO.Directory]::Delete($full,$false)}
+    if([System.IO.Directory]::Exists($full)){[void](Remove-StreetDirectoryLongPathSafe -Path $full)}
     if([System.IO.Directory]::Exists($full)){throw ('STREET_LONG_PATH_TREE_DELETE_FAILED: '+$full)}
     return $true
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Street Advisory model tiers. T1 is the packaged primary model. Lower tiers are used automatically on slow or low-memory computers once they are installed with GET-STREET-MODEL-TIERS.bat. T4 is an emergency model for chat and small jobs only; learning is refused on it.",
+  "note": "Street Advisory model tiers. T1 is the packaged primary model. Lower tiers are used automatically on slow or low-memory computers once they are installed with Maintenance\\GET-STREET-MODEL-TIERS.bat. T4 is an emergency model for chat and small jobs only; learning is refused on it.",
   "tiers": [
     {
       "id": "T1",
@@ -16,14 +16,15 @@
       "label": "Middle - same DeepSeek R1 Distill Llama 8B, 4-bit",
       "learningAllowed": true,
       "minTokensPerSecond": 3.5,
-      "pullSource": "hf.co/bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF:Q4_K_M",
+      "pullSource": "deepseek-r1:8b-llama-distill-q4_K_M",
+      "fallbackSource": "hf.co/bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF:Q4_K_M",
       "approxGB": 4.9,
       "profile": {
         "schemaVersion": 1,
         "provider": "ollama",
         "alias": "street-t2",
         "runtimeModel": "street-t2:latest",
-        "sourceModel": "hf.co/bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF:Q4_K_M",
+        "sourceModel": "deepseek-r1:8b-llama-distill-q4_K_M",
         "providerModel": "ollama/street-t2",
         "contextTokens": 16384,
         "thinkingDefault": "off",

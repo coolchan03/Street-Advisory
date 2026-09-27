@@ -1,5 +1,9 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
+REM F137: on the portable drive, the portable overnight exam replaces this host exam.
+if exist "%~dp0..\portable-runtime.json" echo This is the Street Advisory portable drive: starting the portable overnight exam instead.
+if exist "%~dp0..\portable-runtime.json" call "%~dp0..\RUN-STREET-OVERNIGHT-EXAM.bat"
+if exist "%~dp0..\portable-runtime.json" exit /b %ERRORLEVEL%
 title Street Advisory v25.9 - Overnight Exam then Web Learning
 set "SUPER_NOPAUSE=0"
 set "SUPER_USER_RESUME=0"

@@ -8,7 +8,7 @@ The real Windows/USB F58 run successfully completed package verification, USB id
 
 Observed F58 destination:
 
-`C:\Users\coolc\SA\i-2e45008d\oc-7d9cd82a3bad46eb\O\agents\caine\session-sqlite-import-archive\agent_caine_explicit_model-run-4f054582-b4ab-4307-a744-094ff74074a9.model-run-4f054582-b4ab-4307-a744-094ff74074a9.trajectory-path.json.imported-1788637976918`
+`C:\Users\alice\SA\i-01234567\oc-7d9cd82a3bad46eb\O\agents\caine\session-sqlite-import-archive\agent_caine_explicit_model-run-4f054582-b4ab-4307-a744-094ff74074a9.model-run-4f054582-b4ab-4307-a744-094ff74074a9.trajectory-path.json.imported-1788637976918`
 
 Observed length: **252 characters**.
 

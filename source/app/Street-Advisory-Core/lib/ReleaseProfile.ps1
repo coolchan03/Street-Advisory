@@ -143,14 +143,23 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         ModelKeepAlive = '15m'
         AgentTimeoutSeconds = 0
         WebTimeoutSeconds = 0
-        WebEvidenceSourceMinimum = 3
-        WebEvidenceSourceTarget = 4
-        WebEvidenceSourceMaximum = 5
-        WebComplexEvidenceSourceTarget = 6
-        WebComplexEvidenceSourceMaximum = 7
+        # F137: search quota is limited and learning runs in a loop, so each question uses at
+        # most 3 sources. Two is accepted, but such answers go into the open-questions ledger
+        # so the question is revisited later with new sources.
+        WebEvidenceSourceMinimum = 2
+        WebEvidenceSourceTarget = 3
+        WebEvidenceSourceMaximum = 3
+        WebComplexEvidenceSourceTarget = 3
+        WebComplexEvidenceSourceMaximum = 3
         WebFetchCapabilityCacheMinutes = 30
         WebSourceExhaustionTopicSkips = 2
         WebSourceLimitedCooldownHours = 24
+        # F130: successful URLs remain in the immutable provenance ledger, but ordinary
+        # completed sources become eligible again after a bounded cooldown so mature
+        # learners do not permanently exhaust evergreen research results.
+        WebCompletedUrlReuseCooldownDays = 30
+        # Credentialed search engines are rescue capacity, not a per-query multiplier.
+        WebSearchCredentialedRescueMaxQueriesPerProvider = 1
         MaxStudySectionPages = 18
         MaxStudySourceChars = 120000
         LearningManagerReviewEvery = 3
@@ -172,7 +181,7 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         ReliabilityDiskResumeMarginBytes = 536870912
         ReliabilityResourcePressureRetrySeconds = 60
         HotWebReportLimit = 256
-        WebSourceHotHistoryLimit = 512
+        WebSourceHotHistoryLimit = 2048
         ReliabilityHeartbeatStaleSeconds = 180
         ReliabilityProviderFailureThreshold = 2
         ReliabilityProviderCooldownSeconds = 300
@@ -308,7 +317,13 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         RestartDiagnosticDisplaySeconds = 0
         PostStopInputQuietMilliseconds = 1500
         PostStopInputDrainMaxMilliseconds = 5000
-        OpenClawUtilityTimeoutSeconds = 45
+        # F131: cold `plugins list --json` on exFAT USB pages in large plugin module
+        # files (observed exa cold-import ~93s inside the gateway; the same tree is
+        # read by the preflight). A 45s preflight times out, warms nothing, and leaks
+        # the killed process descendants. The preflight cap is 180s, so grant the full
+        # practical budget: it completes, warms the OS page cache for the gateway's own
+        # plugin load, and returns green instead of timing out.
+        OpenClawUtilityTimeoutSeconds = 175
         # Safety-critical `openclaw config validate` can load active schemas,
         # plugins, and provider metadata. Physical F65 required more than 120s on
         # the certified laptop, so keep one shared 240s bound instead of false-
@@ -428,7 +443,7 @@ function ConvertTo-StreetAdvisoryModelProfile {
     param(
         [Parameter(Mandatory=$true)]$Config,
         [AllowEmptyString()][string]$ConfigPath='',
-        [ValidateSet('package-default','external-config','candidate')][string]$ProfileSource='candidate'
+        [ValidateSet('package-default','external-config','candidate','tier-override')][string]$ProfileSource='candidate'
     )
     if($null -eq $Config){throw 'Model profile is empty.'}
     $allowed=@('schemaVersion','provider','alias','runtimeModel','sourceModel','providerModel','contextTokens','thinkingDefault','keepAlive')
@@ -515,9 +530,62 @@ function Get-StreetAdvisoryModelProfile {
     return (ConvertTo-StreetAdvisoryModelProfile -Config $obj -ConfigPath $path -ProfileSource 'external-config')
 }
 
+function Get-StreetAdvisoryModelTierCatalog {
+    # F137: model tiers for slow or low-memory computers (data\model-tiers.json).
+    $packRoot=Split-Path -Parent $script:StreetAdvisoryReleaseProfileRoot
+    $path=[System.IO.Path]::GetFullPath((Join-Path $packRoot 'data\model-tiers.json'))
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return $null}
+    $obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 1048576 -Description 'model tier catalog'
+    if([int]$obj.schemaVersion -ne 1){throw ('Unsupported model tier catalog schema '+[string]$obj.schemaVersion)}
+    $obj|Add-Member -NotePropertyName Path -NotePropertyValue $path -Force
+    return $obj
+}
+
+function Get-StreetAdvisoryModelTierDefinition {
+    param([Parameter(Mandatory=$true)][string]$Tier)
+    $id=([string]$Tier).Trim().ToUpperInvariant()
+    $catalog=Get-StreetAdvisoryModelTierCatalog
+    if($null -eq $catalog){return $null}
+    foreach($t in @($catalog.tiers)){if(([string]$t.id).ToUpperInvariant() -ceq $id){$t|Add-Member -NotePropertyName Path -NotePropertyValue ([string]$catalog.Path) -Force;return $t}}
+    return $null
+}
+
+function Get-StreetAdvisoryActiveModelTier {
+    $tier=([string]$env:STREET_ADVISORY_MODEL_TIER).Trim().ToUpperInvariant()
+    if($tier -notmatch '^T[1-4]$'){return 'T1'}
+    return $tier
+}
+
 function Get-StreetAdvisoryActiveModelProfile {
     param([AllowEmptyString()][string]$ConfigPath='',[switch]$Initialize)
-    return (Get-StreetAdvisoryModelProfile -ConfigPath $ConfigPath -Initialize:$Initialize)
+    $base=Get-StreetAdvisoryModelProfile -ConfigPath $ConfigPath -Initialize:$Initialize
+    # F137: the portable launcher sets STREET_ADVISORY_MODEL_TIER for this session only.
+    # T1 (or unset) is the normal configured model; T2-T4 come from data\model-tiers.json.
+    $tier=Get-StreetAdvisoryActiveModelTier
+    if($tier -ne 'T1'){
+        $definition=$null
+        try{$definition=Get-StreetAdvisoryModelTierDefinition -Tier $tier}catch{$definition=$null}
+        if($null -ne $definition -and $null -ne $definition.profile){
+            $tierProfile=ConvertTo-StreetAdvisoryModelProfile -Config $definition.profile -ConfigPath ([string]$definition.Path) -ProfileSource 'tier-override'
+            $tierProfile|Add-Member -NotePropertyName Tier -NotePropertyValue $tier -Force
+            $tierProfile|Add-Member -NotePropertyName LearningAllowed -NotePropertyValue ([bool]$definition.learningAllowed) -Force
+            $tierProfile|Add-Member -NotePropertyName TierLabel -NotePropertyValue ([string]$definition.label) -Force
+            return $tierProfile
+        }
+    }
+    $base|Add-Member -NotePropertyName Tier -NotePropertyValue 'T1' -Force
+    $base|Add-Member -NotePropertyName LearningAllowed -NotePropertyValue $true -Force
+    $base|Add-Member -NotePropertyName TierLabel -NotePropertyValue 'Primary' -Force
+    return $base
+}
+
+function Assert-StreetLearningAllowedForModelTier {
+    param([string]$Activity='learning')
+    $active=Get-StreetAdvisoryActiveModelProfile
+    if(-not [bool]$active.LearningAllowed){
+        throw ('MODEL_TIER_LEARNING_BLOCKED: this computer is running the emergency model tier '+[string]$active.Tier+' ('+[string]$active.RuntimeModel+'), which is for chat and small jobs only. '+$Activity+' is refused so nothing is learned from an unreliable model. Run Street on a stronger computer, or install/choose a higher tier with SET-STREET-MODEL-TIER.bat.')
+    }
+    return $true
 }
 
 
@@ -591,6 +659,20 @@ function Get-StreetAdvisoryReleaseProfile {
     $effectiveRelease.ModelKeepAlive=[string]$model.KeepAlive
     $effectiveRelease|Add-Member -NotePropertyName ActiveModelProfileSource -NotePropertyValue ([string]$model.ProfileSource) -Force
     $effectiveRelease|Add-Member -NotePropertyName ActiveModelProfilePath -NotePropertyValue ([string]$model.ConfigPath) -Force
+    # F137: expose the model tier and keep every context budget inside the tier's context.
+    $effectiveRelease|Add-Member -NotePropertyName ModelTier -NotePropertyValue ([string]$model.Tier) -Force
+    $effectiveRelease|Add-Member -NotePropertyName ModelTierLearningAllowed -NotePropertyValue ([bool]$model.LearningAllowed) -Force
+    if([string]$model.Tier -ne 'T1'){
+        $tierContext=[int]$model.ContextTokens
+        $tierReserve=0;try{$tierReserve=[int]$effectiveRelease.AdaptiveContextSafetyReserveTokens}catch{$tierReserve=2048}
+        $tierOutput=0;try{$tierOutput=[int]$effectiveRelease.LearnerMaxOutputTokens}catch{$tierOutput=1536}
+        $tierMaximumRequired=[Math]::Max(2048,$tierContext-$tierReserve-$tierOutput)
+        $tierTrigger=[Math]::Max(2048,[int][Math]::Floor($tierContext*0.75))
+        $tierTargets=@{AdaptiveStandardContextTokens=$tierContext;AdaptiveExtendedContextTokens=$tierContext;AdaptiveContextMaximumRequiredTokens=$tierMaximumRequired;AdaptiveContextExtendedTriggerTokens=$tierTrigger}
+        foreach($contextName in @($tierTargets.Keys)){
+            if($null -ne $effectiveRelease.PSObject.Properties[$contextName]){try{$effectiveRelease.$contextName=[Math]::Min([int]$effectiveRelease.$contextName,[int]$tierTargets[$contextName])}catch{Write-Verbose ('tier context clamp skipped: '+$contextName)}}
+        }
+    }
     $platformProfile=Get-StreetAdvisoryPlatformProfile
     if($null -ne $platformProfile){$effectiveRelease=Apply-StreetAdvisoryPlatformProfile -Release $effectiveRelease -PlatformProfile $platformProfile}
     return $effectiveRelease

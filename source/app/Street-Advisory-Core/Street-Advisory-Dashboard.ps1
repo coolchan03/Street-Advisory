@@ -14,7 +14,7 @@ $sourceValidationPath=Join-Path $PackRoot 'lib\SourceValidation.ps1'
 if(-not(Test-Path -LiteralPath $sourceValidationPath -PathType Leaf)){throw 'Dashboard source gate missing: lib\SourceValidation.ps1'}
 . $sourceValidationPath
 [void](Assert-StreetPowerShellSourceTree -Root $PackRoot)
-foreach($relative in @('lib\ReleaseProfile.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\KnowledgeTransfer.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\OperatorWorkload.ps1','lib\ReviewCalibration.ps1','lib\WebSourceHistory.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1','lib\OpenClawConfigMutation.ps1','lib\LearnerMigration.ps1','lib\TerminalReportViewer.ps1','lib\ReportStatus.ps1')){
+foreach($relative in @('lib\ReleaseProfile.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\PortableSession.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\KnowledgeTransfer.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\OperatorWorkload.ps1','lib\ReviewCalibration.ps1','lib\WebSourceHistory.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1','lib\OpenClawConfigMutation.ps1','lib\LearnerMigration.ps1','lib\TerminalReportViewer.ps1','lib\ReportStatus.ps1')){
     $path=Join-Path $PackRoot $relative
     if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Dashboard component missing: '+$relative)}
     try{. $path}catch{throw ('Dashboard component failed to load: '+$relative+' | '+$_.Exception.Message)}
@@ -22,6 +22,7 @@ foreach($relative in @('lib\ReleaseProfile.ps1','lib\PathCompat.ps1','lib\Contro
 if(-not(Get-Command Get-StreetAdvisoryReleaseProfile -CommandType Function -ErrorAction SilentlyContinue)){throw 'Dashboard dependency contract failed: lib\ReleaseProfile.ps1 did not define Get-StreetAdvisoryReleaseProfile.'}
 if(-not(Get-Command Get-StreetAdvisoryAgentEfficiencyProfile -CommandType Function -ErrorAction SilentlyContinue)){throw 'Dashboard dependency contract failed: lib\ReleaseProfile.ps1 did not define Get-StreetAdvisoryAgentEfficiencyProfile.'}
 if(-not(Get-Command Show-StreetTerminalReport -CommandType Function -ErrorAction SilentlyContinue)){throw 'Dashboard dependency contract failed: terminal report viewer is unavailable.'}
+if(-not(Get-Command Invoke-StreetPortableGatewayHttpProbe -CommandType Function -ErrorAction SilentlyContinue)){throw 'Dashboard dependency contract failed: lib\PortableSession.ps1 did not define Invoke-StreetPortableGatewayHttpProbe.'}
 foreach($requiredControllerFunction in @('Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetWebEvidenceLedger','New-StreetPdfEvidenceLedger','Test-StreetEvidenceContradictions','Test-StreetValidationErrorsAdditiveOnly')){if(-not(Get-Command $requiredControllerFunction -CommandType Function -ErrorAction SilentlyContinue)){throw ('Dashboard dependency contract failed: required current-release controller function is unavailable: '+$requiredControllerFunction)}}
 $ModelConfigPath=Initialize-StreetAdvisoryModelConfig
 $ActiveModelProfile=Get-StreetAdvisoryActiveModelProfile -ConfigPath $ModelConfigPath
@@ -1005,6 +1006,11 @@ function Show-Menu {
         $localReady=if(([string]$env:STREET_ADVISORY_LOCAL_AI_READY).Trim().ToLowerInvariant() -eq 'true'){'READY'}elseif(([string]$env:STREET_ADVISORY_LOCAL_AI_READY).Trim().ToLowerInvariant() -eq 'false'){'BLOCKED'}else{'UNKNOWN'}
         $internetReady=if(([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY).Trim().ToLowerInvariant() -eq 'true'){'READY'}elseif(([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY).Trim().ToLowerInvariant() -eq 'false'){'OFFLINE'}else{'UNKNOWN'}
         Write-DashboardGridRow -Label 'READINESS' -Local ('LOCAL AI '+$localReady) -Web ('INTERNET '+$internetReady) -Color $(if($localReady -eq 'READY' -and $internetReady -eq 'READY'){'Green'}elseif($localReady -eq 'READY'){'Yellow'}else{'Red'})
+        # F137: which model tier this computer is using, and its measured speed.
+        $dashTier=([string]$env:STREET_ADVISORY_MODEL_TIER).Trim().ToUpperInvariant();if($dashTier -notmatch '^T[1-4]$'){$dashTier='T1'}
+        $dashTps=([string]$env:STREET_ADVISORY_MODEL_TOKENS_PER_SECOND).Trim()
+        $dashSpeed=if(-not[string]::IsNullOrWhiteSpace($dashTps) -and $dashTps -ne '0'){'speed '+$dashTps+' tokens/s'}else{'speed not measured'}
+        Write-DashboardGridRow -Label 'MODEL' -Local ($dashTier+' '+[string]$ExpectedRuntimeModel) -Web ($dashSpeed+$(if($dashTier -eq 'T4'){' | LEARNING OFF'}else{''})) -Color $(if($dashTier -eq 'T1'){'DarkGray'}elseif($dashTier -eq 'T4'){'Red'}else{'Yellow'})
     }
     Write-DashboardGridRow -Label 'MANAGED' -Local ('PDF '+[string]$state.documentSectionCount+' | Web '+[string]$state.webCycleCount) -Web ('Judge '+[string]$managedLouis+' | Manager '+[string]$state.managerReviewCount)
     if($null -ne $workload){Write-DashboardGridRow -Label 'REPORTS' -Local ('Web total '+[string]$workload.TotalWebProduced+' | solo '+[string]$workload.SoloWebProduced) -Web ('Judge total '+[string]$workload.JudgeReviewed+' | wait '+[string]$workload.JudgeWaiting)}
@@ -1073,6 +1079,7 @@ function Show-Menu {
     Write-DashboardGridRow -Label '' -Local '[3] Current knowledge maintenance' -Web '[QB] Question bank | [H] URL history'
     Write-DashboardGridDivider
     Write-DashboardGridRow -Label 'TOOLS' -Local '[T] System tools' -Web '[X] Portable / transfer' -Color Magenta
+    Write-DashboardGridRow -Label '' -Local '[OX] Overnight exam' -Web ''
     Write-DashboardGridDivider
     Write-DashboardGridRow -Label 'CONTROL' -Local '[P] Pause | [R] Restart task' -Web '[Z] Dashboard | [Q] Quit' -Color Magenta
     Write-Host 'Progress bars estimate time, not tokens; visible ETA uses average duration only.' -ForegroundColor DarkGray
@@ -1104,7 +1111,10 @@ while($true){
             break
         }
     }
-    $choice=(Read-Host 'Choice').Trim().ToUpperInvariant();$choiceControlBaselineId=if(Get-Command Get-StreetGlobalStopRequestId -CommandType Function -ErrorAction SilentlyContinue){Get-StreetGlobalStopRequestId}else{''};$choiceStartedUtc=[DateTime]::UtcNow;if(-not[string]::IsNullOrWhiteSpace($choice) -and $choice -ne 'Q'){[void](Start-StreetOperatorLogSession -Workflow ('Dashboard option '+$choice));[void](Write-StreetOperatorLog -Component 'DASHBOARD' -Status 'INFO' -Text ('Starting option '+$choice+'.'))}
+    # F137: RUN-STREET-OVERNIGHT-EXAM.bat starts Street with this one-shot request.
+    $autorunChoice=([string]$env:STREET_ADVISORY_AUTORUN).Trim().ToUpperInvariant()
+    if($autorunChoice -eq 'OVERNIGHT_EXAM'){Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue;Write-Host 'Starting the overnight exam automatically (requested by RUN-STREET-OVERNIGHT-EXAM.bat)...' -ForegroundColor Cyan;$choice='OX'}
+    else{$choice=(Read-Host 'Choice').Trim().ToUpperInvariant()};$choiceControlBaselineId=if(Get-Command Get-StreetGlobalStopRequestId -CommandType Function -ErrorAction SilentlyContinue){Get-StreetGlobalStopRequestId}else{''};$choiceStartedUtc=[DateTime]::UtcNow;if(-not[string]::IsNullOrWhiteSpace($choice) -and $choice -ne 'Q'){[void](Start-StreetOperatorLogSession -Workflow ('Dashboard option '+$choice));[void](Write-StreetOperatorLog -Component 'DASHBOARD' -Status 'INFO' -Text ('Starting option '+$choice+'.'))}
     try{
         switch($choice){
             '1'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-UNATTENDED.ps1' -Arguments @('-Mode','DocumentsOnly','-Compact','-NoPause'))}
@@ -1164,6 +1174,14 @@ while($true){
             }
             'V'{Show-StreetReportContextStatus -Paths $Paths -LearnerProfile $LearnerProfile}
             'X'{[void](Invoke-LocalPowerShellFile -ScriptName 'Street-Portable-Dashboard.ps1')}
+            'OX'{
+                # F137: portable overnight exam inside this running session.
+                $examHours=8
+                if(-not [string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_EXAM_HOURS)){try{$examHours=[double]$env:STREET_ADVISORY_EXAM_HOURS}catch{$examHours=8}}
+                $examArguments=@('-Hours',[string]$examHours,'-NoPause')
+                if(([string]$env:STREET_ADVISORY_EXAM_RESUME).Trim() -eq '1'){$examArguments+='-Resume'}
+                [void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-PORTABLE-OVERNIGHT-EXAM.ps1' -Arguments $examArguments -AllowNonZeroExit)
+            }
             'H'{Open-WebSourceHistory}
             'P'{Write-Host 'Pause is available while a supervised workflow is running. Start a learning workflow, then press P to stop at a safe boundary and hold before resuming.' -ForegroundColor Cyan}
             'T'{[void](Invoke-LocalPowerShellFile -ScriptName 'Street-System-Tools.ps1')}

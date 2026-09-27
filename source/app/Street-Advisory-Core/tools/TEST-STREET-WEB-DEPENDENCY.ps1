@@ -28,7 +28,7 @@ try{
 $pass=@($rows|Where-Object status -eq 'PASS').Count;$fail=@($rows|Where-Object status -eq 'FAIL').Count
 if([string]::IsNullOrWhiteSpace($JsonReportPath)){$JsonReportPath=Join-Path ([IO.Path]::GetTempPath()) ('Street-v'+$releaseVersion+'-web-dependency.json')}
 $report=[pscustomobject]@{schemaVersion=1;releaseVersion=$releaseVersion;scope='WEB_SEARCH_HOST_ADAPTER_DEPENDENCY';passCount=$pass;warnCount=0;failCount=$fail;results=@($rows|ForEach-Object{$_});liveModelChecks='NOT_RUN'}
-Write-StreetAtomicJson -Path $JsonReportPath -Value $report -Depth 6
+Write-StreetJsonAtomic -Path $JsonReportPath -Object $report -Depth 6
 $textPath=[IO.Path]::ChangeExtension($JsonReportPath,'.txt');$lines=@(('STREET ADVISORY v'+$releaseVersion+' - WEB SEARCH DEPENDENCY FOCUSED RETEST'),'PASS='+$pass+' WARN=0 FAIL='+$fail,'')+@($rows|ForEach-Object{'['+$_.status+'] '+$_.name+' :: '+$_.detail});Write-StreetUtf8NoBom -Path $textPath -Text ($lines -join [Environment]::NewLine)
 Write-Host ('SUMMARY: PASS='+$pass+' WARN=0 FAIL='+$fail)
 Write-Host ('Report: '+$textPath)

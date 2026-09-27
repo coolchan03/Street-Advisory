@@ -1,3 +1,11 @@
+# F136: Windows PowerShell 5.1 ships an extended-type 'Count' property for System.Array.
+# Any array that has been wrapped in a PSObject (returned from a function, stored in a
+# property, piped) then serializes through ConvertTo-Json as {"value":[...],"Count":n}
+# instead of [...]. That silently corrupted Street's JSON state files. Removing that one
+# type-data entry is the standard fix; .Count keeps working through PowerShell's intrinsic
+# Count member. PowerShell 6+ never had the problem.
+if($PSVersionTable.PSVersion.Major -lt 6){try{Remove-TypeData -TypeName System.Array -ErrorAction Stop}catch{}}
+
 function Get-StreetPathComparison {
     # Linux paths are case-sensitive; do not accept a differently cased sibling.
     if([System.IO.Path]::DirectorySeparatorChar -eq '\'){return [System.StringComparison]::OrdinalIgnoreCase}

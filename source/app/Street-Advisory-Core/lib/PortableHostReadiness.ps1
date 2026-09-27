@@ -109,19 +109,21 @@ function Invoke-StreetPortableSafeHostPreparation {
 }
 
 
-function Assert-StreetPortableExecutableReady {
+ function Assert-StreetPortableExecutableReady {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
         [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Path,
         [string[]]$Arguments=@('--version'),
-        [ValidateRange(5,120)][int]$TimeoutSeconds=30
+        [ValidateRange(5,300)][int]$TimeoutSeconds=30
     )
     if(-not(Get-Command Invoke-StreetPortableCommandCapture -CommandType Function -ErrorAction SilentlyContinue)){
         throw 'HOST_EXECUTABLE_PROBE_UNAVAILABLE: PortableRuntime command capture is not loaded.'
     }
     try{
-        $probe=Invoke-StreetPortableCommandCapture -FilePath $Path -Arguments $Arguments -TimeoutSeconds $TimeoutSeconds
+        $isPSScript=[IO.Path]::GetExtension($Path).ToLowerInvariant() -eq '.ps1'
+        $probeTimeout=if($isPSScript){[Math]::Min(180,$TimeoutSeconds)}else{$TimeoutSeconds}
+        $probe=Invoke-StreetPortableCommandCapture -FilePath $Path -Arguments $Arguments -TimeoutSeconds $probeTimeout -NonInteractive
         if(-not[bool]$probe.Success){
             $detail=([string]$probe.Output).Trim()
             if([string]::IsNullOrWhiteSpace($detail)){$detail='exit code '+[string]$probe.ExitCode}

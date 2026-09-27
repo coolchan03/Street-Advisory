@@ -49,7 +49,9 @@ try{
     $upstream=Initialize-StreetPortableUpstreamOpenClawEnvironment -PortableRoot $portableRoot -OpenClawStateRoot ([string]$usbSession.OpenClawRoot) -RuntimeDirectory ([string]$usbSession.RuntimeRoot) -OriginalOpenClawCommand $openClawPath
     $openClawPath=[string]$upstream.WrapperPath
     $env:OPENCLAW_STATE_DIR=[string]$usbSession.OpenClawRoot
-    $env:OPENCLAW_CONFIG_PATH=Join-Path $env:OPENCLAW_STATE_DIR 'openclaw.json'
+    $activeConfig=Join-Path $env:OPENCLAW_STATE_DIR 'openclaw.active.json'
+    $legacyConfig=Join-Path $env:OPENCLAW_STATE_DIR 'openclaw.json'
+    $env:OPENCLAW_CONFIG_PATH=if(Test-Path -LiteralPath $activeConfig -PathType Leaf){$activeConfig}else{$legacyConfig}
     $env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH=$openClawPath
 
     $versionCapture=Invoke-F49PluginCommand -OpenClawPath $openClawPath -Arguments @('--version') -Label 'version probe' -TimeoutSeconds 60

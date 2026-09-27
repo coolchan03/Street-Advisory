@@ -278,7 +278,7 @@ try{
         $previousHandoff=[string]$env:STREET_ADVISORY_HANDOFF_ATTESTATION
         try{
             $env:STREET_ADVISORY_HANDOFF_ATTESTATION=$handoffReceipt
-            if(-not(Invoke-ExactChild -Name 'Exact production portable startup certification' -ScriptPath $usbStartup -Arguments @('-CertificationMode') -RequiredOutputToken 'PORTABLE_CONTROL_BUILD: v25.9-F128')){$allOk=$false}
+            if(-not(Invoke-ExactChild -Name 'Exact production portable startup certification' -ScriptPath $usbStartup -Arguments @('-CertificationMode') -RequiredOutputToken 'PORTABLE_CONTROL_BUILD: v25.9-F130')){$allOk=$false}
         }finally{
             if([string]::IsNullOrWhiteSpace($previousHandoff)){Remove-Item Env:STREET_ADVISORY_HANDOFF_ATTESTATION -ErrorAction SilentlyContinue}
             else{$env:STREET_ADVISORY_HANDOFF_ATTESTATION=$previousHandoff}

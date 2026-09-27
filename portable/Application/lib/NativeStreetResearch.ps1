@@ -637,13 +637,12 @@ function Test-StreetWebSearchRescueNeeded {
 function Get-StreetWebSearchRescueQueryBudget {
     param([int]$DistinctHostCount,[ValidateRange(2,20)][int]$MinimumSources=3)
     if($DistinctHostCount -ge $MinimumSources){return 0}
-    # If three healthy initial queries found nothing, one alternate query is enough to
-    # distinguish a narrow topic from a merely unlucky query without burning six more
-    # provider calls. One or two real hosts justify the full three-query rescue wave.
-    if($DistinctHostCount -le 0){return 1}
-    # F137: two rescue queries at most, to save search quota.
-    if($DistinctHostCount -lt $MinimumSources){return 2}
-    return 0
+    # F130: the portfolio deliberately contains six differently-shaped queries.
+    # Mature URL history often makes the first two rediscover old evergreen pages,
+    # so use every remaining query form before declaring the source pool exhausted.
+    # The caller separately caps credentialed providers, keeping this expansion on
+    # free discovery paths unless one bounded rescue call is actually needed.
+    return 4
 }
 
 function Test-StreetWebSearchInfrastructureImpaired {

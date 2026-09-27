@@ -541,19 +541,52 @@ function Get-StreetWebSourceHistoryMap {
     return $map
 }
 
-function Test-StreetWebHistoryEntryBlocksReuse {
+function Get-StreetWebCompletedUrlReuseCooldownDays {
+    $days=30
+    if(Get-Command Get-StreetAdvisoryReleaseProfile -CommandType Function -ErrorAction SilentlyContinue){
+        $rp=Get-StreetAdvisoryReleaseProfile
+        if($null -ne $rp.PSObject.Properties['WebCompletedUrlReuseCooldownDays']){$days=[int]$rp.WebCompletedUrlReuseCooldownDays}
+    }
+    return [Math]::Max(1,[Math]::Min(3650,$days))
+}
+
+function Test-StreetWebHistoryEntryCompleted {
     param($Entry)
-    if ($null -eq $Entry) { return $false }
-    $canonical=[string]$Entry.canonicalUrl
-    if([string]::IsNullOrWhiteSpace($canonical)){return $false}
-    # URL-once remains strict for completed Street research, but a failed/aborted
-    # attempt must not burn a useful source forever. v16.6 'selected'-only entries
-    # are therefore recoverable; completed reports and imported successful reports
-    # remain permanently retired. Missing outcome metadata is blocked conservatively.
+    if($null -eq $Entry){return $false}
     if($null -eq $Entry.PSObject.Properties['lastOutcome']){return $true}
     $outcome=([string]$Entry.lastOutcome).Trim().ToLowerInvariant()
     if([string]::IsNullOrWhiteSpace($outcome)){return $true}
     return ($outcome -in @('report-completed','historical-success-import'))
+}
+
+function Test-StreetWebTimestampWithinReuseCooldown {
+    param([AllowEmptyString()][string]$TimestampUtc)
+    if([string]::IsNullOrWhiteSpace($TimestampUtc)){return $true}
+    $stamp=[datetime]::MinValue
+    try{$stamp=[datetime]::Parse($TimestampUtc).ToUniversalTime()}catch{return $true}
+    $age=[datetime]::UtcNow-$stamp
+    if($age.TotalSeconds -lt 0){return $true}
+    return ($age.TotalDays -lt (Get-StreetWebCompletedUrlReuseCooldownDays))
+}
+
+function Test-StreetWebRetirementMarkerBlocksReuse {
+    param($Marker)
+    if($null -eq $Marker){return $false}
+    if($null -eq $Marker.PSObject.Properties['record'] -or $null -eq $Marker.record){return $true}
+    $record=$Marker.record
+    $outcome=if($null -ne $record.PSObject.Properties['outcome']){([string]$record.outcome).Trim().ToLowerInvariant()}else{''}
+    if($outcome -notin @('report-completed','historical-success-import')){return $true}
+    $stamp=if($null -ne $record.PSObject.Properties['timestampUtc']){[string]$record.timestampUtc}else{''}
+    return (Test-StreetWebTimestampWithinReuseCooldown -TimestampUtc $stamp)
+}
+
+function Test-StreetWebHistoryEntryBlocksReuse {
+    param($Entry)
+    if(-not(Test-StreetWebHistoryEntryCompleted -Entry $Entry)){return $false}
+    $canonical=[string]$Entry.canonicalUrl
+    if([string]::IsNullOrWhiteSpace($canonical)){return $false}
+    $stamp=if($null -ne $Entry.PSObject.Properties['lastSeenAt']){[string]$Entry.lastSeenAt}else{''}
+    return (Test-StreetWebTimestampWithinReuseCooldown -TimestampUtc $stamp)
 }
 
 function Get-StreetWebSourceBlockMap {
@@ -580,7 +613,8 @@ function Test-StreetWebSourcePreviouslyUsed {
     if($map.ContainsKey($key)){return $true}
     if([string]::IsNullOrWhiteSpace($HistoryPath)){return $false}
     $head=Initialize-StreetWebRetirementIndex -HistoryPath $HistoryPath
-    return ($null -ne (Test-StreetWebRetirementIndexed -HistoryPath $HistoryPath -CanonicalUrl $key -Head $head))
+    $marker=Test-StreetWebRetirementIndexed -HistoryPath $HistoryPath -CanonicalUrl $key -Head $head
+    return (Test-StreetWebRetirementMarkerBlocksReuse -Marker $marker)
 }
 
 function Get-StreetWebSourceHistoryMutexName {
@@ -612,7 +646,7 @@ function Sync-StreetWebRetirementLedgerFromHotHistory {
         $head=Initialize-StreetWebRetirementIndex -HistoryPath $HistoryPath
         $migrated=0
         foreach($entry in [object[]]$History.entries){
-            if(-not(Test-StreetWebHistoryEntryBlocksReuse -Entry $entry)){continue}
+            if(-not(Test-StreetWebHistoryEntryCompleted -Entry $entry)){continue}
             $canonical=ConvertTo-StreetCanonicalWebUrl -Url ([string]$entry.canonicalUrl)
             if([string]::IsNullOrWhiteSpace($canonical)){continue}
             $existing=Test-StreetWebRetirementIndexed -HistoryPath $HistoryPath -CanonicalUrl $canonical -Head $head
@@ -686,11 +720,11 @@ function Register-StreetWebSourceUse {
             if([string]::IsNullOrWhiteSpace($canonical)){continue}
 
             $retired=Test-StreetWebRetirementIndexed -HistoryPath $HistoryPath -CanonicalUrl $canonical -Head $head
-            if($null -ne $retired){
+            if($null -ne $retired -and (Test-StreetWebRetirementMarkerBlocksReuse -Marker $retired)){
                 $prior=$retired.record
                 $idempotent=([string]$prior.runId -ceq $RunId -and [string]$prior.outcome -ceq $Outcome)
                 if($Outcome -eq 'historical-success-import' -or $idempotent){continue}
-                throw ('Strict URL-once retirement index rejected an already-retired URL: '+$canonical+' | prior run='+[string]$prior.runId+' | attempted run='+$RunId)
+                throw ('Completed URL is still inside its reuse cooldown: '+$canonical+' | prior run='+[string]$prior.runId+' | attempted run='+$RunId)
             }
 
             try{$sourceHost=([System.Uri]$url).DnsSafeHost.ToLowerInvariant()}catch{$sourceHost=[string]$source.Host}
@@ -698,7 +732,7 @@ function Register-StreetWebSourceUse {
                 $entry=$map[$canonical]
                 $sameRun=($null -ne $entry.PSObject.Properties['lastRunId'] -and [string]$entry.lastRunId -eq $RunId)
                 if(-not $sameRun -and (Test-StreetWebHistoryEntryBlocksReuse -Entry $entry) -and $Outcome -ne 'historical-success-import'){
-                    throw ('Strict URL-once policy rejected a URL already used in completed Street research: '+$canonical+' | first/previous run='+[string]$entry.lastRunId+' | attempted run='+$RunId)
+                    throw ('Completed URL is still inside its reuse cooldown: '+$canonical+' | previous run='+[string]$entry.lastRunId+' | attempted run='+$RunId)
                 }
                 if(-not $sameRun){$entry.useCount=[int]$entry.useCount+1}
                 $entry.lastSeenAt=$now;$entry.lastQuestion=$ResearchQuestion;$entry.lastRunId=$RunId;$entry.lastOutcome=$Outcome
@@ -729,9 +763,12 @@ function Register-StreetWebSourceUse {
                 $canonical=ConvertTo-StreetCanonicalWebUrl -Url $url
                 if([string]::IsNullOrWhiteSpace($canonical)){continue}
                 try{$sourceHost=([System.Uri]$url).DnsSafeHost.ToLowerInvariant()}catch{$sourceHost=[string]$source.Host}
-                [void](Append-StreetWebRetirementLedgerRecord -HistoryPath $HistoryPath -CanonicalUrl $canonical -SourceUrl $url -HostName $sourceHost -RunId $RunId -Outcome $Outcome -ResearchQuestion $ResearchQuestion)
-                $head=Read-StreetWebRetirementLedgerHead -HistoryPath $HistoryPath
-                if($null -eq $head){throw 'STATE_UNRECOVERABLE: retirement-ledger head is missing after a completed source retirement.'}
+                $existingRetirement=Test-StreetWebRetirementIndexed -HistoryPath $HistoryPath -CanonicalUrl $canonical -Head $head
+                if($null -eq $existingRetirement){
+                    [void](Append-StreetWebRetirementLedgerRecord -HistoryPath $HistoryPath -CanonicalUrl $canonical -SourceUrl $url -HostName $sourceHost -RunId $RunId -Outcome $Outcome -ResearchQuestion $ResearchQuestion)
+                    $head=Read-StreetWebRetirementLedgerHead -HistoryPath $HistoryPath
+                    if($null -eq $head){throw 'STATE_UNRECOVERABLE: retirement-ledger head is missing after a completed source retirement.'}
+                }
             }
         }
 
@@ -758,7 +795,8 @@ function Get-StreetWebSourceHistoryStatus {
     }
     if($null -eq $history){$history=[pscustomobject]@{entries=@();updatedAt=''}}
     $entries=if($null -ne $history.PSObject.Properties['entries']){[object[]]$history.entries}else{[object[]]@()}
-    $attemptOnly=@($entries|Where-Object{-not(Test-StreetWebHistoryEntryBlocksReuse -Entry $_)})
+    $attemptOnly=@($entries|Where-Object{-not(Test-StreetWebHistoryEntryCompleted -Entry $_)})
+    $reusableCompleted=@($entries|Where-Object{(Test-StreetWebHistoryEntryCompleted -Entry $_) -and -not(Test-StreetWebHistoryEntryBlocksReuse -Entry $_)})
     $hosts=@($entries|ForEach-Object{[string]$_.host}|Where-Object{$_}|Select-Object -Unique)
     $hotBlocked=@($entries|Where-Object{Test-StreetWebHistoryEntryBlocksReuse -Entry $_})
     $blockedHosts=@($hotBlocked|ForEach-Object{[string]$_.host}|Where-Object{$_}|Select-Object -Unique)
@@ -783,6 +821,7 @@ function Get-StreetWebSourceHistoryStatus {
         LedgerBlockedUrlCount=[int]$retirement.Sequence
         BlockedHostCount=$blockedHosts.Count
         AttemptOnlyUrlCount=$attemptOnly.Count
+        ReusableCompletedUrlCount=$reusableCompleted.Count
         UpdatedAt=if($null -ne $history.PSObject.Properties['updatedAt']){[string]$history.updatedAt}else{''}
         RetirementState=[string]$retirement.State
         HistoryReadError=$historyError

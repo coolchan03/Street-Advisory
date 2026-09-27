@@ -7,7 +7,7 @@ if($FocusedGatewayStreetCertification){$CertificationMode=$true}
 $ErrorActionPreference='Stop'
 # F128 retains the F127 safeguard: never let an inherited smoke-test flag alter an ordinary operator launch.
 Remove-Item Env:STREET_ADVISORY_PORTABLE_DASHBOARD_SMOKE_MODE -ErrorAction SilentlyContinue
-$script:StreetPortableControlBuild='v25.9-F128'
+$script:StreetPortableControlBuild='v25.9-F130'
 $Root=[System.IO.Path]::GetFullPath($PSScriptRoot)
 # PortableDiagnostics is written before the full application libraries are loaded so
 # startup can leave an early breadcrumb. Refuse an existing reparse-point diagnostics
@@ -849,7 +849,7 @@ function Register-StreetPortableModelTierFailure {
         }
     }
     if([int]$destinationHost.ContextCapTokens -le 0){throw 'HOST COMPATIBILITY: destination host did not produce a usable context ceiling.'}
-    $portableContextTokens=16384
+    $portableContextTokens=[Math]::Max(8192,[int]$portableReleaseProfile.AdaptiveStandardContextTokens)
     if([int]$destinationHost.ContextCapTokens -lt $portableContextTokens){$portableContextTokens=[int]$destinationHost.ContextCapTokens}
     $env:STREET_ADVISORY_HOST_CONTEXT_CAP=[string]$portableContextTokens
     Write-Host ('Host context ceiling ENFORCED: '+[string]$portableContextTokens+' tokens | Stage 2 conservative portable default; detected host maximum='+[string]$destinationHost.ContextCapTokens+'. '+[string]$destinationHost.ResourceReason) -ForegroundColor Yellow
@@ -1105,11 +1105,12 @@ function Register-StreetPortableModelTierFailure {
     # that plugins are unhealthy and must not pre-empt OpenClaw's own bounded startup
     # convergence/repair path. Authoritative USB config/plugin state remains unchanged.
     if($FocusedGatewayStreetCertification){
-        Set-StreetPortableStartupPhase -Phase 'openclaw-plugin-preflight' -Message 'Focused retest uses isolated core-only Gateway config immediately; unrelated plugin convergence is not retested.'
-        $coreOnly=Disable-StreetPortableOpenClawAllPluginsForSession -PortableRoot $Root -RuntimeDirectory $runtimeDir -OpenClawPath ([string]$openclaw.Path) -Reason 'Focused Gateway/Street failure retest: remove optional plugin startup variables.' -ValidationTimeoutSeconds ([int](Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds ([int][Math]::Min(120,$policyValidationTimeoutSeconds)) -ReserveSeconds 330 -MinimumSeconds 30 -Phase 'focused core-only OpenClaw validation'))
-        $pluginsGloballyDisabled=$true
+        Set-StreetPortableStartupPhase -Phase 'openclaw-plugin-preflight' -Message 'Focused retest quarantines only optional external search plugins; required local model/browser/memory plugins remain enabled.'
+        $focusedOptionalPlugins=@('duckduckgo','parallel','exa','firecrawl','searxng')
+        $focusedQuarantine=Disable-StreetPortableOpenClawPluginForSession -PortableRoot $Root -RuntimeDirectory $runtimeDir -OpenClawPath ([string]$openclaw.Path) -PluginIds $focusedOptionalPlugins -Reason 'Focused Gateway/agent certification: isolate optional external search startup variables while retaining required local plugins.' -ValidationTimeoutSeconds ([int](Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds ([int][Math]::Min(120,$policyValidationTimeoutSeconds)) -ReserveSeconds 330 -MinimumSeconds 30 -Phase 'focused OpenClaw plugin isolation'))
+        $pluginsGloballyDisabled=$false
         $env:STREET_ADVISORY_INTERNET_RESEARCH_READY='false'
-        Write-Host ('FOCUSED RETEST: OpenClaw session is core-only before Gateway attempt 1. Diagnostic: '+[string]$coreOnly.Diagnostic) -ForegroundColor Yellow
+        Write-Host ('FOCUSED RETEST: optional external search plugins quarantined for this session; Ollama/browser/memory plugins remain available. Diagnostic: '+[string]$focusedQuarantine.Diagnostic) -ForegroundColor Yellow
     }elseif([string]$env:STREET_ADVISORY_PLUGIN_PREFLIGHT -ne '1'){
         # F135: the cold 'plugins list' inventory re-reads all of OpenClaw from the USB right before the
         # Gateway does the same, costing minutes on slow media and competing with the Gateway for I/O.
@@ -1141,7 +1142,7 @@ function Register-StreetPortableModelTierFailure {
         $gatewayAttempt++
         Remove-Item -LiteralPath $gatewayResultPath,$gatewayProgressPath -Force -ErrorAction SilentlyContinue
         $activeGatewayParentTimeoutSeconds=$gatewayParentTimeoutSeconds;$activeGatewayControlTimeoutSeconds=$gatewayControlTimeoutSeconds
-        if($FocusedGatewayStreetCertification){$focusedRequested=[Math]::Min(135,$gatewayParentTimeoutSeconds);$activeGatewayParentTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $focusedRequested -ReserveSeconds 300 -MinimumSeconds 60 -Phase 'private Gateway startup';$activeGatewayControlTimeoutSeconds=[Math]::Min($gatewayControlTimeoutSeconds,[Math]::Max(30,$activeGatewayParentTimeoutSeconds-15))}
+        if($FocusedGatewayStreetCertification){$focusedRequested=[Math]::Min(210,$gatewayParentTimeoutSeconds);$activeGatewayParentTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $focusedRequested -ReserveSeconds 300 -MinimumSeconds 120 -Phase 'private Gateway startup';$activeGatewayControlTimeoutSeconds=[Math]::Min($gatewayControlTimeoutSeconds,[Math]::Max(60,$activeGatewayParentTimeoutSeconds-15))}
         Write-Host ('Portable startup: starting private OpenClaw gateway ('+[string]$activeGatewayControlTimeoutSeconds+'s controller / '+[string]$activeGatewayParentTimeoutSeconds+'s parent; '+$hostTimingClass+'; attempt '+[string]$gatewayAttempt+'/'+[string]$gatewayAttemptLimit+')...') -ForegroundColor Cyan
         $gatewayLaunchAttempted=$true
         $gatewayRun=Invoke-StreetPortableBoundedWorker -ScriptPath $gatewayWorkerPath -Arguments @('-PackRoot',$appRoot,'-ResultPath',$gatewayResultPath,'-ProgressPath',$gatewayProgressPath,'-GatewayTimeoutSeconds',[string]$activeGatewayControlTimeoutSeconds) -ProgressPath $gatewayProgressPath -ResultPath $gatewayResultPath -TimeoutSeconds $activeGatewayParentTimeoutSeconds -Description 'gateway worker' -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds -NoticeIntervalSeconds $mediaIdentityCheckIntervalSeconds
@@ -1253,7 +1254,7 @@ function Register-StreetPortableModelTierFailure {
     if($null -eq $handoff -or -not[bool]$handoff.Success){$detail=if($null -ne $handoff){[string]$handoff.Detail}else{'no handoff probe completed'};throw ('Portable runtime handoff did not stabilize within '+[string]$handoffDeadlineSeconds+' seconds. '+$detail)}
     $env:STREET_ADVISORY_LOCAL_AI_READY='true'
     Write-Host 'Portable startup: private runtime handoff ready. LOCAL AI READY.' -ForegroundColor Green
-    $requiredGatewayAgents=if($FocusedGatewayStreetCertification){@('street')}else{@('street','louis','caine')}
+    $requiredGatewayAgents=@('street','louis','caine')
     $gatewayRouteProbe=Test-StreetPortableGatewayAgentRoutes -RequiredAgents $requiredGatewayAgents -TimeoutSeconds 5
     if(-not[bool]$gatewayRouteProbe.Success){throw ('PORTABLE_GATEWAY_AGENT_ROUTE_UNAVAILABLE: '+[string]$gatewayRouteProbe.Detail)}
     Write-Host ('Portable startup: Gateway Chat Completions agent-route preflight PASS | '+[string]$gatewayRouteProbe.Detail) -ForegroundColor Green
@@ -1302,12 +1303,12 @@ function Register-StreetPortableModelTierFailure {
     }
     if($CertificationMode){
         Set-StreetPortableStartupPhase -Phase 'certification-core-turn' -Message 'Running real Street/Louis/Caine turns through the production portable runtime without opening the interactive dashboard.'
-        $certificationProbes=if($FocusedGatewayStreetCertification){@([pscustomobject]@{Agent='street';Marker='STREET_PORTABLE_CERT_OK'})}else{@(
+        $certificationProbes=@(
             [pscustomobject]@{Agent='street';Marker='STREET_PORTABLE_CERT_OK'},
             [pscustomobject]@{Agent='louis';Marker='LOUIS_PORTABLE_CERT_OK'},
             [pscustomobject]@{Agent='caine';Marker='CAINE_PORTABLE_CERT_OK'}
-        )}
-        Write-Host $(if($FocusedGatewayStreetCertification){'FOCUSED RETEST: Gateway ready; proving only the previously failed Street agent turn through the production portable transport...'}else{'Portable certification: runtime-ready; proving Street, Louis, and Caine through the exact private Gateway...'}) -ForegroundColor Cyan
+        )
+        Write-Host $(if($FocusedGatewayStreetCertification){'FOCUSED RETEST: Gateway ready; proving Street, Louis, and Caine through the production portable transport...'}else{'Portable certification: runtime-ready; proving Street, Louis, and Caine through the exact private Gateway...'}) -ForegroundColor Cyan
         foreach($probe in @($certificationProbes)){
             [void](Assert-StreetPortableCertificationInferenceLaneReady -Phase ('before '+[string]$probe.Agent+' certification turn'))
             $certTurn=Invoke-StreetPortableCertificationAgentTurn -OpenClawPath ([string]$openclaw.Path) -Agent ([string]$probe.Agent) -Marker ([string]$probe.Marker)
@@ -1316,7 +1317,7 @@ function Register-StreetPortableModelTierFailure {
             Write-Host ('Portable certification: '+[string]$probe.Agent+' core turn PASS on attempt '+[string]$certTurn.Attempt+'; inference lane returned to idle.') -ForegroundColor Green
         }
         if($FocusedGatewayStreetCertification){
-            Write-Host 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS | private Gateway + production portable HTTP transport + Street agent turn.' -ForegroundColor Green
+            Write-Host 'FOCUSED_GATEWAY_AGENT_CERTIFICATION: PASS | private Gateway + production portable HTTP transport + Street/Louis/Caine turns.' -ForegroundColor Green
             $portableSessionCompletedNormally=$true
             Set-StreetPortableStartupPhase -Phase 'certification-complete' -Message 'Focused production portable startup certification completed; beginning normal owned-service cleanup.'
         }else{

@@ -72,7 +72,7 @@ function Get-StreetPortableImmutableFiles {
     while($pending.Count -gt 0){
         foreach($item in @(Get-ChildItem -LiteralPath $pending.Pop() -Force -ErrorAction Stop)){
             $relative=Get-StreetPortableRelativePath -Root $rootFull -Path $item.FullName
-            if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports|\.portable-runtime)(?:/|$)'){continue}
+            if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports|HostArchive|\.portable-runtime)(?:/|$)'){continue}
             if($relative -in @('sync-baseline.json','portable-integrity.sha256','portable-integrity.json')){continue}
             if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Immutable payload contains a reparse point: '+$relative)}
             if($item.PSIsContainer){$pending.Push($item.FullName)}else{Write-Output $item}
@@ -101,7 +101,7 @@ function New-StreetPortableIntegrityInventory {
         if($full.Equals($outputFull,(Get-StreetPathComparison))){continue}
         $relative=Get-StreetPortableRelativePath -Root $rootFull -Path $full
         if($relative -match '^(?i)\.portable-runtime/'){continue}
-        if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports)/'){continue}
+        if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports|HostArchive)/'){continue}
         if($relative -ieq 'sync-baseline.json'){continue}
         if($relative -ieq 'portable-integrity.sha256'){continue}
         $length=[int64]$file.Length
@@ -445,6 +445,20 @@ function Update-StreetPortableOpenClawConfigPathsFromKnownPortableRoots {
         if($null -ne $Config.PSObject.Properties['worktreeRoot'] -and -not[string]::IsNullOrWhiteSpace([string]$Config.worktreeRoot)){
             $Config.worktreeRoot=Convert-StreetPortableSyncObjectPaths -Value ([string]$Config.worktreeRoot) -SourceRoot $sourcePortableRoot -DestinationRoot $destinationPortableRoot
         }
+        # F49 portable plugins: the seed config references plugin package roots
+        # under OpenClawState\npm\projects. Rebase those load paths exactly like
+        # the other documented path fields so the payloads remain reachable after
+        # a drive-letter move (for example E: -> F: on a new host).
+        try{
+            if($null -ne $Config.plugins -and $null -ne $Config.plugins.PSObject.Properties['load'] -and $null -ne $Config.plugins.load -and $null -ne $Config.plugins.load.PSObject.Properties['paths'] -and $null -ne $Config.plugins.load.paths){
+                $rebaseLoadPaths=New-Object 'System.Collections.Generic.List[string]'
+                foreach($loadPath in @($Config.plugins.load.paths)){
+                    if($null -eq $loadPath -or [string]::IsNullOrWhiteSpace([string]$loadPath)){continue}
+                    $rebaseLoadPaths.Add([string](Convert-StreetPortableSyncObjectPaths -Value ([string]$loadPath) -SourceRoot $sourcePortableRoot -DestinationRoot $destinationPortableRoot))
+                }
+                if($rebaseLoadPaths.Count -gt 0){$Config.plugins.load.paths=@($rebaseLoadPaths.ToArray())}
+            }
+        }catch{throw ('Could not rebase portable plugin load paths from '+$sourcePortableRoot+'. '+$_.Exception.Message)}
         $documentedNodes=New-Object 'System.Collections.Generic.List[object]'
         if($null -ne $Config.PSObject.Properties['agents'] -and $null -ne $Config.agents){
             if($null -ne $Config.agents.PSObject.Properties['defaults'] -and $null -ne $Config.agents.defaults){$documentedNodes.Add($Config.agents.defaults)}
@@ -558,14 +572,17 @@ function Get-StreetPortableLaunchControlClosure {
     # operational handoff/quick-U4 scope.
     $packageCertificationOnly=@(
         'Application/RUN-STREET-QUICK-CERTIFICATION.ps1',
-        'Application/RUN-STREET-QUICK-CERTIFICATION.bat'
+        'Application/RUN-STREET-QUICK-CERTIFICATION.bat',
+        'Application/tools/street_regression_runner.py'
     )
     $paths=@(
         'START-STREET-PORTABLE.ps1',
         'START-STREET-PORTABLE.bat',
         'VERIFY-STREET-PORTABLE.ps1',
         'TEST-STREET-PORTABLE.ps1',
-        'SYNC-STREET-PORTABLE.ps1'
+        'SYNC-STREET-PORTABLE.ps1',
+        'Application/README.md',
+        'Application/requirements-core.txt'
     )
     $applicationRoot=[System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
     if(-not(Test-Path -LiteralPath $applicationRoot -PathType Container)){throw ('Portable Application root is missing: '+$applicationRoot)}
@@ -577,13 +594,18 @@ function Get-StreetPortableLaunchControlClosure {
         $paths += ('Application/'+$file.Name)
     }
 
-    foreach($folderName in @('lib','tools','agent-guides','agent-skills','data','third_party')){
+    foreach($folderName in @('lib','tools','tests','agent-guides','agent-skills','data','third_party')){
+        if($OperationalOnly -and $folderName -eq 'tests'){continue}
         $folder=Join-Path $applicationRoot $folderName
         if(-not(Test-Path -LiteralPath $folder -PathType Container)){throw ('Portable application dependency folder is missing: '+$folder)}
         foreach($file in @(Get-ChildItem -LiteralPath $folder -File -Force -Recurse -ErrorAction Stop)){
-            if($folderName -in @('lib','tools') -and $file.Extension -notin @('.ps1','.bat')){continue}
+            if($folderName -eq 'lib' -and $file.Extension -notin @('.ps1','.bat')){continue}
+            if($folderName -eq 'tools' -and $file.Extension -notin @('.ps1','.bat','.py','.sh')){continue}
+            if($folderName -eq 'tests' -and $file.Extension -notin @('.py','.json')){continue}
             $relative=$file.FullName.Substring($applicationRoot.Length).TrimStart([System.IO.Path]::DirectorySeparatorChar,[System.IO.Path]::AltDirectorySeparatorChar)
-            $paths += ('Application/'+$relative.Replace('\','/'))
+            $portableRelative='Application/'+$relative.Replace('\','/')
+            if($OperationalOnly -and $portableRelative -in $packageCertificationOnly){continue}
+            $paths += $portableRelative
         }
     }
     return @($paths | Sort-Object -Unique)

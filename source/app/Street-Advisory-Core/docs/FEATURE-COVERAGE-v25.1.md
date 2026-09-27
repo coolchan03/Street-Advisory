@@ -1,31 +1,6 @@
-# Street Advisory v25.1 FINAL-CANDIDATE-F41-PORTABLE Feature Coverage
+# Street Advisory v25.1 FINAL-CANDIDATE-F6-PORTABLE Feature Coverage
 
-
-## Current F38 removable-media transaction resilience layer
-
-F40 preserves F39 primary-error truthfulness and F38 removable-media transaction recovery while simplifying and hardening the live portable path: static package-parsed workers share one bounded parent runner, the exact D: -> E: OpenClaw path failure is repaired by field-limited prior-root migration, U5 proves transaction capacity before mutation, USB identity is checked during long-running phases, dashboard restart is bounded, OpenClaw managed-worktree/JSON5 boundaries are explicit, and clean-shutdown recovery has a verified stopped-state fallback for archive-publication failures. See `docs/PORTABLE-AUDIT-F40.md`, `docs/PORTABLE-BOOT-F40.md`, and `docs/PORTABLE-FAILURE-MATRIX-F40.md`.
-
-F39 preserves F38 transaction recovery and the F37/F36/F35 portability architecture while repairing the real F38 startup/cleanup failure: primary startup exceptions are preserved across cleanup, clean-shutdown snapshots run only after a normally completed session, deterministic legacy OpenClaw normalization occurs before isolated candidate path/gateway mutation, and verified backup can degrade explicitly to `--no-include-workspace`. See `docs/PORTABLE-AUDIT-F39.md` and `docs/PORTABLE-BOOT-F39.md`.
-
-## Historical F37 parser-safety and resilience layer
-
-F37 preserves the F36/F35 USB-authoritative state and OpenClaw compatibility boundary, fixes the F36 PortableRecovery parser defect, adds native pre-U5 package parsing, and retains shared safe host preparation, enforced 8/12/16 GiB host tiers, host context ceilings, filesystem/path/clock/USB/network readiness, named executable policy probes, verified three-deep OpenClaw recovery, interrupted-session evidence, LOCAL AI vs INTERNET RESEARCH status, the D: -> E: relocation-format fix, and hash-chained physical A -> B -> A accepted-learning continuity verification. See `docs/PORTABLE-AUDIT-F36.md` and `docs/PORTABLE-BOOT-F36.md`.
-
-## Current F35 portable contract
-
-F35 is a fully portable, USB-authoritative Street Advisory appliance. Application/control files, bundled runtimes, Ollama models, managed agent assets, Street knowledge/learning state, OpenClaw persistent state/configuration, recovery metadata, and portable diagnostics travel with the USB. Normal startup has one persistence architecture: `usb-authoritative-mutable-state`. Historical F27 hybrid state is migration input only.
-
-The portable lifecycle remains U1 create/software refresh with existing-USB state preservation, U2/K deliberate governed knowledge exchange, U3 full immutable verification, U5 recoverable layout-derived application/control promotion, U4 trusted-package certification, then USB-native startup. Package verification is read-only and cross-checks manifest/checksum closure before any USB write. Root discovery enumerates ready fixed/removable Windows drives and fails on ambiguity.
-
-F35 replaces the F30-F34 recursive compatibility patch chain with `OpenClawConfigCompatibility.ps1`, one idempotent compatibility boundary. Exact `{value, Count}` transport shells are stripped iteratively with a maximum depth of 16 before schema normalization; `Count` is validated as non-negative metadata but is not treated as semantic array length. Unknown security-policy array shapes remain fail-closed after transport cleanup. Malformed optional image/PDF selectors may be dropped only in the isolated candidate; the bundled OpenClaw validator remains authoritative before atomic commit and Gateway launch. Relocation is visible/single-pass, context READY is truthful, failure diagnostics preserve the causal phase, and clean shutdown creates an advisory `PortableDiagnostics\SAFE-TO-REMOVE.txt` marker only after owned-service cleanup.
-
-Current lifecycle/audit details: `docs/PORTABLE-LIFECYCLE-F35.md`, `docs/PORTABLE-AUDIT-F35.md`, and `docs/PORTABLE-BOOT-F35.md`. Offline, native-Windows, and physical two-computer continuity remain separate certification levels.
-
-## Historical F27 coverage table and lineage
-
-F27 retains the audited F4-F26 portable lineage and hardens the post-Ollama startup boundary exposed by the target-laptop runs. Portable-only config repair now canonicalizes deterministic legacy allowlist and Ollama-model catalog shapes, the validator receives 30 seconds inside a 45-second policy-parent deadline, long child stages publish PID/phase/progress evidence, and failed fresh startup no longer performs a silent full USB state write-back. Managed context remains 20 seconds, Gateway control remains 125 seconds, loopback handoff remains bounded, and dashboard first-menu readiness remains 30 seconds. The release root continues to include one `START-STREET-PORTABLE-ONECLICK.bat` that performs U5, U4, Ollama cleanup, port checks, and launch for an already U3-verified USB.
-
-| Area | FINAL-CANDIDATE-F27-PORTABLE behavior | Focused evidence |
+| Area | FINAL-CANDIDATE-F6-PORTABLE behavior | Focused evidence |
 |---|---|---|
 | Focused diagnostic reporting | FAST/LIVE mode is explicit; native OpenClaw dashboard diagnostics are preserved and child failures bubble into parent reports. Saved focused/system/diagnostic reports use the normal external viewer; terminal-native viewing is reserved for Learner/Judge/Manager work reports. | `test_v25_1_final_candidate_f2_reporting.py` + F3 regression |
 | Operator architecture | Main dashboard is learning-focused; health/test/maintenance and portable/transfer have separate launchers. | `test_v25_1_final_candidate_operator_shell.py` |
@@ -34,7 +9,7 @@ F27 retains the audited F4-F26 portable lineage and hardens the post-Ollama star
 | Observable recovery | Source rotation publishes replacement/cooldown progress; runtime screen shows workflow elapsed + last progress. | final-candidate operator-shell regression |
 | Startup semantics | Successful safe repairs are summarized as self-repair; unresolved/advisory items remain warnings. | final-candidate operator-shell regression |
 | Report viewing | Learner/Judge/Manager work reports use titled terminal pagination. Focused/system/diagnostic/certification reports use the normal external viewer. | final-candidate operator-shell + F2/F3 regressions |
-| Fully portable Windows USB | F35 keeps the complete portable appliance on the USB: bundled Ollama/OpenClaw/Node/Python runtimes, model closure, Street knowledge/learning state, OpenClaw persistent state/config, diagnostics, recovery metadata, and drive-letter-independent control files. Existing-appliance U1 refresh preserves USB-authoritative Street/OpenClaw state instead of replacing portable-only learning; U2/K remains the explicit governed knowledge merge. U1/U5/OpenClaw config promotion are journaled/recoverable, U3 verifies immutable closure while excluding legitimate mutable roots, U4 uses trusted package code to attest the USB, one-click discovery proves a unique portable identity before writes, unknown host processes are never killed by name, long startup stages remain bounded/visible, and path normalization uses explicit platform separators rather than escape-like string assumptions. | F21-F35 portability lineage plus F35 clean compatibility/lifecycle/path-safety regressions pass offline; native Windows one-click and computer-A -> learn -> computer-B continuity remain the physical acceptance gates |
+| Fully portable Windows USB | Retains F4 auto-bundling of Ollama/OpenClaw/Node/Python runtimes, active-model closure, Street durable state, private OpenClaw state, verified OpenClaw backup, hybrid local mutable state, knowledge-only U2/K, full-hash U3 and non-learning U4. F5 makes U1 transactional: build/verify in a same-volume sibling stage, then promote with rollback; recognized incomplete roots are refreshable and unrelated non-empty folders are refused. F6 removes the PowerShell automatic `$args` collision and forwards U1/U2/U3/U4/PK child arguments through explicit `ToolArguments`, so `-Destination` and `-RefreshExisting` reach the exporter. U3 distinguishes incomplete exports from wrong roots. | F4 portability lineage (31 cases) + F5 transaction regression (11 cases) + F6 argument-forwarding regression (5 cases); physical Windows USB U1/U3/U4 pending |
 | Dashboard report accounting | Managed Web remains the managed-controller commit count; durable learner-only SL/SW backlog provenance is counted separately and added into Web total / Learner made without mutating learning state. | `test_v25_1_r7_dashboard_report_counts.py` + focused v25.1 regression gate |
 | SL semantic-rejection continuity | Structured `SEMANTIC_REJECTED` web results are preserved without promotion, rotate to a new mission-safe topic, and do not consume SL consecutive-failure budget; unknown failures still stop after the configured bounded streak. | `test_v25_1_r6_semantic_rejection_continuity.py` + focused v25.1 regression gate |
 | Bounded OpenClaw cleanup escape | Monitored OpenClaw utilities are Job-Object contained; cleanup adds identity-checked native TerminateProcess; three fast attempts escalate through a safety-checked Job recycle then quiet degraded retry; Z/Q stays responsive and learning failure streaks are untouched. | `test_v25_1_r4_cleanup_escape.py` + `TEST-STREET-V25.1-HARDENING.ps1` |
@@ -64,12 +39,3 @@ The default `TEST-STREET-FOCUSED.bat` runs `FinalCandidateFast`. It is deliberat
 ## Safety invariants retained
 
 v25.1 does not lower the Web evidence minimum, re-enable retired URLs, permit a Judge/Manager transport failure to approve work, weaken the single-inference-slot policy, or authorize broad Ollama process killing. Source-limited research may still rotate without invoking DeepSeek when admissible evidence is unavailable.
-
-
-## F41 adaptive portable timing
-
-- Central six-tier USB timing profile with x1.0-x5.0 bounded scaling.
-- Explicit hard maxima for every adaptive startup deadline.
-- Early-stop small-file readiness sampling with eight-cycle-equivalent scoring.
-- Timing-aware USB identity/progress polling to avoid watchdog I/O amplification.
-- Gateway failure diagnostics preserve process, listener, stdout, and stderr evidence.

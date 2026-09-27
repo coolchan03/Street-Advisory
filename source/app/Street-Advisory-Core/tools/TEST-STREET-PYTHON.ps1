@@ -34,12 +34,22 @@ if($unknown.Count -gt 0){throw ('Unclassified packaged Python regression file(s)
 if($allFiles.Count -eq 0){throw 'No packaged Python regression tests were found.'}
 $regressionIndexPath=Join-Path (Join-Path $PackRoot 'tests') 'regression-index.json'
 $regressionAliases=@{}
+$portableInstalledSuites=@()
+$sourceReleaseSuites=@()
 if(Test-Path -LiteralPath $regressionIndexPath -PathType Leaf){
     $indexObject=Read-StreetJsonBounded -Path $regressionIndexPath -MaximumBytes 1048576 -Description 'Python regression alias index'
     if($null -ne $indexObject -and $null -ne $indexObject.PSObject.Properties['aliases']){
         foreach($property in @($indexObject.aliases.PSObject.Properties)){$regressionAliases[[string]$property.Name]=$property.Value}
     }
+    if($null -ne $indexObject -and $null -ne $indexObject.PSObject.Properties['portableInstalledSuites']){
+        $portableInstalledSuites=@($indexObject.portableInstalledSuites|ForEach-Object{([string]$_).Trim()}|Where-Object{$_})
+    }
+    if($null -ne $indexObject -and $null -ne $indexObject.PSObject.Properties['sourceReleaseSuites']){
+        $sourceReleaseSuites=@($indexObject.sourceReleaseSuites|ForEach-Object{([string]$_).Trim()}|Where-Object{$_})
+    }
 }
+$portableManifestPath=Join-Path (Split-Path -Parent $PackRoot) 'portable-runtime.json'
+$portableInstalledMode=(Test-Path -LiteralPath $portableManifestPath -PathType Leaf)
 $requested=@()
 $files=@()
 if(-not [string]::IsNullOrWhiteSpace($FileNamesCsv)){
@@ -62,6 +72,23 @@ if(-not [string]::IsNullOrWhiteSpace($FileNamesCsv)){
             continue
         }
         throw ('Requested Python regression file(s) are not packaged: '+$name+' (no stable regression alias exists)')
+    }
+}elseif($portableInstalledMode){
+    if($portableInstalledSuites.Count -eq 0){throw 'Installed portable Python regression index does not define portableInstalledSuites.'}
+    if($portableInstalledSuites.Count -ne @($portableInstalledSuites|Select-Object -Unique).Count){throw 'Installed portable Python regression suite list contains duplicate file names.'}
+    foreach($name in $portableInstalledSuites){
+        if([IO.Path]::GetFileName($name) -cne $name -or $name -notmatch '^[A-Za-z0-9_.-]+\.py$'){throw ('Invalid installed-portable Python regression file name: '+$name)}
+        $target=@($allFiles|Where-Object{$_.Name -ceq $name}|Select-Object -First 1)
+        if($target.Count -ne 1){throw ('Installed-portable Python regression file is not packaged: '+$name)}
+        $files+=,[pscustomobject]@{Name=$name;File=$target[0];SourceSelector=''}
+    }
+}elseif($sourceReleaseSuites.Count -gt 0){
+    if($sourceReleaseSuites.Count -ne @($sourceReleaseSuites|Select-Object -Unique).Count){throw 'Source release Python regression suite list contains duplicate file names.'}
+    foreach($name in $sourceReleaseSuites){
+        if([IO.Path]::GetFileName($name) -cne $name -or $name -notmatch '^[A-Za-z0-9_.-]+\.py$'){throw ('Invalid source-release Python regression file name: '+$name)}
+        $target=@($allFiles|Where-Object{$_.Name -ceq $name}|Select-Object -First 1)
+        if($target.Count -ne 1){throw ('Source-release Python regression file is not packaged: '+$name)}
+        $files+=,[pscustomobject]@{Name=$name;File=$target[0];SourceSelector=''}
     }
 }else{
     $files=@($allFiles|ForEach-Object{[pscustomobject]@{Name=$_.Name;File=$_;SourceSelector=''}})
@@ -122,7 +149,8 @@ $moduleSuiteCount=@($files|Where-Object{$_.File.Name -like 'test_*.py'}).Count
 $standaloneSuiteCount=@($files|Where-Object{$_.File.Name -like 'v*.py'}).Count
 $supportFileCount=$supportFiles.Count
 $classifiedFileCount=$files.Count
-$report=[pscustomobject]@{schemaVersion=3;releaseVersion=[string](Get-StreetAdvisoryReleaseProfile).Version;scope=$(if($requested.Count -gt 0){'PYTHON_FILE_SUITES_SUBSET'}else{'PYTHON_FILE_SUITES'});interpreter=[string]$python.Path;moduleSuiteCount=$moduleSuiteCount;standaloneSuiteCount=$standaloneSuiteCount;supportFileCount=$supportFileCount;classifiedFileCount=$classifiedFileCount;packagedExecutableSuiteCount=$allFiles.Count;passCount=$passed;warnCount=$warned;failCount=$failed;results=@($rows|ForEach-Object{$_});liveChecks='NOT_TESTED'}
+$reportScope=if($requested.Count -gt 0){'PYTHON_FILE_SUITES_SUBSET'}elseif($portableInstalledMode){'PYTHON_PORTABLE_INSTALLED_SUITES'}elseif($sourceReleaseSuites.Count -gt 0){'PYTHON_SOURCE_RELEASE_SUITES'}else{'PYTHON_FILE_SUITES'}
+$report=[pscustomobject]@{schemaVersion=3;releaseVersion=[string](Get-StreetAdvisoryReleaseProfile).Version;scope=$reportScope;interpreter=[string]$python.Path;moduleSuiteCount=$moduleSuiteCount;standaloneSuiteCount=$standaloneSuiteCount;supportFileCount=$supportFileCount;classifiedFileCount=$classifiedFileCount;packagedExecutableSuiteCount=$allFiles.Count;passCount=$passed;warnCount=$warned;failCount=$failed;results=@($rows|ForEach-Object{$_});liveChecks='NOT_TESTED'}
 if([string]::IsNullOrWhiteSpace($JsonReportPath)){$JsonReportPath=Join-Path $root 'SUMMARY.json'}
 Write-StreetJsonAtomic -Path $JsonReportPath -Object $report -Depth 12
 Write-Host ('SUMMARY: PASS='+$passed+' WARN='+$warned+' FAIL='+$failed)

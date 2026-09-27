@@ -779,8 +779,82 @@ function Get-StreetOpenClawDashboardConnection {
     throw $(if([string]::IsNullOrWhiteSpace($lastError)){'OpenClaw dashboard discovery failed.'}else{$lastError})
 }
 
+function Show-StreetOpenClawDashboardAccess {
+    param([Parameter(Mandatory=$true)][string]$DisplayUrl)
+
+    Write-Host ''
+    Write-Host ('OpenClaw URL      : '+$DisplayUrl) -ForegroundColor Cyan
+
+    # The portable appliance intentionally runs its private loopback Gateway with
+    # authentication disabled. The durable USB config can still contain a token for
+    # non-portable/OpenClaw maintenance, but that token is NOT the password for the
+    # running portable Gateway and must not be shown as though it were required.
+    if(-not[string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_PORTABLE_SESSION)){
+        Write-Host 'OpenClaw password : NOT REQUIRED (private Street-owned loopback Gateway)' -ForegroundColor Green
+        Write-Host 'If the page asks for a password anyway, refresh this exact URL; do not use an old saved OpenClaw login.' -ForegroundColor DarkGray
+        return
+    }
+
+    $mode=''
+    $credential=''
+    if(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_GATEWAY_PASSWORD)){
+        $mode='password';$credential=[string]$env:OPENCLAW_GATEWAY_PASSWORD
+    }elseif(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_GATEWAY_TOKEN)){
+        $mode='token';$credential=[string]$env:OPENCLAW_GATEWAY_TOKEN
+    }
+
+    if([string]::IsNullOrWhiteSpace($credential)){
+        $configPath=''
+        try{
+            if(Get-Command Get-StreetOpenClawConfigPathForRead -CommandType Function -ErrorAction SilentlyContinue){
+                $configPath=[string](Get-StreetOpenClawConfigPathForRead)
+            }elseif(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_CONFIG_PATH)){
+                $configPath=[IO.Path]::GetFullPath([string]$env:OPENCLAW_CONFIG_PATH)
+            }
+        }catch{$configPath=''}
+
+        if(-not[string]::IsNullOrWhiteSpace($configPath) -and (Test-Path -LiteralPath $configPath -PathType Leaf)){
+            try{
+                $item=Get-Item -LiteralPath $configPath -Force -ErrorAction Stop
+                if($item.Length -le 1048576){
+                    $config=[IO.File]::ReadAllText($configPath,[Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
+                    $auth=$config.gateway.auth
+                    if($null -ne $auth){
+                        $configuredMode=([string]$auth.mode).Trim().ToLowerInvariant()
+                        if($configuredMode -in @('password','token')){$mode=$configuredMode}
+                        if($mode -eq 'password'){
+                            $p=$auth.PSObject.Properties['password']
+                            if($null -ne $p -and $p.Value -is [string]){$credential=[string]$p.Value}
+                        }elseif($mode -eq 'token'){
+                            $p=$auth.PSObject.Properties['token']
+                            if($null -ne $p -and $p.Value -is [string]){$credential=[string]$p.Value}
+                        }else{
+                            $passwordProp=$auth.PSObject.Properties['password']
+                            $tokenProp=$auth.PSObject.Properties['token']
+                            if($null -ne $passwordProp -and $passwordProp.Value -is [string] -and -not[string]::IsNullOrWhiteSpace([string]$passwordProp.Value)){$mode='password';$credential=[string]$passwordProp.Value}
+                            elseif($null -ne $tokenProp -and $tokenProp.Value -is [string] -and -not[string]::IsNullOrWhiteSpace([string]$tokenProp.Value)){$mode='token';$credential=[string]$tokenProp.Value}
+                        }
+                    }
+                }
+            }catch{}
+        }
+    }
+
+    if(-not[string]::IsNullOrWhiteSpace($credential)){
+        $label=if($mode -eq 'password'){'password'}else{'token'}
+        # Deliberately console-only: never send this value to Street's operator log,
+        # diagnostics, return object, or browser command line.
+        Write-Host ('OpenClaw '+$label.PadRight(8)+' : '+$credential) -ForegroundColor Yellow
+        Write-Host 'Paste that value into the Control UI only if it asks for shared-secret authentication.' -ForegroundColor DarkGray
+    }else{
+        $modeText=if([string]::IsNullOrWhiteSpace($mode)){'unknown/automatic'}else{$mode}
+        Write-Host ('OpenClaw login    : '+$modeText+'; no plain credential is available to display. The browser handoff should authenticate automatically.') -ForegroundColor Yellow
+    }
+}
+
 function Open-StreetOpenClawDashboard {
     param([string]$AgentId='',[switch]$AllowStart)
+    $connection=$null
     if(-not[string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_PORTABLE_SESSION)){
         # F137: the private portable Gateway runs with --auth none on loopback. 'openclaw dashboard'
         # reads the USB config (token mode) and builds a one-time bootstrap-token link that this
@@ -789,16 +863,27 @@ function Open-StreetOpenClawDashboard {
         $portableGatewayPort=18790
         if(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_GATEWAY_PORT)){try{$portableGatewayPort=[int]$env:OPENCLAW_GATEWAY_PORT}catch{$portableGatewayPort=18790}}
         $target='http://127.0.0.1:'+[string]$portableGatewayPort+'/'
+        $displayTarget=$target
     }else{
         $connection=Get-StreetOpenClawDashboardConnection -AllowStart:$AllowStart
         $target=[string]$connection.browserUrl
+        $displayTarget=[string]$connection.httpUrl
+        if([string]::IsNullOrWhiteSpace($displayTarget)){
+            $cleanBuilder=New-Object System.UriBuilder($target)
+            $cleanBuilder.Query='';$cleanBuilder.Fragment=''
+            $displayTarget=$cleanBuilder.Uri.AbsoluteUri
+        }
     }
     if(-not[string]::IsNullOrWhiteSpace($AgentId)){
-        $builder=New-Object System.UriBuilder($target)
-        $basePath=$builder.Path.TrimEnd('/')
-        $builder.Path=$basePath+'/chat/'+[uri]::EscapeDataString($AgentId)
-        $target=$builder.Uri.AbsoluteUri
+        foreach($name in @('target','displayTarget')){
+            $value=Get-Variable -Name $name -ValueOnly
+            $builder=New-Object System.UriBuilder($value)
+            $basePath=$builder.Path.TrimEnd('/')
+            $builder.Path=$basePath+'/chat/'+[uri]::EscapeDataString($AgentId)
+            Set-Variable -Name $name -Value $builder.Uri.AbsoluteUri
+        }
     }
+    Show-StreetOpenClawDashboardAccess -DisplayUrl $displayTarget
     if(-not(Open-StreetHostUri -Uri $target)){throw 'No supported browser opener is available on this host.'}
     return [pscustomobject]@{Success=$true;AgentId=$AgentId}
 }

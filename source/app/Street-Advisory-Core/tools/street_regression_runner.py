@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 
-def load_target(path: Path):
+def load_target(path: Path, source_selector: str = ""):
     path = path.resolve(strict=True)
     if path.suffix.lower() != ".py" or not path.name.startswith("test_"):
         raise ValueError("Module-test runner accepts only packaged test_*.py files.")
@@ -23,6 +23,7 @@ def load_target(path: Path):
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Could not construct import spec for {path}")
     module = importlib.util.module_from_spec(spec)
+    module.__street_source_selector__ = source_selector
     sys.modules[name] = module
     try:
         spec.loader.exec_module(module)
@@ -79,7 +80,7 @@ def iter_top_level_tests(module, selector: str = ""):
 
 
 def run_file(path: Path, selector: str = "") -> tuple[int, int, int]:
-    module = load_target(path)
+    module = load_target(path, selector)
     passed = 0
     failed = 0
     skipped = 0

@@ -8,7 +8,7 @@ The first real F55 Windows/USB launch passed package verification, USB identity,
 
 The failing destination was 265 characters long:
 
-`C:\Users\coolc\AppData\Local\SA\<portableInstanceId>\oc-<32hexSessionId>\OpenClawState\workspace\openclaw-workspace-state.json.migrated.<sha256>.<guid>`
+`C:\Users\alice\AppData\Local\SA\<portableInstanceId>\oc-<32hexSessionId>\OpenClawState\workspace\openclaw-workspace-state.json.migrated.<sha256>.<guid>`
 
 `Assert-StreetPortablePathLength` correctly rejected that destination at the conservative 248-character Windows portable limit. The guard was not the defect. The defect was F55 consuming unnecessary path budget in Street-owned transient cache and commit-staging components.
 

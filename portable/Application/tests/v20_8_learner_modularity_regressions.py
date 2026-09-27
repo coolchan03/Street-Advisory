@@ -40,7 +40,7 @@ check('migration rollback topology uses learner-profile helper or reconstructed 
 check('legacy state compatibility remains explicit', 'Test-StreetAdvisoryLearnerUsesLegacyState' in release and "compatibilityRoleKey=street" in release)
 
 # Task 4: v20.8 surface and focused test.
-check('Stage-1 remains in cumulative v25.1 release', "$script:StreetAdvisoryReleaseVersion = '25.1'" in release)
+check('Stage-1 remains in cumulative v25.1 release', "$script:StreetAdvisoryReleaseVersion = '25.9'" in release)
 check('README retains v20.8 Stage-1 history', '## v20.8' in readme and 'Stage 1 learner modularity' in readme)
 check('obsolete v20.8 focused PS1 removed', not (ROOT/'RUN-STREET-v20.8-LEARNER-MODULARITY-RETEST.ps1').exists())
 check('obsolete v20.8 focused BAT removed', not (ROOT/'RUN-STREET-v20.8-LEARNER-MODULARITY-RETEST.bat').exists())

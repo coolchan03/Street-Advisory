@@ -22,6 +22,7 @@ $WorkflowLock=$null
 $runtimeInit=$null
 if($RetrySeconds -le 0){$RetrySeconds=[int]$releaseProfile.LearningIdleSeconds};if($RetrySeconds -lt 5){$RetrySeconds=5}
 if($MaxConsecutiveFailures -le 0){$MaxConsecutiveFailures=[int]$releaseProfile.LearningMaxConsecutiveFailures};if($MaxConsecutiveFailures -lt 1){$MaxConsecutiveFailures=3}
+if(Get-Command Assert-StreetLearningAllowedForModelTier -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetLearningAllowedForModelTier -Activity 'The learner-only loop')}  # F137: no learning on the emergency model tier
 $expected=[string]$releaseProfile.CertificationModel
 $configured=Get-StreetDirectOllamaModelForAgent -AgentId $StreetAgentId
 if([string]$configured -ine $expected){throw ('Learner-only loop refuses a silent model switch. '+$learnerName+' uses '+$configured+'; v'+[string]$releaseProfile.Version+' requires '+$expected+'.')}

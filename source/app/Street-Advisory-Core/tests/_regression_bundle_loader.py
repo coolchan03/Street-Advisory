@@ -18,8 +18,12 @@ def expose_regression_sources(target_globals, sources, superseded_tests=None):
     target_module = target_globals.get("__name__", "")
     bundle_file = str(Path(target_globals["__file__"]).resolve())
     superseded = set(superseded_tests or ())
+    selector = str(target_globals.get("__street_source_selector__", "") or "").strip()
+    selector_stem = Path(selector).stem.replace("-", "_").replace(".", "_")
     for filename, source in sources.items():
         stem = Path(filename).stem.replace("-", "_").replace(".", "_")
+        if selector and stem != selector_stem:
+            continue
         ns = {
             "__name__": f"_street_history_{stem}",
             "__file__": str(core / "tests" / filename),

@@ -27,7 +27,20 @@ try{
     $text=[string]$response.response
     if([string]::IsNullOrWhiteSpace($text)){throw 'OLLAMA_EMPTY_GENERATION: /api/generate completed without assistant text.'}
     $clock.Stop();Write-OllamaProofProgress -Phase 'inference-complete' -Detail ('Generation completed in '+[Math]::Round($clock.Elapsed.TotalSeconds,3)+' seconds.')
-    Write-OllamaProofJson -Path $ResultPath -Value ([pscustomobject][ordered]@{Success=$true;Model=$Model;ContextTokens=$ContextTokens;Response=$text.Trim();ElapsedSeconds=[Math]::Round($clock.Elapsed.TotalSeconds,3);Completed=(Get-Date).ToString('o')})
+    # F137: short warm speed probe (model already loaded) so the launcher can pick a smaller
+    # model tier on slow computers. Best-effort: a failure here never fails the proof.
+    $tokensPerSecond=0.0;$speedDetail='not measured'
+    if($clock.Elapsed.TotalSeconds -lt 300){
+        try{
+            Write-OllamaProofProgress -Phase 'speed-probe' -Detail 'Measuring warm generation speed.'
+            $speedBody=[pscustomobject][ordered]@{model=$Model;prompt='In three short sentences, explain what a fixed-fee legal engagement is.';stream=$false;keep_alive='5m';options=[pscustomobject][ordered]@{num_ctx=$ContextTokens;num_predict=64;temperature=0}}
+            $speed=Invoke-RestMethod -Method Post -Uri ($BaseUrl.TrimEnd('/')+'/api/generate') -ContentType 'application/json' -Body ($speedBody|ConvertTo-Json -Depth 8 -Compress) -TimeoutSec ([int][Math]::Max(10,[Math]::Min(150,540-$clock.Elapsed.TotalSeconds))) -ErrorAction Stop
+            $evalCount=[double]$speed.eval_count;$evalNs=[double]$speed.eval_duration
+            if($evalCount -gt 0 -and $evalNs -gt 0){$tokensPerSecond=[Math]::Round($evalCount/($evalNs/1e9),2);$speedDetail=([string]$evalCount+' tokens in '+[string][Math]::Round($evalNs/1e9,2)+'s')}
+            else{$speedDetail='Ollama returned no eval timing'}
+        }catch{$speedDetail=('speed probe failed: '+$_.Exception.Message)}
+    }else{$speedDetail='skipped: cold load already used most of the proof budget'}
+    Write-OllamaProofJson -Path $ResultPath -Value ([pscustomobject][ordered]@{Success=$true;Model=$Model;ContextTokens=$ContextTokens;Response=$text.Trim();ElapsedSeconds=[Math]::Round($clock.Elapsed.TotalSeconds,3);TokensPerSecond=$tokensPerSecond;SpeedDetail=$speedDetail;Completed=(Get-Date).ToString('o')})
     exit 0
 }catch{
     if($clock.IsRunning){$clock.Stop()};$message=$_.Exception.Message
