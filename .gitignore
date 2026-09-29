@@ -1,0 +1,19 @@
+# Street Advisory: never upload models, runtimes, private state, learned knowledge or backups.
+OllamaModels/
+Runtime/
+OpenClawState/
+OpenClawBackup/
+OpenClawPortable/
+HostArchive/
+StreetAdvisoryData/
+PortableDiagnostics/
+sync-reports/
+.portable-runtime/
+*.gguf
+*.zip
+*.tmp
+*.log
+__pycache__/
+node_modules/
+openclaw.json*
+search-plugin-keys*.json

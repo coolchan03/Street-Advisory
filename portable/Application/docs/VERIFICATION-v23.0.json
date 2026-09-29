@@ -1,0 +1,234 @@
+{
+  "release": "23.0",
+  "status": "AUDIT_CANDIDATE_NATIVE_WINDOWS_GATE_REQUIRED",
+  "created": "2026-09-07",
+  "sourceBase": "22.9",
+  "reproducedFailure": "python.exe received launcher-only -3 during governed-learning transport",
+  "pythonSuites": 34,
+  "reportedPythonChecks": 640,
+  "pythonSuiteFailures": 0,
+  "pythonSuiteResults": [
+    {
+      "file": "test_knowledge_bridge.py",
+      "exitCode": 0,
+      "reportedChecks": 38
+    },
+    {
+      "file": "test_learning_ledger.py",
+      "exitCode": 0,
+      "reportedChecks": 43
+    },
+    {
+      "file": "test_ollama_subset.py",
+      "exitCode": 0,
+      "reportedChecks": 20
+    },
+    {
+      "file": "test_peer_scope.py",
+      "exitCode": 0,
+      "reportedChecks": 8
+    },
+    {
+      "file": "test_release_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 9
+    },
+    {
+      "file": "test_synthetic_pricing_exam.py",
+      "exitCode": 0,
+      "reportedChecks": 9
+    },
+    {
+      "file": "test_upgrade_rehearsal.py",
+      "exitCode": 0,
+      "reportedChecks": 8
+    },
+    {
+      "file": "test_v21_5_hardening.py",
+      "exitCode": 0,
+      "reportedChecks": 34
+    },
+    {
+      "file": "test_v21_6_failed_items.py",
+      "exitCode": 0,
+      "reportedChecks": 10
+    },
+    {
+      "file": "test_v21_7_python_transport.py",
+      "exitCode": 0,
+      "reportedChecks": 5
+    },
+    {
+      "file": "test_v21_8_python_process.py",
+      "exitCode": 0,
+      "reportedChecks": 4
+    },
+    {
+      "file": "test_v21_9_web_host_adapter.py",
+      "exitCode": 0,
+      "reportedChecks": 5
+    },
+    {
+      "file": "test_v22_0_operator_pdf_runtime.py",
+      "exitCode": 0,
+      "reportedChecks": 13
+    },
+    {
+      "file": "test_v22_1_source_limited.py",
+      "exitCode": 0,
+      "reportedChecks": 6
+    },
+    {
+      "file": "test_v22_2_adaptive_context.py",
+      "exitCode": 0,
+      "reportedChecks": 8
+    },
+    {
+      "file": "test_v22_3_discovery.py",
+      "exitCode": 0,
+      "reportedChecks": 9
+    },
+    {
+      "file": "test_v22_4_overnight_handoff.py",
+      "exitCode": 0,
+      "reportedChecks": 8
+    },
+    {
+      "file": "test_v22_5_overnight_repair.py",
+      "exitCode": 0,
+      "reportedChecks": 9
+    },
+    {
+      "file": "test_v22_6_audit.py",
+      "exitCode": 0,
+      "reportedChecks": 13
+    },
+    {
+      "file": "test_v22_7_evolution.py",
+      "exitCode": 0,
+      "reportedChecks": 15
+    },
+    {
+      "file": "test_v22_8_windows_evolution_fix.py",
+      "exitCode": 0,
+      "reportedChecks": 4
+    },
+    {
+      "file": "test_v22_9_operator_chat_workload.py",
+      "exitCode": 0,
+      "reportedChecks": 15
+    },
+    {
+      "file": "test_v23_0_runtime_hardening.py",
+      "exitCode": 0,
+      "reportedChecks": 12
+    },
+    {
+      "file": "test_work_journal.py",
+      "exitCode": 0,
+      "reportedChecks": 26
+    },
+    {
+      "file": "v20_1_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 10
+    },
+    {
+      "file": "v20_2_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 11
+    },
+    {
+      "file": "v20_3_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 16
+    },
+    {
+      "file": "v20_4_comprehensive_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 34
+    },
+    {
+      "file": "v20_4_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 23
+    },
+    {
+      "file": "v20_8_learner_modularity_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 25
+    },
+    {
+      "file": "v20_9_portability_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 34
+    },
+    {
+      "file": "v20_static_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 29
+    },
+    {
+      "file": "v21_1_audit_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 26
+    },
+    {
+      "file": "v21_stage3_regressions.py",
+      "exitCode": 0,
+      "reportedChecks": 101
+    }
+  ],
+  "pythonParsing": {
+    "passed": 41,
+    "failed": 0,
+    "bytecodeGenerated": false
+  },
+  "shellSyntax": {
+    "passed": 4,
+    "failed": 0
+  },
+  "batCrlf": {
+    "expected": 7,
+    "checkedAfterFinalization": true
+  },
+  "jsonParsing": {
+    "checkedAfterFinalization": true
+  },
+  "releaseCleanliness": {
+    "pycFiles": 0,
+    "pycacheDirectories": 0,
+    "developmentPlanTreeIncluded": false
+  },
+  "nativeOperatorCasesSupplied": 5,
+  "nativeOperatorExecuted": false,
+  "nativeEvolutionCasesSupplied": 27,
+  "nativeEvolutionExecuted": false,
+  "nativeAuditCasesSupplied": 28,
+  "nativeAuditExecuted": false,
+  "windowsCiConfigured": true,
+  "windowsCiExecutedHere": false,
+  "powerShellNativeParsingExecutedHere": false,
+  "liveModelOpenClawPiUsbExecuted": false,
+  "baseQuestionCount": 1080,
+  "contextPolicy": {
+    "standard": 32000,
+    "extended": 50000,
+    "certifiedCeiling": 50000,
+    "samplingDefaultsChanged": false
+  },
+  "runtimeHardening": {
+    "filenameBasedPythonSwitchSelectionRemoved": true,
+    "plainProbeIsExplicitAndFirst": true,
+    "runtimeProbeUsesSysExecutable": true,
+    "governedLearningScratchTransportPreflight": true,
+    "deterministicPythonTransportFailuresFailFast": true,
+    "focusedOperatorIncludesV230Regression": true
+  },
+  "notes": [
+    "All packaged Python suites were executed successfully in this environment; the full set was completed in bounded batches because a single aggregate shell command exceeded its execution timeout.",
+    "PowerShell is not installed in this Linux environment, so the supplied native Windows PowerShell 5.1/PowerShell 7 gate remains mandatory.",
+    "The target Windows host that previously reproduced Unknown option: -3 should run TEST-STREET-FOCUSED.bat before unattended learning.",
+    "No claim of zero bugs, perfect model accuracy, physical USB/Pi certification, or live OpenClaw/Ollama certification is made."
+  ]
+}
