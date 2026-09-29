@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "releaseVersion": "24.6",
+  "status": "AUDIT_CANDIDATE_NATIVE_WINDOWS_LIVE_GATE_REQUIRED",
+  "verifiedAtUtc": "2026-09-08T22:46:49Z",
+  "baseRelease": "24.5",
+  "offline": {
+    "pythonRegressionEntrypointsExpected": 48,
+    "pythonRegressionEntrypointsPassed": 48,
+    "pythonRegressionEntrypointsFailed": 0,
+    "v246ReliabilityKernelTests": 32,
+    "bytecodeFilesAfterRegression": 0,
+    "sourceParse": {
+      "pythonFilesExpectedAfterDocs": 58,
+      "failed": 0
+    },
+    "jsonParse": {
+      "jsonFilesExpectedAfterDocs": 18,
+      "failed": 0
+    },
+    "shellSyntax": {
+      "shellFilesChecked": 5,
+      "failed": 0
+    },
+    "batLineEndings": {
+      "batFilesChecked": 7,
+      "failed": 0,
+      "required": "CRLF"
+    },
+    "objectiveQuestionBank": {
+      "builtInQuestionsExpected": 1080,
+      "uniqueExpected": 1080
+    },
+    "packageCleanliness": {
+      "junkArtifactsExpected": 0,
+      "duplicateByteIdenticalPayloadGroupsExpected": 0,
+      "zeroByteFilesExpected": 0,
+      "hardcodedWindowsUserPathsExpected": 0,
+      "automaticPowerShellVariableAssignmentsExpected": 0,
+      "developmentPlanFilesExpected": 0
+    },
+    "manifest": {
+      "payloadFilesExpected": 217,
+      "verification": "regenerated from exact frozen payload and rechecked after fresh ZIP extraction"
+    },
+    "sha256Inventory": {
+      "entriesExpected": 217,
+      "verification": "regenerated from exact frozen payload and rechecked after fresh ZIP extraction"
+    },
+    "txtTransport": {
+      "performedAfterPackageFreeze": true,
+      "expectedPackageFiles": 219,
+      "verification": "independent byte-for-byte reconstruction required before delivery"
+    }
+  },
+  "reliabilityGuards": {
+    "recoverableCriticalJson": true,
+    "unsupportedSchemaNoDowngrade": true,
+    "stateGenerations": true,
+    "appendOnlyRetirementLedger": true,
+    "ledgerHashChain": true,
+    "tornFinalTailRecovery": true,
+    "parseableTamperFailsClosed": true,
+    "writeThroughFlushReadback": true,
+    "crossFileReconciliation": true,
+    "deterministicCommitIds": true,
+    "diskGuard": true,
+    "memoryGuard": true,
+    "sleepClockDiscontinuityRecovery": true,
+    "controllerHeartbeat": true,
+    "providerCircuitBreakers": true,
+    "sourceLimitedCooldown": true,
+    "runtimeDependencyFingerprint": true,
+    "poisonedWorkQuarantine": true,
+    "boundedDisposableLogRetention": true,
+    "openClawSessionDeletionExcludedFromReliabilityGuard": true,
+    "newerBackupGenerationWins": true,
+    "semanticRejectedReservedTransition": true,
+    "managerRoutingFailureDistinguishedFromSubstantiveFail": true,
+    "globalConfigurationAndTerminalManagerFailuresNeverQuarantined": true
+  },
+  "certification": {
+    "focusedOperatorPythonSuitesPackaged": 17,
+    "focusedReliabilityChaosCasesPackaged": 29,
+    "focusedEvolutionNativeCasesPackaged": 31,
+    "focusedAuditNativeCasesPackaged": 29,
+    "broadSelfTestInvokesReliabilityChaos": true,
+    "overnightRequiredReliabilityStage": "04N-V24.6-RELIABILITY-CHAOS"
+  },
+  "nativeWindows": {
+    "executedForV246": false,
+    "reason": "This build environment cannot execute the user Windows PowerShell/OpenClaw/Ollama/GPU stack. Static/cumulative regressions prove source contracts and wiring, not native runtime behavior.",
+    "requiredNext": [
+      "TEST-STREET-FOCUSED.bat",
+      "several dashboard option-2 WebOnly cycles",
+      "F and D",
+      "T broad self-test",
+      "fresh RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat"
+    ]
+  },
+  "externalDestructiveGates": {
+    "physicalPowerLoss": false,
+    "failingStorageHardware": false,
+    "windowsKernelOrGpuDriverCrash": false,
+    "routerOrIspOutage": false,
+    "forcedWindowsUpdateReboot": false,
+    "physicalUsbRelocation": false,
+    "physicalRaspberryPi": false
+  }
+}

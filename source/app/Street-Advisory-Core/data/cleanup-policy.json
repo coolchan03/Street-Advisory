@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "retainNewestMatchingVersions": 2,
+  "streetVersionDirectoryRegex": "^dashboard-v(?<version>\\d+(?:\\.\\d+){0,3})$",
+  "openClawVersionDirectoryRegex": "^street-advisory-v(?<version>\\d+(?:\\.\\d+){0,3})(?:-[a-z0-9-]+)?$"
+}

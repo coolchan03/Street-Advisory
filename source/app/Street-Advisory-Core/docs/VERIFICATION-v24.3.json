@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "releaseVersion": "24.3",
+  "status": "OFFLINE_REPAIRED_AFTER_WINDOWS_V24_2_FAILURE_WINDOWS_RETEST_PENDING",
+  "verifiedAtUtc": "2026-09-08T12:37:17Z",
+  "windowsEvidenceThatTriggeredRepair": {
+    "sourceRelease": "24.2",
+    "runId": "20260907-212237-974aa61f",
+    "stageCountAtLastCurrentSummary": 24,
+    "failedStages": 4,
+    "warningStages": 1,
+    "skippedStages": 4,
+    "observedFailures": [
+      "04C installed-schema stage outer timeout with missing structured evidence",
+      "01 static preflight reported 10 failures including Windows PowerShell generic-list risks and stale current-architecture assertions",
+      "04K release audit failed empty-root-array preservation",
+      "90 final static recheck repeated the 10 static failures",
+      "overnight final-summary generation later crashed in Get-OvernightCoverageLedger with System.ArgumentException: Argument types do not match"
+    ]
+  },
+  "offline": {
+    "pythonRegressionEntrypointsExpected": 45,
+    "pythonRegressionEntrypointsPassed": 45,
+    "pythonRegressionEntrypointsFailed": 0,
+    "bytecodeFilesAfterRegression": 0,
+    "sourceParse": {
+      "pythonFilesParsed": 55,
+      "failed": 0
+    },
+    "jsonParse": {
+      "jsonFilesParsed": 15,
+      "failed": 0
+    },
+    "shellSyntax": {
+      "shellFilesChecked": 5,
+      "failed": 0
+    },
+    "batLineEndings": {
+      "batFilesChecked": 7,
+      "failed": 0,
+      "required": "CRLF"
+    },
+    "packageCleanliness": {
+      "junkArtifactsExpected": 0,
+      "duplicateByteIdenticalPayloadsExpected": 0,
+      "zeroByteFilesExpected": 0,
+      "hardcodedWindowsUserPathsExpected": 0
+    },
+    "manifest": {
+      "payloadFilesExpected": 203,
+      "verification": "filled and rechecked after package freeze"
+    },
+    "sha256Inventory": {
+      "entriesExpected": 203,
+      "verification": "filled and rechecked after package freeze"
+    },
+    "txtTransport": {
+      "performedAfterPackageFreeze": true,
+      "resultRecordedOutsidePackage": true
+    }
+  },
+  "repairGuards": {
+    "windowsGenericListBinding": true,
+    "emptyRootArrayJson": true,
+    "readOnlyBoundedSchemaStage": true,
+    "cimOperationTimeout": true,
+    "currentDashboardRoutingScope": true,
+    "currentNeutralRoleAssertions": true,
+    "focusedOperatorIncludesV243RepairSuite": true,
+    "v242ManagedWebAndOvernightContainmentRetained": true
+  },
+  "nativeWindows": {
+    "executedForV243": false,
+    "reason": "The repair was built outside Windows PowerShell/OpenClaw/Ollama; the prior v24.2 Windows run is defect evidence, not v24.3 certification.",
+    "focusedEvolutionCasesPackaged": 29,
+    "focusedAuditCasesPackaged": 29,
+    "requiredNext": [
+      "TEST-STREET-FOCUSED.bat",
+      "one ordinary reviewed dashboard option-2 WebOnly cycle",
+      "F and D",
+      "T broad system test",
+      "a fresh RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat run (do not resume v24.2)"
+    ]
+  },
+  "liveV243": {
+    "openClawWebExecuted": false,
+    "ollamaInferenceExecuted": false,
+    "exactManagedWebOnlyExecuted": false,
+    "overnightLiveExamExecuted": false,
+    "physicalUsbRelocationExecuted": false,
+    "physicalRaspberryPiExecuted": false,
+    "powerLossRebootExecuted": false
+  }
+}

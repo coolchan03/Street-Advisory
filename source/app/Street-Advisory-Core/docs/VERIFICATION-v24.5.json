@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "releaseVersion": "24.5",
+  "status": "AUDIT_CANDIDATE_NATIVE_WINDOWS_LIVE_GATE_REQUIRED",
+  "verifiedAtUtc": "2026-09-08T19:15:59Z",
+  "productionEvidenceThatTriggeredRepair": {
+    "sourceRelease": "24.4",
+    "workflow": "Dashboard option 2 / WebOnly",
+    "observedIssues": [
+      "one DuckDuckGo bot challenge among eleven healthy search responses could classify the whole evidence shortfall as infrastructure",
+      "zero-host healthy discovery could consume the same three-query rescue budget as a one/two-host near-success",
+      "diversity telemetry did not explicitly separate canonical URL count from distinct host count",
+      "v24.4 Judge routing fail-closed behavior was live-proven and is retained unchanged"
+    ]
+  },
+  "offline": {
+    "pythonRegressionEntrypointsExpected": 47,
+    "pythonRegressionEntrypointsPassed": 47,
+    "pythonRegressionEntrypointsFailed": 0,
+    "bytecodeFilesAfterRegression": 0,
+    "sourceParse": {
+      "pythonFilesParsed": 57,
+      "failed": 0
+    },
+    "jsonParse": {
+      "jsonFilesParsed": 17,
+      "failed": 0
+    },
+    "shellSyntax": {
+      "shellFilesChecked": 5,
+      "failed": 0
+    },
+    "batLineEndings": {
+      "batFilesChecked": 7,
+      "failed": 0,
+      "required": "CRLF"
+    },
+    "packageCleanliness": {
+      "junkArtifactsExpected": 0,
+      "duplicateByteIdenticalPayloadsExpected": 0,
+      "zeroByteFilesExpected": 0,
+      "hardcodedWindowsUserPathsExpected": 0
+    },
+    "objectiveQuestionBank": {
+      "builtInQuestionsExpected": 1080,
+      "uniqueExpected": 1080
+    },
+    "manifest": {
+      "payloadFilesExpected": 211,
+      "verification": "regenerated and rechecked after package freeze"
+    },
+    "sha256Inventory": {
+      "entriesExpected": 211,
+      "verification": "regenerated and rechecked after package freeze"
+    },
+    "txtTransport": {
+      "performedAfterPackageFreeze": true,
+      "resultRecordedOutsidePackage": true
+    }
+  },
+  "repairGuards": {
+    "minorProviderBlipNotGlobalInfrastructure": true,
+    "materialProviderImpairmentStillTransientInfrastructure": true,
+    "zeroHostReducedRescueBudget": true,
+    "oneTwoHostFullRescueBudget": true,
+    "canonicalUrlVsDistinctHostTelemetry": true,
+    "judgeRoutingTransportFailClosedReviseRetained": true,
+    "managerRoutingTransportFailClosedFailRetained": true,
+    "semanticRejectRotateWithoutFailureStreakRetained": true,
+    "sourceLimitedEvidenceGateUnchanged": true,
+    "focusedOperatorIncludesV245Suite": true,
+    "overnightIncludesV245Stage": true
+  },
+  "nativeWindows": {
+    "executedForV245": false,
+    "reason": "This build environment cannot execute the user Windows PowerShell/OpenClaw/Ollama stack. v24.4 production logs are evidence for retained Judge behavior, not v24.5 provider/rescue certification.",
+    "focusedOperatorPythonSuitesPackaged": 16,
+    "focusedEvolutionCasesPackaged": 31,
+    "focusedAuditCasesPackaged": 29,
+    "requiredNext": [
+      "TEST-STREET-FOCUSED.bat",
+      "several ordinary dashboard option-2 WebOnly cycles",
+      "F and D",
+      "T broad system test",
+      "fresh RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat"
+    ]
+  },
+  "liveV245": {
+    "openClawWebExecuted": false,
+    "ollamaInferenceExecuted": false,
+    "exactManagedWebOnlyExecuted": false,
+    "overnightLiveExamExecuted": false,
+    "physicalUsbRelocationExecuted": false,
+    "physicalRaspberryPiExecuted": false,
+    "powerLossRebootExecuted": false
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "releaseVersion": "24.9",
+  "packageName": "Street-Advisory-Windows-v24.9-RELIABILITY-KERNEL-R1",
+  "buildEnvironment": {
+    "windowsPowerShell51Available": false,
+    "pwshAvailable": false,
+    "liveOpenClawOllamaCertificationPerformed": false,
+    "raspberryPiRuntimeCertificationPerformed": false
+  },
+  "offlineVerification": {
+    "directPythonUnittestFiles": 43,
+    "directPythonUnittestCases": 544,
+    "failedPythonUnittestCases": 0,
+    "v249ReliabilityKernelChecks": 24,
+    "v249ReliabilityKernelFailures": 0,
+    "focusedOperatorPythonSuites": 21,
+    "reliabilityChaosCases": 41,
+    "packagedPythonCacheArtifactsBeforeManifest": 0,
+    "payloadFileCountBeforeManifestFiles": 241
+  },
+  "reliabilityKernel": {
+    "modelMemoryAndDiskAdmission": true,
+    "admissionHysteresis": true,
+    "resourcePressureDoesNotBurnLearningFailureStreak": true,
+    "internalPowerShellNamedParameterGate": true,
+    "exactCertificationResultIdentity": true,
+    "retirementLedgerCompleteMarkerRecovery": true,
+    "retirementLossFailsClosed": true,
+    "readOnlyRetirementStatus": true,
+    "kernelMutexStatusProbe": true,
+    "deterministicProcessSnapshots": true,
+    "ownedChildWindowsJobObject": true,
+    "sharedOllamaExcludedFromJobObject": true,
+    "typedProviderFailureEvidence": true,
+    "resourceAndRuntimeIdentitySupportBundle": true,
+    "inlineFunctionParameterContractCompatibility": true,
+    "managedWebPowerShellParseRegression": true,
+    "namedParameterCallSiteCorrections": true
+  },
+  "targetHostGates": {
+    "windowsFocusedGate": "PENDING_HOST",
+    "webOnlyLearningLoop": "PENDING_HOST",
+    "superComprehensiveOvernight": "PENDING_HOST",
+    "raspberryPiEdgeLiteLive": "PENDING_DEVICE"
+  },
+  "status": "AUDIT_CANDIDATE_NATIVE_WINDOWS_LIVE_GATE_REQUIRED"
+}
