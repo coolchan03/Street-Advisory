@@ -42,7 +42,7 @@ $Stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
 $ReportRoot=Join-Path $Root 'PortableDiagnostics\seal'
 $Report=New-Object 'System.Collections.Generic.List[string]'
 function Write-Seal([string]$Text,[string]$Color='Gray'){Write-Host $Text -ForegroundColor $Color;$Report.Add($Text)}
-$TransientPattern='(?i)(^|/)\.sa-(tmp|fix)-[^/]*\.tmp$'
+$TransientPattern='(?i)(^|/)\.sa-(?:(?:tmp|fix)-[^/]*\.tmp|rb-[^/]*\.bak|rollback-[^/]*\.tmp|failed-destination-[^/]*\.bak)$'
 $PortableIdentityPath=Join-Path $Root 'portable-runtime.json'
 try{
     $initialIdentity=[IO.File]::ReadAllText($PortableIdentityPath,[Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
@@ -88,13 +88,19 @@ public static class StreetSealTraversal {
         "sync-reports","HostArchive",".portable-runtime"
     };
     private static readonly HashSet<string> SkipExact = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-        "sync-baseline.json","portable-integrity.sha256","portable-integrity.json",
+        "sync-baseline.json","portable-integrity.sha256","portable-integrity.json","EXPORT-COMPLETE.txt",
         "portable-integrity.json.new","portable-integrity.sha256.new",
         "Application/PACKAGE-MANIFEST.json.new","Application/SHA256SUMS.txt.new"
     };
     private static bool Excluded(string relative) {
         string rel = relative.Replace('\\','/');
         if (SkipExact.Contains(rel)) return true;
+        string leaf = Path.GetFileName(rel);
+        if ((leaf.StartsWith(".sa-tmp-", StringComparison.OrdinalIgnoreCase) && leaf.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) ||
+            (leaf.StartsWith(".sa-fix-", StringComparison.OrdinalIgnoreCase) && leaf.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) ||
+            (leaf.StartsWith(".sa-rb-", StringComparison.OrdinalIgnoreCase) && leaf.EndsWith(".bak", StringComparison.OrdinalIgnoreCase)) ||
+            (leaf.StartsWith(".sa-rollback-", StringComparison.OrdinalIgnoreCase) && leaf.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) ||
+            (leaf.StartsWith(".sa-failed-destination-", StringComparison.OrdinalIgnoreCase) && leaf.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))) return true;
         int slash = rel.IndexOf('/');
         string top = slash < 0 ? rel : rel.Substring(0, slash);
         return SkipTop.Contains(top);
@@ -137,18 +143,18 @@ public sealed class StreetSealPriorEntry {
 public static class StreetSealInventoryReader {
     public static Dictionary<string,StreetSealPriorEntry> Read(string path) {
         string json = File.ReadAllText(path, Encoding.UTF8);
-        Match schemaMatch = Regex.Match(json, @"""schemaVersion"":([0-9]+)", RegexOptions.CultureInvariant);
-        if (!schemaMatch.Success) throw new InvalidDataException("Compact portable-integrity.json is missing schemaVersion.");
+        Match schemaMatch = Regex.Match(json, @"""schemaVersion""\s*:\s*([0-9]+)", RegexOptions.CultureInvariant);
+        if (!schemaMatch.Success) throw new InvalidDataException("Portable-integrity.json is missing schemaVersion.");
         int schema = Int32.Parse(schemaMatch.Groups[1].Value);
         if (schema != 1 && schema != 2) throw new InvalidDataException("Unsupported portable integrity schema: " + schema);
-        Match algorithmMatch = Regex.Match(json, @"""algorithm"":""([^""]+)""", RegexOptions.CultureInvariant);
+        Match algorithmMatch = Regex.Match(json, @"""algorithm""\s*:\s*""([^""]+)""", RegexOptions.CultureInvariant);
         if (!algorithmMatch.Success || !String.Equals(algorithmMatch.Groups[1].Value, "SHA256", StringComparison.Ordinal))
             throw new InvalidDataException("Portable integrity algorithm must be SHA256.");
-        Match countMatch = Regex.Match(json, @"""fileCount"":([0-9]+)", RegexOptions.CultureInvariant);
-        if (!countMatch.Success) throw new InvalidDataException("Compact portable-integrity.json is missing fileCount.");
+        Match countMatch = Regex.Match(json, @"""fileCount""\s*:\s*([0-9]+)", RegexOptions.CultureInvariant);
+        if (!countMatch.Success) throw new InvalidDataException("Portable-integrity.json is missing fileCount.");
         int expected = Int32.Parse(countMatch.Groups[1].Value);
         var map = new Dictionary<string,StreetSealPriorEntry>(expected, StringComparer.OrdinalIgnoreCase);
-        var rx = new Regex(@"{""relativePath"":""([^""]*)"",""length"":([0-9]+),""sha256"":""([0-9a-fA-F]{64})""}", RegexOptions.CultureInvariant);
+        var rx = new Regex(@"{\s*""relativePath""\s*:\s*""([^""]*)""\s*,\s*""length""\s*:\s*([0-9]+)\s*,\s*""sha256""\s*:\s*""([0-9a-fA-F]{64})""\s*}", RegexOptions.CultureInvariant);
         int parsed = 0;
         for (Match m = rx.Match(json); m.Success; m = m.NextMatch()) {
             string relative = m.Groups[1].Value.Replace('\\','/');
@@ -369,7 +375,7 @@ if(-not $Check -and -not $NoTidy){
         if((Test-Path -LiteralPath $p -PathType Leaf) -and ($name -like 'CLEANUP-*' -or (Test-Path -LiteralPath (Join-Path $Root ('Maintenance\'+$name)) -PathType Leaf))){$tidy.Add($p)}
     }
     foreach($name in @('findstr.ps1','validate.ps1','INSTALL-BRAVE-TAVILY-SEARCH.bat','INSTALL-BRAVE-TAVILY-SEARCH.ps1')){$p=Join-Path $Root $name;if(Test-Path -LiteralPath $p -PathType Leaf){$tidy.Add($p)}}
-    foreach($f in @(Get-ChildItem -LiteralPath $App -File -Recurse -Force -ErrorAction SilentlyContinue|Where-Object{$_.Name -match '^\.sa-(tmp|fix)-.*\.tmp$' -or $_.Extension -ieq '.pyc'})){$tidy.Add($f.FullName)}
+    foreach($f in @(Get-ChildItem -LiteralPath $App -File -Recurse -Force -ErrorAction SilentlyContinue|Where-Object{$_.Name -match '^(?i)\.sa-(?:(?:tmp|fix)-.*\.tmp|rb-.*\.bak|rollback-.*\.tmp|failed-destination-.*\.bak)$' -or $_.Extension -ieq '.pyc'})){$tidy.Add($f.FullName)}
     $pyCaches=@(Get-ChildItem -LiteralPath $App -Directory -Recurse -Force -Filter '__pycache__' -ErrorAction SilentlyContinue)
     $diag=Join-Path $Root 'PortableDiagnostics'
     $startup=Join-Path $diag 'startup'
@@ -402,7 +408,7 @@ $programHashedBytes=[int64]0
 $programLastBeat=[DateTime]::UtcNow
 foreach($f in $payload){
     $rel=$f.FullName.Substring($App.Length).TrimStart('\','/').Replace('/','\')
-    if($Check -and ($rel.Replace('\','/') -match $TransientPattern)){continue}
+    if(($rel.Replace('\','/') -match $TransientPattern)){continue}
     $packageRows.Add([pscustomobject][ordered]@{path=$rel;size=[int64]$f.Length;sha256=(Get-SealSha $f.FullName)})
     $programHashedBytes+=[int64]$f.Length
     if(([DateTime]::UtcNow-$programLastBeat).TotalSeconds -ge 15){
@@ -468,7 +474,8 @@ $lastBeat=[DateTime]::UtcNow
 $sealRootFull=[IO.Path]::GetFullPath($Root).TrimEnd([char[]]@('\','/'))
 foreach($f in $files){
     $rel=$f.FullName.Substring($sealRootFull.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
-    if($rel -in @('portable-integrity.json','portable-integrity.sha256','portable-integrity.json.new','portable-integrity.sha256.new','sync-baseline.json')){continue}
+    if($rel -in @('portable-integrity.json','portable-integrity.sha256','portable-integrity.json.new','portable-integrity.sha256.new','sync-baseline.json','EXPORT-COMPLETE.txt')){continue}
+    if($rel -match $TransientPattern){continue}
     if($Check -and $rel.EndsWith('.tmp',[StringComparison]::OrdinalIgnoreCase) -and $rel -match $TransientPattern){continue}
     [void]$seen.Add($rel)
     $prior=$old[$rel]
