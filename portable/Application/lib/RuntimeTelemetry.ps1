@@ -1483,7 +1483,11 @@ function Invoke-StreetOpenClawUtilityCaptureMonitored {
         [int]$TimeoutSeconds=0,
         [string]$Activity=''
     )
-    $portableOpenClaw=[string]$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH;$openclawCommand=if(-not[string]::IsNullOrWhiteSpace($portableOpenClaw) -and (Test-Path -LiteralPath $portableOpenClaw -PathType Leaf)){$portableOpenClaw}else{(Get-Command openclaw -ErrorAction SilentlyContinue|Select-Object -First 1).Source};if([string]::IsNullOrWhiteSpace([string]$openclawCommand)){return [pscustomobject]@{Success=$false;ExitCode=127;Output='OpenClaw command not found at the certified portable path or PATH fallback.';TimedOut=$false;Cancelled=$false;ForcedCleanup=$false}}
+    $portableOpenClaw=[string]$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH;$openclawCommand=''
+    if(-not[string]::IsNullOrWhiteSpace($portableOpenClaw) -and (Test-Path -LiteralPath $portableOpenClaw -PathType Leaf)){$openclawCommand=$portableOpenClaw}
+    elseif(Get-Command Get-StreetBoundOpenClawExecutablePath -CommandType Function -ErrorAction SilentlyContinue){try{$openclawCommand=[string](Get-StreetBoundOpenClawExecutablePath)}catch{}}
+    if([string]::IsNullOrWhiteSpace($openclawCommand)){try{$cmd=Get-Command openclaw -ErrorAction SilentlyContinue|Select-Object -First 1;if($null -ne $cmd){$openclawCommand=[string]$cmd.Source}}catch{}}
+    if([string]::IsNullOrWhiteSpace([string]$openclawCommand) -or -not(Test-Path -LiteralPath $openclawCommand -PathType Leaf)){return [pscustomobject]@{Success=$false;ExitCode=127;Output='OpenClaw command not found at the certified portable path or PATH fallback.';TimedOut=$false;Cancelled=$false;ForcedCleanup=$false}}
     $releaseProfile=if(Get-Command Get-StreetAdvisoryReleaseProfile -CommandType Function -ErrorAction SilentlyContinue){Get-StreetAdvisoryReleaseProfile}else{$null}
     if($TimeoutSeconds -le 0){
         $isWeb=((@($Arguments) -join ' ') -match '^(?i)infer\s+web\b')
@@ -1517,7 +1521,7 @@ function Invoke-StreetOpenClawUtilityCaptureMonitored {
     $argsPath=Join-Path $runRoot 'args.json';$runnerPath=Join-Path $runRoot 'runner.ps1';$resultPath=Join-Path $runRoot 'result.json';$outputPath=Join-Path $runRoot 'openclaw-output.log';$gatePath=Join-Path $runRoot 'start-gate.flag'
     [System.IO.File]::WriteAllText($argsPath,((@($Arguments)|ConvertTo-Json -Depth 4)+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)))
     $runner=@'
-param([Parameter(Mandatory=$true)][string]$ArgsPath,[Parameter(Mandatory=$true)][string]$ResultPath,[Parameter(Mandatory=$true)][string]$OutputPath,[Parameter(Mandatory=$true)][string]$GatePath)
+param([Parameter(Mandatory=$true)][string]$ArgsPath,[Parameter(Mandatory=$true)][string]$ResultPath,[Parameter(Mandatory=$true)][string]$OutputPath,[Parameter(Mandatory=$true)][string]$GatePath,[Parameter(Mandatory=$true)][string]$OpenClawPath)
 $ErrorActionPreference='Continue';$exitCode=125;$utf8=New-Object System.Text.UTF8Encoding($false)
 try{[Console]::InputEncoding=$utf8;[Console]::OutputEncoding=$utf8;$global:OutputEncoding=$utf8}catch{}
 try{
@@ -1526,8 +1530,8 @@ try{
     [System.IO.File]::WriteAllText($OutputPath,'',$utf8)
     $loaded=Get-Content -LiteralPath $ArgsPath -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
     $commandArguments=@($loaded|ForEach-Object{[string]$_})
-    $openclawExecutable=if(-not[string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH)){$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH}else{'openclaw'}
-    & $openclawExecutable @commandArguments 2>&1 | ForEach-Object{[System.IO.File]::AppendAllText($OutputPath,([string]$_)+[Environment]::NewLine,$utf8)}
+    if([string]::IsNullOrWhiteSpace($OpenClawPath) -or -not(Test-Path -LiteralPath $OpenClawPath -PathType Leaf)){throw 'Bounded OpenClaw path is missing.'}
+    & $OpenClawPath @commandArguments 2>&1 | ForEach-Object{[System.IO.File]::AppendAllText($OutputPath,([string]$_)+[Environment]::NewLine,$utf8)}
     $exitCode=if($null -eq $LASTEXITCODE){0}else{[int]$LASTEXITCODE}
 }catch{try{[System.IO.File]::AppendAllText($OutputPath,([string]$_.Exception.Message)+[Environment]::NewLine,$utf8)}catch{};$exitCode=125}
 $output='';try{if((Get-Item -LiteralPath $OutputPath -ErrorAction Stop).Length -gt 67108864){throw 'OPENCLAW_OUTPUT_LIMIT_EXCEEDED: 67108864 bytes'};$output=[System.IO.File]::ReadAllText($OutputPath,[System.Text.Encoding]::UTF8)}catch{$output=[string]$_.Exception.Message;$exitCode=125}
@@ -1546,8 +1550,8 @@ exit $exitCode
         if($utilityInteractive){Show-StreetOpenClawUtilityLiveScreen -Activity $Activity -Arguments $Arguments -StartedAtUtc $startedUtc -TimeoutSeconds $TimeoutSeconds;$lastUtilityScreen=Get-Date}
         elseif(-not [Console]::IsOutputRedirected){[void](Write-StreetConsoleBestEffort -Text ('[OPENCLAW] '+$Activity+' | timeout '+[string]$TimeoutSeconds+'s | [Z] dashboard | [Q] quit') -ForegroundColor 'DarkCyan')}
         $dedicatedJob=if($dedicatedWindowsJob){New-StreetDedicatedKillJob}else{[IntPtr]::Zero}
-        if($dedicatedJob -ne [IntPtr]::Zero){$proc=Start-StreetPowerShellFile -ScriptPath $runnerPath -Arguments @('-ArgsPath',$argsPath,'-ResultPath',$resultPath,'-OutputPath',$outputPath,'-GatePath',$gatePath) -WorkingDirectory $runRoot -Hidden -NoParentContainment}
-        else{$proc=Start-StreetPowerShellFile -ScriptPath $runnerPath -Arguments @('-ArgsPath',$argsPath,'-ResultPath',$resultPath,'-OutputPath',$outputPath,'-GatePath',$gatePath) -WorkingDirectory $runRoot -Hidden}
+        if($dedicatedJob -ne [IntPtr]::Zero){$proc=Start-StreetPowerShellFile -ScriptPath $runnerPath -Arguments @('-ArgsPath',$argsPath,'-ResultPath',$resultPath,'-OutputPath',$outputPath,'-GatePath',$gatePath,'-OpenClawPath',$openclawCommand) -WorkingDirectory $runRoot -Hidden -NoParentContainment}
+        else{$proc=Start-StreetPowerShellFile -ScriptPath $runnerPath -Arguments @('-ArgsPath',$argsPath,'-ResultPath',$resultPath,'-OutputPath',$outputPath,'-GatePath',$gatePath,'-OpenClawPath',$openclawCommand) -WorkingDirectory $runRoot -Hidden}
         $ownerStart='';$runnerStart=''
         if($dedicatedJob -ne [IntPtr]::Zero){
             if(-not(Add-StreetProcessToDedicatedKillJob -JobHandle $dedicatedJob -Process $proc)){try{$proc.Kill()}catch{};[void](Close-StreetDedicatedKillJob -JobHandle $dedicatedJob);$dedicatedJob=[IntPtr]::Zero;throw 'Could not place the bounded OpenClaw utility runner in its dedicated Windows Job Object.'}

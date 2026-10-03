@@ -379,6 +379,7 @@ foreach($bootstrapLibrary in $bootstrapLibraries){
 . (Join-Path $libRoot 'HostAdapter.ps1')
 . (Join-Path $libRoot 'PortableRuntime.ps1')
 foreach($library in @('ReleaseProfile.ps1','AtomicFiles.ps1','ControllerLock.ps1','PortableSync.ps1','PortableSession.ps1','PortableOpenClawCache.ps1','PortableEphemeralOpenClaw.ps1','PortableOpenClawUpstream.ps1','PortableWorker.ps1','PortableOllamaLifecycle.ps1','PortableHostReadiness.ps1','PortableRecovery.ps1','PortableUpgradeProtection.ps1','PortableCapabilityAudit.ps1','OpenClawMemory.ps1','OpenClawConfigMutation.ps1','OpenClawAgentJson.ps1','RuntimeTelemetry.ps1','AgentContextProfile.ps1')){. (Join-Path $libRoot $library)}
+[void](Assert-StreetPortableRootOnline -Root $Root)
 # F131: corrected PortableSync path-rebase functions (PortableSync.ps1 itself is
 # integrity-pinned). Must load after PortableSync.ps1; see the file header.
 $portableSyncArrayFix=Join-Path $libRoot 'PortableSyncArrayFix.ps1'

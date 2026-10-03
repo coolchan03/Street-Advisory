@@ -4,7 +4,7 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "PORTABLE_DRIVE_SEALED_20260928-185640",
+    "auditStatus":  "PORTABLE_DRIVE_SEALED_20260928-185640; POST_DRIVE_LOSS_RECOVERY_20261002; POST_DRIVE_LOSS_RECOVERY_20261002",
     "payloadFileCount":  296,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
@@ -606,8 +606,8 @@
                   },
                   {
                       "path":  "lib\\PortableRuntime.ps1",
-                      "size":  70553,
-                      "sha256":  "596ebb961451d79f6d0badecf0810dac47fda72755306e00e562619b92939e41"
+                      "size":  73509,
+                      "sha256":  "7ded5919ce3652c30009626ef9c8b01f988546c4bb6fd3cf44a964a0e2e3b57e"
                   },
                   {
                       "path":  "lib\\PortableSession.ps1",
@@ -676,8 +676,8 @@
                   },
                   {
                       "path":  "lib\\RuntimeTelemetry.ps1",
-                      "size":  336451,
-                      "sha256":  "5c4cf27ebc5f3a7eb334c39fa886f80d233a4a8b9269ff9c211438dd2aa5d109"
+                      "size":  336944,
+                      "sha256":  "941cc0dd006f40c94a9c1d1449823f0ae2747f111f8b3a603f86fa5a5604f623"
                   },
                   {
                       "path":  "lib\\SearXNGPortable.ps1",
@@ -796,8 +796,8 @@
                   },
                   {
                       "path":  "RUN-STREET-SELF-TEST.ps1",
-                      "size":  570509,
-                      "sha256":  "ac1eeaa2601f7d094fa8cfd146463a23aa64bd5a4bfa421910416fc86cfcadad"
+                      "size":  571261,
+                      "sha256":  "7056a9f1f600a76174141a64664111585f3e5f110cd4d611bb01b494a45eef87"
                   },
                   {
                       "path":  "RUN-STREET-SOLO-LOOP.ps1",
@@ -1236,8 +1236,8 @@
                   },
                   {
                       "path":  "tools\\START-STREET-PORTABLE.ps1",
-                      "size":  152960,
-                      "sha256":  "219128d2ac163011e033c704e9b91c38987f333bc3fd8ac6d65483c6ec1d5579"
+                      "size":  153013,
+                      "sha256":  "0482bac21acf80f9292c50f7bb35676e5481bc9d7f83684fd22e663c742596b8"
                   },
                   {
                       "path":  "tools\\START-STREET-PORTABLE.sh",
@@ -1446,8 +1446,8 @@
                   },
                   {
                       "path":  "tools\\VERIFY-STREET-PORTABLE.ps1",
-                      "size":  13583,
-                      "sha256":  "fb88faa897f48692a0cedcfd936805c78b6355276c0167ca492a7c277190f14c"
+                      "size":  14305,
+                      "sha256":  "456f7e0b581b497273f5abb839c12e22255e361c2ffa4366fc4d1ea8d6efd8a6"
                   },
                   {
                       "path":  "tools\\VERIFY-STREET-PORTABLE-MODEL-DEEP.ps1",

@@ -41,6 +41,10 @@ $libRoot=if(Test-Path -LiteralPath (Join-Path $hostLibRoot 'PortableRuntime.ps1'
 if(-not(Test-Path -LiteralPath (Join-Path $libRoot 'PortableRuntime.ps1') -PathType Leaf)){throw 'Application portable runtime library is missing.'}
 . (Join-Path $libRoot 'PathCompat.ps1')
 . (Join-Path $libRoot 'PortableRuntime.ps1')
+$integrityLease=$null
+if(-not $Quick){$integrityLease=Enter-StreetPortableIntegrityMutex -Root $Root}
+try{
+    [void](Assert-StreetPortableRootOnline -Root $Root)
 $expectedSha=([System.IO.File]::ReadAllText($integrityShaPath,[System.Text.Encoding]::UTF8)).Trim().ToLowerInvariant()
 $actualSha=Get-StreetPortableFileSha256 -Path $integrityPath
 if($expectedSha -ne $actualSha){throw 'portable-integrity.json SHA256 does not match portable-integrity.sha256.'}
@@ -123,6 +127,10 @@ if($fullMode){
 Write-Host ('Portable integrity: '+$(if($Quick){'QUICK PASS'}else{'FULL PASS'})+' | files='+[string]$integrity.FileCount) -ForegroundColor Green
 $result=[pscustomobject][ordered]@{Success=$true;FileCount=[int]$integrity.FileCount;ReleaseVersion=[string]$manifest.releaseVersion;SchemaVersion=[int]$manifest.schemaVersion;PortableMode=[string]$manifest.portableMode;FullPortable=$fullMode;VerificationMode=$(if($Quick){'quick'}else{'full'})}
 if(-not $Quick){
+    [void](Assert-StreetPortableRootOnline -Root $Root)
+    $finalInventorySha=Get-StreetPortableFileSha256 -Path $integrityPath
+    $finalExpectedSha=([IO.File]::ReadAllText($integrityShaPath,[Text.Encoding]::UTF8)).Trim().ToLowerInvariant()
+    if($finalInventorySha -cne $actualSha -or $finalExpectedSha -cne $actualSha){throw 'PORTABLE_INVENTORY_CHANGED_DURING_U3: portable-integrity.json or its SHA marker changed while full U3 verification was running.'}
     $receiptRoot=Join-Path $Root '.portable-runtime';New-Item -ItemType Directory -Path $receiptRoot -Force|Out-Null
     $receiptPath=Join-Path $receiptRoot 'last-full-verification.json'
     $receipt=[pscustomobject][ordered]@{schemaVersion=1;portableInstanceId=[string]$manifest.portableInstanceId;inventorySha256=$actualSha;verifiedAt=(Get-Date).ToString('o');fileCount=[int]$integrity.FileCount;releaseVersion=[string]$manifest.releaseVersion}
@@ -131,3 +139,4 @@ if(-not $Quick){
 }
 if(-not $NoPause -and -not[Console]::IsInputRedirected){[void](Read-Host 'Press Enter to close')}
 return $result
+}finally{if($null -ne $integrityLease){Exit-StreetPortableIntegrityMutex -Lease $integrityLease}}

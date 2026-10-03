@@ -3773,8 +3773,11 @@ if ($parseFailures.Count -eq 0) { Add-Test 'PASS' 'PowerShell parse gate' 'Every
 else { Add-Test 'FAIL' 'PowerShell parse gate' ($parseFailures -join ' | ') }
 
 foreach ($name in @('openclaw','ollama')) {
-    if (Get-Command $name -ErrorAction SilentlyContinue) { Add-Test 'PASS' ($name + ' command') 'Available on PATH.' }
-    else { Add-Test 'FAIL' ($name + ' command') 'Not found on PATH.' }
+    $resolvedCommandPath=$null
+    if($name -eq 'openclaw' -and (Get-Command Get-StreetBoundOpenClawExecutablePath -ErrorAction SilentlyContinue)){try{$resolvedCommandPath=[string](Get-StreetBoundOpenClawExecutablePath)}catch{}}
+    if([string]::IsNullOrWhiteSpace($resolvedCommandPath)){$resolvedCommand=Get-Command $name -ErrorAction SilentlyContinue;if($null -ne $resolvedCommand){$resolvedCommandPath=[string]$resolvedCommand.Source}}
+    if(-not[string]::IsNullOrWhiteSpace($resolvedCommandPath) -and (Test-Path -LiteralPath $resolvedCommandPath -PathType Leaf)){Add-Test 'PASS' ($name + ' command') ('Available at '+$resolvedCommandPath+'.')}
+    else{Add-Test 'FAIL' ($name + ' command') 'Not found at the certified portable path or PATH fallback.'}
 }
 
 $python = $null
@@ -4002,7 +4005,9 @@ if(-not $SkipLiveChecks -and $criticalBeforeLive.Count -gt 0){
     if(-not $SkipLiveChecks -and $nonBlockingBeforeLive.Count -gt 0){Add-Test 'INFO' 'Live certification nonblocking FAIL policy' ([string]$nonBlockingBeforeLive.Count+' non-blocking FAIL result(s) remain final certification failures, but independent live evidence continues.')}
 }
 
-if (Get-Command openclaw -ErrorAction SilentlyContinue) {
+$selfTestOpenClawPath=$null
+try{$selfTestOpenClawPath=[string](Get-StreetBoundOpenClawExecutablePath)}catch{}
+if(-not[string]::IsNullOrWhiteSpace($selfTestOpenClawPath) -and (Test-Path -LiteralPath $selfTestOpenClawPath -PathType Leaf)){
     # Schema validation is useful but no longer a prerequisite for reading registry/model
     # policy. Keep this single CLI probe short; all policy/topology checks below are local.
     $configCheck = Invoke-StreetOpenClawCapture -Arguments @('config','validate') -TimeoutSeconds 15 -Activity 'Self-test: optional OpenClaw schema validation'

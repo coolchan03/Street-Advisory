@@ -91,6 +91,44 @@ function Get-StreetPortableImmutableFiles {
     }
 }
 
+function Test-StreetPortableRootOnline {
+    param([Parameter(Mandatory=$true)][string]$Root)
+    try{
+        $full=[IO.Path]::GetFullPath($Root);$pathRoot=[IO.Path]::GetPathRoot($full)
+        return (-not[string]::IsNullOrWhiteSpace($pathRoot) -and [IO.Directory]::Exists($pathRoot) -and [IO.Directory]::Exists($full))
+    }catch{return $false}
+}
+
+function Assert-StreetPortableRootOnline {
+    param([Parameter(Mandatory=$true)][string]$Root)
+    if(-not(Test-StreetPortableRootOnline -Root $Root)){throw ('PORTABLE_DRIVE_OFFLINE: portable root is no longer available: '+$Root+'. Stop verification immediately; reconnect the same drive before retrying.')}
+    return $true
+}
+
+function Get-StreetPortableIntegrityMutexName {
+    param([Parameter(Mandatory=$true)][string]$Root)
+    $full=[IO.Path]::GetFullPath($Root).TrimEnd('\','/').ToUpperInvariant()
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try{$hex=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($full))).Replace('-','').ToLowerInvariant()).Substring(0,24)}finally{$sha.Dispose()}
+    return ('Local\StreetAdvisoryPortableIntegrity_'+$hex)
+}
+
+function Enter-StreetPortableIntegrityMutex {
+    param([Parameter(Mandatory=$true)][string]$Root,[ValidateRange(100,600000)][int]$TimeoutMilliseconds=5000)
+    $name=Get-StreetPortableIntegrityMutexName -Root $Root;$created=$false;$mutex=New-Object Threading.Mutex($false,$name,[ref]$created);$acquired=$false
+    try{
+        try{$acquired=$mutex.WaitOne($TimeoutMilliseconds)}catch [Threading.AbandonedMutexException]{$acquired=$true}
+        if(-not $acquired){$mutex.Dispose();throw ('PORTABLE_INTEGRITY_BUSY: another inventory/seal/U3 operation owns '+$name)}
+        return [pscustomobject]@{Name=$name;Mutex=$mutex;Acquired=$true}
+    }catch{if(-not $acquired){try{$mutex.Dispose()}catch{}};throw}
+}
+
+function Exit-StreetPortableIntegrityMutex {
+    param($Lease)
+    if($null -eq $Lease){return}
+    try{if([bool]$Lease.Acquired){$Lease.Mutex.ReleaseMutex()}}catch{}finally{try{$Lease.Mutex.Dispose()}catch{}}
+}
+
 function New-StreetPortableIntegrityInventory {
     param(
         [Parameter(Mandatory=$true)][string]$Root,
@@ -99,6 +137,9 @@ function New-StreetPortableIntegrityInventory {
     )
     $rootFull=[System.IO.Path]::GetFullPath($Root)
     $outputFull=[System.IO.Path]::GetFullPath($OutputPath)
+    $integrityLease=Enter-StreetPortableIntegrityMutex -Root $rootFull
+    try{
+        [void](Assert-StreetPortableRootOnline -Root $rootFull)
     if($ShowProgress){Write-Host 'Portable integrity: enumerating immutable payload...' -ForegroundColor Cyan}
     $files=@(Get-StreetPortableImmutableFiles -Root $rootFull | Sort-Object FullName)
     $totalCount=$files.Count
@@ -116,7 +157,8 @@ function New-StreetPortableIntegrityInventory {
         if($relative -ieq 'sync-baseline.json'){continue}
         if($relative -ieq 'portable-integrity.sha256'){continue}
         $length=[int64]$file.Length
-        $rows.Add([pscustomobject][ordered]@{relativePath=$relative;length=$length;sha256=(Get-StreetPortableFileSha256 -Path $full)})
+        try{$fileSha=Get-StreetPortableFileSha256 -Path $full}catch{if(-not(Test-StreetPortableRootOnline -Root $rootFull)){throw ('PORTABLE_DRIVE_OFFLINE: portable root vanished while hashing '+$relative)};throw}
+        $rows.Add([pscustomobject][ordered]@{relativePath=$relative;length=$length;sha256=$fileSha})
         $hashedCount++;$hashedBytes+=$length
         if($ShowProgress){
             $now=[DateTime]::UtcNow
@@ -129,9 +171,12 @@ function New-StreetPortableIntegrityInventory {
         }
     }
     $inventory=[pscustomobject][ordered]@{schemaVersion=2;algorithm='SHA256';scope='immutable-runtime-payload';createdAt=(Get-Date).ToString('o');fileCount=$rows.Count;files=@($rows | ForEach-Object { $_ })}
+    [void](Assert-StreetPortableRootOnline -Root $rootFull)
     [System.IO.File]::WriteAllText($outputFull,($inventory|ConvertTo-Json -Depth 8)+[Environment]::NewLine,(New-Object System.Text.UTF8Encoding($false)))
     if($ShowProgress){Write-Host ('Portable integrity: inventory written | files='+[string]$rows.Count+' | '+('{0:N2}' -f ($hashedBytes/1GB))+' GB hashed') -ForegroundColor Green}
     return $inventory
+    }catch{if(-not(Test-StreetPortableRootOnline -Root $rootFull)){throw ('PORTABLE_DRIVE_OFFLINE: portable root disappeared during inventory build: '+$rootFull)};throw}
+    finally{Exit-StreetPortableIntegrityMutex -Lease $integrityLease}
 }
 
 function Test-StreetPortableIntegrityInventoryStructure {
@@ -166,6 +211,7 @@ function Test-StreetPortableIntegrityInventory {
         [switch]$ShowProgress
     )
     $rootFull=[System.IO.Path]::GetFullPath($Root)
+    [void](Assert-StreetPortableRootOnline -Root $rootFull)
     if([string]::IsNullOrWhiteSpace($InventoryPath)){$InventoryPath=Join-Path $rootFull 'portable-integrity.json'}
     if(Get-Command Test-StreetPortableIntegrityInventoryCompiled -CommandType Function -ErrorAction SilentlyContinue){
         return Test-StreetPortableIntegrityInventoryCompiled -Root $rootFull -InventoryPath $InventoryPath -ShowProgress:$ShowProgress
@@ -186,7 +232,7 @@ function Test-StreetPortableIntegrityInventory {
         if($seen.ContainsKey($key)){$errors.Add('Duplicate/case-colliding portable inventory record: '+$key);continue};$seen[$key]=$true
         if([string]$record.sha256 -notmatch '^[0-9a-fA-F]{64}$'){$errors.Add('Invalid portable SHA256: '+$key);continue}
         try{$path=Resolve-StreetPortableRelativePath -Root $rootFull -RelativePath ([string]$record.relativePath)}catch{$errors.Add($_.Exception.Message);continue}
-        if(-not(Test-Path -LiteralPath $path -PathType Leaf)){$errors.Add('Missing portable payload file: '+[string]$record.relativePath);continue}
+        if(-not(Test-Path -LiteralPath $path -PathType Leaf)){if(-not(Test-StreetPortableRootOnline -Root $rootFull)){throw ('PORTABLE_DRIVE_OFFLINE: portable root disappeared while verifying '+[string]$record.relativePath)};$errors.Add('Missing portable payload file: '+[string]$record.relativePath);continue}
         try{[void](Assert-StreetNoReparsePointAncestors -Path $path -Description 'portable inventory payload')}catch{$errors.Add($_.Exception.Message);continue}
         $item=Get-Item -LiteralPath $path -Force -ErrorAction Stop
         if([int64]$item.Length -ne [int64]$record.length){$errors.Add('Length mismatch: '+[string]$record.relativePath);continue}
