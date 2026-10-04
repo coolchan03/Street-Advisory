@@ -511,8 +511,8 @@
                   },
                   {
                       "path":  "lib\\OpenClawConfigMutation.ps1",
-                      "size":  57237,
-                      "sha256":  "1518e12322feb8b33d6120c93e5fded012b1fcaeb9fcc03cc6c6f25e6adfb8f0"
+                      "size":  57921,
+                      "sha256":  "96ecd9abfba3ac7756f8119c747c83eab6ee06b35f5658d8116e0d9378693475"
                   },
                   {
                       "path":  "lib\\OpenClawMemory.ps1",
@@ -591,8 +591,8 @@
                   },
                   {
                       "path":  "lib\\PortableOpenClawPluginPortfolio.ps1",
-                      "size":  13344,
-                      "sha256":  "bb8dfc7ea312808bd40167a50383bda14507a986df3bf81836ad78cb30e87b51"
+                      "size":  13692,
+                      "sha256":  "8590d2a2df91ad50d17267bae837b9ca39f0a7e47335debc53c9bcb099dabac9"
                   },
                   {
                       "path":  "lib\\PortableOpenClawUpstream.ps1",
@@ -771,8 +771,8 @@
                   },
                   {
                       "path":  "RUN-STREET-PORTABLE-OVERNIGHT-EXAM.ps1",
-                      "size":  42691,
-                      "sha256":  "ff7e9759e579b8db9250c380a76b076514f738e9e38d055916c6566e9db6a92e"
+                      "size":  47453,
+                      "sha256":  "cf4891908fffb31a30578251948fa53a53c2bc217ea23dc1708512014abc8d7b"
                   },
                   {
                       "path":  "RUN-STREET-QUICK-CERTIFICATION.bat",
@@ -796,8 +796,8 @@
                   },
                   {
                       "path":  "RUN-STREET-SELF-TEST.ps1",
-                      "size":  571261,
-                      "sha256":  "7056a9f1f600a76174141a64664111585f3e5f110cd4d611bb01b494a45eef87"
+                      "size":  572398,
+                      "sha256":  "439a842e94364372ad904a75761f405a4b47ce1d17fe5a49b071400ca93242dd"
                   },
                   {
                       "path":  "RUN-STREET-SOLO-LOOP.ps1",
@@ -866,8 +866,8 @@
                   },
                   {
                       "path":  "RUN-STREET-WEB-RESEARCH.ps1",
-                      "size":  120355,
-                      "sha256":  "679e4e017d6b69be82c3c8e35db53426cce60597afe1251fe5c2d3e72d5ec029"
+                      "size":  120555,
+                      "sha256":  "dc8c5adcf107a5cc00c9eaddf27b01bd75a59e55f8b7ea866bd8e818c32b82fd"
                   },
                   {
                       "path":  "START-STREET-ADVISORY.bat",
@@ -1286,8 +1286,8 @@
                   },
                   {
                       "path":  "tools\\TEST-STREET-AUDIT.ps1",
-                      "size":  15837,
-                      "sha256":  "57b27d0c9b7af1a3314ec8360b8a9d00bf9e335b3d39ac17249f3719bbbe31e3"
+                      "size":  15827,
+                      "sha256":  "78f187bbbc96528b3e4fa0efee481e5b111a4a1daa05704fc79fd6ce31798e5a"
                   },
                   {
                       "path":  "tools\\TEST-STREET-DETACHED-CHILD.ps1",

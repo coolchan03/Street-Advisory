@@ -4115,11 +4115,11 @@ if(-not[string]::IsNullOrWhiteSpace($selfTestOpenClawPath) -and (Test-Path -Lite
 
     $webSearchPortfolio=@(Get-StreetWebSearchPortfolio -Question 'Street Advisory direct web interface certification')
     $portableWebPortfolio=@(Get-StreetPortableWebProviderPortfolio -StateRoot ([string]$env:OPENCLAW_STATE_DIR))
-    $directWebOk=($webSearchPortfolio.Count -ge 2 -and @($portableWebPortfolio|Where-Object{[string]$_.Id -eq 'parallel-free'}).Count -eq 1 -and @($portableWebPortfolio|Where-Object{[string]$_.Id -eq 'duckduckgo'}).Count -eq 1)
+    $directWebOk=($webSearchPortfolio.Count -ge 2 -and $portableWebPortfolio.Count -ge 1)
     if ($directWebOk) {
-        Add-Test 'PASS' 'Direct web interface' 'Current Street web provider portfolios expose the built-in Parallel Free and DuckDuckGo discovery paths; retired OpenClaw infer web CLI commands are not required.'
+        Add-Test 'PASS' 'Direct web interface' ('Current Street web provider portfolio exposes only capability-verified search transports: '+(@($portableWebPortfolio|ForEach-Object{[string]$_.Id}) -join ',')+'. Local SearXNG is preferred; Parallel/DuckDuckGo join only when their plugins are runtime-verified.')
     } else {
-        Add-Test 'FAIL' 'Direct web interface' 'Current Street web provider portfolio is incomplete.'
+        Add-Test 'FAIL' 'Direct web interface' 'No capability-verified Street web-search provider is currently available.'
     }
 
     # Runtime/config/context readiness is checked after the first static fail-fast.
@@ -4134,14 +4134,24 @@ if(-not[string]::IsNullOrWhiteSpace($selfTestOpenClawPath) -and (Test-Path -Lite
 
     if(-not $SkipLiveChecks){
         try{
-            $liveSearchArgs=@('infer','web','search','--provider','parallel-free','--query','law firm realization rate profitability pricing benchmark','--json')
-            if($searchHelp.Success -and [string]$searchHelp.Output -match '(?im)--limit'){$liveSearchArgs+=@('--limit','2')}
-            $liveSearch=Invoke-StreetOpenClawCapture -Arguments $liveSearchArgs
-            $liveSearchJson=ConvertFrom-StreetLooseJson -Text ([string]$liveSearch.Output)
+            $primarySearch=@($portableWebPortfolio|Select-Object -First 1)
+            if($primarySearch.Count -lt 1){throw 'No capability-verified search provider is available.'}
+            $primary=$primarySearch[0]
+            if([string]$primary.Id -ceq 'searxng-local'){
+                $searxLease=Start-StreetSearXNG -StartupTimeoutSeconds 60
+                try{$liveSearch=Invoke-StreetSearXNGSearchCapture -Query 'law firm realization rate profitability pricing benchmark' -TimeoutSeconds 30 -MaximumResults 8}
+                finally{if([bool]$searxLease.Started){[void](Stop-StreetSearXNG)}}
+                $liveSearchJson=ConvertFrom-StreetLooseJson -Text ([string]$liveSearch.Output)
+            }else{
+                $liveSearchArgs=@('infer','web','search','--provider',[string]$primary.Slug,'--query','law firm realization rate profitability pricing benchmark','--json')
+                if($searchHelp.Success -and [string]$searchHelp.Output -match '(?im)--limit'){$liveSearchArgs+=@('--limit','2')}
+                $liveSearch=Invoke-StreetOpenClawCapture -Arguments $liveSearchArgs
+                $liveSearchJson=ConvertFrom-StreetLooseJson -Text ([string]$liveSearch.Output)
+            }
             if($liveSearch.Success -and (Test-JsonBooleanTrue -Json $liveSearchJson) -and (Test-JsonOutputsPresent -Json $liveSearchJson)){
-                Add-Test 'PASS' 'Live OpenClaw web_search smoke' 'A real non-persisting web_search request returned ok=true. This tests the shared transport used by the current web-research workflows without adding the smoke result to Street source history.'
-            }else{Add-Test 'FAIL' 'Live OpenClaw web_search smoke' ('exit='+[string]$liveSearch.ExitCode+'; '+[string]$liveSearch.Output)}
-        }catch{Add-Test 'FAIL' 'Live OpenClaw web_search smoke' $_.Exception.Message}
+                Add-Test 'PASS' 'Live web_search smoke' ('A real non-persisting search returned ok=true via '+[string]$primary.Id+' without adding the smoke result to Street source history.')
+            }else{Add-Test 'FAIL' 'Live web_search smoke' ('provider='+[string]$primary.Id+'; exit='+[string]$liveSearch.ExitCode+'; '+[string]$liveSearch.Output)}
+        }catch{Add-Test 'FAIL' 'Live web_search smoke' $_.Exception.Message}
 
         try{
             $liveFetch=Invoke-StreetOpenClawCapture -Arguments @('infer','web','fetch','--url','https://example.com/','--json')
@@ -4154,10 +4164,15 @@ if(-not[string]::IsNullOrWhiteSpace($selfTestOpenClawPath) -and (Test-Path -Lite
         }catch{Add-Test 'WARN' 'Live OpenClaw web_fetch smoke' $_.Exception.Message}
 
         try{
-            $ddg=Invoke-StreetOpenClawCapture -Arguments @('infer','web','search','--provider','duckduckgo','--query','law firm pricing realization','--json')
-            $ddgJson=ConvertFrom-StreetLooseJson -Text ([string]$ddg.Output)
-            if($ddg.Success -and (Test-JsonBooleanTrue -Json $ddgJson) -and (Test-JsonOutputsPresent -Json $ddgJson)){Add-Test 'PASS' 'Live DuckDuckGo discovery canary' 'DuckDuckGo returned at least one discovery result.'}
-            else{Add-Test 'WARN' 'Live DuckDuckGo discovery canary' 'DuckDuckGo is experimental/best-effort and was unavailable; Parallel remains the required primary provider.'}
+            $ddgSpec=@($portableWebPortfolio|Where-Object{[string]$_.Id -eq 'duckduckgo'}|Select-Object -First 1)
+            if($ddgSpec.Count -eq 0){
+                Add-Test 'INFO' 'Live DuckDuckGo discovery canary' 'DuckDuckGo plugin capability is not installed/runtime-verified on this appliance; no invalid provider call was attempted.'
+            }else{
+                $ddg=Invoke-StreetOpenClawCapture -Arguments @('infer','web','search','--provider',[string]$ddgSpec[0].Slug,'--query','law firm pricing realization','--json')
+                $ddgJson=ConvertFrom-StreetLooseJson -Text ([string]$ddg.Output)
+                if($ddg.Success -and (Test-JsonBooleanTrue -Json $ddgJson) -and (Test-JsonOutputsPresent -Json $ddgJson)){Add-Test 'PASS' 'Live DuckDuckGo discovery canary' 'Runtime-verified DuckDuckGo plugin returned at least one discovery result.'}
+                else{Add-Test 'WARN' 'Live DuckDuckGo discovery canary' 'Runtime-verified DuckDuckGo plugin was temporarily unavailable; local SearXNG remains the no-key primary provider.'}
+            }
         }catch{Add-Test 'WARN' 'Live DuckDuckGo discovery canary' $_.Exception.Message}
 
         Add-Test 'INFO' 'Live role smoke consolidation' 'The current release uses five compact base live role certifications centered on truth, pricing usefulness, and source quality. Street content repair and Caine routing completion are allowed only where production has those bounded safeguards; Louis routine rationale is nonblocking so certification focuses on independent routing discrimination; redundant connectivity and legacy-model turns are not repeated.'

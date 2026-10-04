@@ -54,6 +54,7 @@ if(($ids -join ',') -ne 'street,louis,caine'){throw 'Agent topology mismatch'}
 $provider=$config.models.providers.ollama
 if($null -eq $provider){throw 'Ollama provider was not created'}
 if($null -eq $config.memory -or $null -eq $config.memory.search -or [bool]$config.memory.search.enabled){throw 'OpenClaw memory.search must be explicitly disabled for the local-only Street seed.'}
+if($null -eq $config.agents.defaults.systemAgent -or [string]$config.agents.defaults.systemAgent.agentId -ine 'street'){throw 'OpenClaw recovery seed must assign ambient/system ownership to the Street learner.'}
 foreach($requiredPluginId in @('browser','web-readability','memory-wiki')){$prop=$config.plugins.entries.PSObject.Properties[$requiredPluginId];if($null -eq $prop -or -not[bool]$prop.Value.enabled){throw ('Required bundled OpenClaw plugin must be explicitly enabled in the recovery seed: '+$requiredPluginId)}}
-Write-Host ('OPENCLAW_SEED_PASS | agents='+($ids -join ',')+' | model='+[string]$rp.CertificationProviderModel+' | context='+[string]$rp.PreferredContextTokens+' | memory.search.enabled=false | requiredPlugins=browser,web-readability,memory-wiki') -ForegroundColor Green
+Write-Host ('OPENCLAW_SEED_PASS | agents='+($ids -join ',')+' | systemAgent=street | model='+[string]$rp.CertificationProviderModel+' | context='+[string]$rp.PreferredContextTokens+' | memory.search.enabled=false | requiredPlugins=browser,web-readability,memory-wiki') -ForegroundColor Green
 Write-Host ('STATE='+$State)

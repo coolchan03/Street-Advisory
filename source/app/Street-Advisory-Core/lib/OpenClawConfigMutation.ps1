@@ -695,6 +695,25 @@ function Set-StreetOpenClawAgentEfficiencyPolicy {
     $agents=Get-StreetRequiredObjectProperty -Object $Config -Name 'agents' -Context 'config'
     $collection=Get-StreetOpenClawAgentCollection -Agents $agents
     [void](Assert-StreetOpenClawConfiguredAgentSet -Collection $collection -ExpectedAgentIds $AgentIds)
+
+    # Explicit multi-agent OpenClaw fleets require an ambient/system owner for
+    # provider-backed CLI work (for example `infer web search`) and heartbeat/system
+    # services. Street Advisory's learner is that owner; Louis and Caine remain
+    # explicit named review/manager agents and are never aliased to the system role.
+    $ambientOwnerId=''
+    foreach($candidateId in $AgentIds){
+        if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before applying agent policy.'}
+        $candidateRole=Get-StreetAdvisoryRoleForAgentId -AgentId $candidateId -LearnerProfile $LearnerProfile
+        if($candidateRole -eq 'learner'){
+            if(-not[string]::IsNullOrWhiteSpace($ambientOwnerId)){throw 'Street Advisory agent policy resolved more than one learner/system owner.'}
+            $ambientOwnerId=([string]$candidateId).Trim()
+        }
+    }
+    if([string]::IsNullOrWhiteSpace($ambientOwnerId)){throw 'Street Advisory agent policy could not resolve the learner/system owner.'}
+    $defaults=Get-StreetOrCreateObjectProperty -Object $agents -Name 'defaults' -Context 'agents'
+    $systemAgent=Get-StreetOrCreateObjectProperty -Object $defaults -Name 'systemAgent' -Context 'agents.defaults'
+    Set-StreetObjectProperty -Object $systemAgent -Name 'agentId' -Value $ambientOwnerId
+
     foreach($agentId in $AgentIds){
         if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before applying agent policy.'};$role=Get-StreetAdvisoryRoleForAgentId -AgentId $agentId -LearnerProfile $LearnerProfile
         if($role -notin @('learner','louis','caine')){throw ('Unsupported Street Advisory configured agent/role: '+$agentId)}
@@ -740,6 +759,18 @@ function Test-StreetConfigAgentEfficiencyPolicy {
         $agents=Get-StreetRequiredObjectProperty -Object $Config -Name 'agents' -Context 'config'
         $collection=Get-StreetOpenClawAgentCollection -Agents $agents
         try{[void](Assert-StreetOpenClawConfiguredAgentSet -Collection $collection -ExpectedAgentIds $AgentIds)}catch{$errors += $_.Exception.Message}
+
+        $expectedAmbientOwnerId=''
+        foreach($candidateId in $AgentIds){
+            if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before validating agent policy.'}
+            if((Get-StreetAdvisoryRoleForAgentId -AgentId $candidateId -LearnerProfile $LearnerProfile) -eq 'learner'){$expectedAmbientOwnerId=([string]$candidateId).Trim();break}
+        }
+        $defaults=if(Test-StreetObjectProperty -Object $agents -Name 'defaults'){Get-StreetObjectProperty -Object $agents -Name 'defaults'}else{$null}
+        $systemAgent=if($null -ne $defaults -and (Test-StreetObjectProperty -Object $defaults -Name 'systemAgent')){Get-StreetObjectProperty -Object $defaults -Name 'systemAgent'}else{$null}
+        if([string]::IsNullOrWhiteSpace($expectedAmbientOwnerId)){$errors += 'learner/system owner could not be resolved'}
+        elseif($null -eq $systemAgent -or -not(Test-StreetJsonObject -Value $systemAgent)){$errors += 'agents.defaults.systemAgent is missing'}
+        elseif([string](Get-StreetObjectProperty -Object $systemAgent -Name 'agentId') -ine $expectedAmbientOwnerId){$errors += ('agents.defaults.systemAgent.agentId mismatch; expected '+$expectedAmbientOwnerId)}
+
         foreach($agentId in $AgentIds){
             if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before applying agent policy.'};$role=Get-StreetAdvisoryRoleForAgentId -AgentId $agentId -LearnerProfile $LearnerProfile
             if($role -notin @('learner','louis','caine')){$errors += ('unsupported configured agent/role '+$agentId);continue}

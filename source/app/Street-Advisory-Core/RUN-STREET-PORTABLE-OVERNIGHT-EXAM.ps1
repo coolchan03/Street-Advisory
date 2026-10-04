@@ -48,6 +48,39 @@ $OllamaBase='http://'+$(if(-not[string]::IsNullOrWhiteSpace([string]$env:OLLAMA_
 $GatewayPort=if(-not[string]::IsNullOrWhiteSpace([string]$env:OPENCLAW_GATEWAY_PORT)){[int]$env:OPENCLAW_GATEWAY_PORT}else{18790}
 $OpenClawPath=[string]$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH
 
+# Reuse Street's normal control plane so STOP-STREET-ADVISORY.bat can interrupt
+# the exam even while it is in a long soak wait. Capture the existing stop
+# generation so an old request from a prior session is never consumed here.
+foreach($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\PathCompat.ps1','lib\RuntimeTelemetry.ps1','lib\SearXNGPortable.ps1','lib\PortableOpenClawPluginPortfolio.ps1')){
+    $controlPath=Join-Path $PackRoot $relative
+    if(-not(Test-Path -LiteralPath $controlPath -PathType Leaf)){throw ('Overnight exam control component missing: '+$relative)}
+    . $controlPath
+}
+$script:ExamControllerStartedAtUtc=[DateTime]::UtcNow
+$script:ExamStopBaselineId=Get-StreetGlobalStopRequestId
+
+function Test-ExamOperatorStopRequested {
+    try{
+        $record=Get-StreetGlobalStopRequestSince -StartedAtUtc $script:ExamControllerStartedAtUtc -IgnoreRequestId $script:ExamStopBaselineId
+        if($null -eq $record){return $false}
+        $action=([string]$record.action).Trim().ToUpperInvariant()
+        return ($action -in @('DASHBOARD','QUIT'))
+    }catch{
+        Write-ExamLine ('Stop-request probe warning: '+$_.Exception.Message) 'Yellow'
+        return $false
+    }
+}
+
+function Wait-ExamSoakSeconds([int]$Seconds){
+    if($Seconds -le 0){return}
+    $deadline=[DateTime]::UtcNow.AddSeconds($Seconds)
+    while([DateTime]::UtcNow -lt $deadline){
+        if(Test-ExamOperatorStopRequested){throw 'EXAM_STOPPED_BY_OPERATOR'}
+        $remaining=[int][Math]::Ceiling(($deadline-[DateTime]::UtcNow).TotalSeconds)
+        Start-Sleep -Seconds ([Math]::Max(1,[Math]::Min(2,$remaining)))
+    }
+}
+
 # ---- run state -------------------------------------------------------------
 function ConvertTo-ExamArgument([string]$Value){
     if($Value -eq ''){return '""'}
@@ -117,6 +150,7 @@ function Add-ExamResult([string]$Id,[string]$Name,[string]$Status,[string]$Detai
 
 # Runs one check with a hard limit. The script block returns @{Status;Detail} or throws (=FAIL).
 function Invoke-ExamStage([string]$Id,[string]$Name,[scriptblock]$Body,[switch]$Always){
+    if(Test-ExamOperatorStopRequested){throw 'EXAM_STOPPED_BY_OPERATOR'}
     if(-not $Always -and (Test-ExamStageDone -Id $Id)){Write-ExamLine ('[skip] '+$Id+' already passed in this run') 'DarkGray';return}
     Write-ExamLine ('--- '+$Id+' '+$Name) 'Cyan'
     $started=Get-Date
@@ -322,9 +356,8 @@ function Invoke-ExamModelStoreCheck {
     if($missing -gt 0){return @{Status='FAIL';Detail=($missing.ToString()+' model file(s) missing or the wrong size for '+$active.Model)}}
     $installed=New-Object 'System.Collections.Generic.List[string]'
     foreach($t in @('street-t2','street-t3','street-t4')){if(Test-Path -LiteralPath (Join-Path $DriveRoot ('OllamaModels\manifests\registry.ollama.ai\library\'+$t+'\latest')) -PathType Leaf){$installed.Add($t)}}
-    $backups=if($installed.Count -gt 0){$installed.ToArray() -join ', '}else{'none installed (run Maintenance\GET-STREET-MODEL-TIERS.bat)'}
-    $status=if($installed.Count -gt 0){'PASS'}else{'WARN'}
-    return @{Status=$status;Detail=('tier '+$active.Tier+' model '+$active.Model+' complete | backup tiers: '+$backups)}
+    $backups=if($installed.Count -gt 0){$installed.ToArray() -join ', '}else{'none installed (optional; run Maintenance\GET-STREET-MODEL-TIERS.bat to add them)'}
+    return @{Status='PASS';Detail=('tier '+$active.Tier+' model '+$active.Model+' complete | optional backup tiers: '+$backups)}
 }
 
 function Invoke-ExamOllamaCheck {
@@ -385,17 +418,41 @@ function Invoke-ExamPluginCheck {
 }
 
 function Invoke-ExamWebSearch {
-    $last=''
-    for($attempt=1;$attempt -le 2;$attempt++){
-        $r=Invoke-ExamOpenClaw -Arguments @('infer','web','search','--query','law firm fixed fee pricing benchmark','--json') -TimeoutSeconds 420 -LogName ('web-search-'+$attempt)
-        if(-not $r.TimedOut -and $r.ExitCode -eq 0 -and $r.Output -match '"ok"\s*:\s*true' -and $r.Output -match '"url"'){
-            $provider=if($r.Output -match '"provider"\s*:\s*"([^"]+)"'){$Matches[1]}else{'unknown'}
-            return @{Status='PASS';Detail=('web search returned results via '+$provider+' (attempt '+$attempt+')')}
+    $query='law firm fixed fee pricing benchmark'
+    $searxLease=$null
+    try{
+        if((Get-Command Test-StreetSearXNGRuntimeAvailable -CommandType Function -ErrorAction SilentlyContinue) -and (Test-StreetSearXNGRuntimeAvailable)){
+            $searxLease=Start-StreetSearXNG -StartupTimeoutSeconds 60
+            $capture=Invoke-StreetSearXNGSearchCapture -Query $query -TimeoutSeconds 30 -MaximumResults 8
+            if([bool]$capture.Success){
+                try{$payload=([string]$capture.Output)|ConvertFrom-Json -ErrorAction Stop}catch{$payload=$null}
+                if($null -ne $payload -and [bool]$payload.ok -and @($payload.outputs).Count -gt 0){
+                    return @{Status='PASS';Detail=('production web search returned '+[string](@($payload.outputs).Count)+' result(s) via searxng-local')}
+                }
+            }
+            $last=if($null -ne $capture){[string]$capture.Output}else{'no SearXNG result'}
+        }else{$last='pinned SearXNG runtime unavailable'}
+
+        $fallbacks=@(Get-StreetPortableWebProviderPortfolio -StateRoot ([string]$env:OPENCLAW_STATE_DIR)|Where-Object{[string]$_.Id -ne 'searxng-local'})
+        foreach($provider in $fallbacks){
+            $slug=[string]$provider.Slug
+            if([string]::IsNullOrWhiteSpace($slug)){continue}
+            $r=Invoke-ExamOpenClaw -Arguments @('infer','web','search','--provider',$slug,'--query',$query,'--json') -TimeoutSeconds 420 -LogName ('web-search-'+$slug)
+            if(-not $r.TimedOut -and $r.ExitCode -eq 0 -and $r.Output -match '"ok"\s*:\s*true' -and $r.Output -match '"url"'){
+                return @{Status='PASS';Detail=('production web search returned results via verified fallback '+[string]$provider.Id)}
+            }
+            $last=if($r.TimedOut){'timed out'}else{'exit '+$r.ExitCode+' | '+$r.Tail}
+            if($last -match '(?i)no explicit owner|Multiple agents are configured'){
+                return @{Status='FAIL';Detail=('web search agent ownership is not configured correctly: '+$last)}
+            }
         }
-        $last=if($r.TimedOut){'timed out'}else{'exit '+$r.ExitCode+' | '+$r.Tail}
-        if($attempt -eq 1){Write-ExamLine '    web search failed once; retrying in 2 minutes' 'Yellow';Start-Sleep -Seconds 120}
+        if($fallbacks.Count -eq 0 -and -not(Test-StreetSearXNGRuntimeAvailable)){
+            return @{Status='FAIL';Detail='no certified web-search transport is available: pinned SearXNG is unavailable and no verified OpenClaw search plugin is present'}
+        }
+        return @{Status='WARN';Detail=('production web search was temporarily unavailable; inspect network/provider evidence: '+$last)}
+    }finally{
+        if($null -ne $searxLease -and [bool]$searxLease.Started){try{[void](Stop-StreetSearXNG)}catch{Write-ExamLine ('    SearXNG cleanup warning: '+$_.Exception.Message) 'Yellow'}}
     }
-    return @{Status='WARN';Detail=('web search unavailable twice (internet or provider outage - not a Street fault): '+$last)}
 }
 
 function Invoke-ExamWebFetch {
@@ -434,8 +491,13 @@ function Invoke-ExamAgentTurn([string]$Agent){
             if([string]::IsNullOrWhiteSpace($reply)){$last='HTTP 200 but assistant content was empty';continue}
             $normalized=($reply -replace '\[\[?\s*/?\s*reply_to[^\]]*\]\]?','').Trim()
             $normalized=$normalized.Trim([char[]]@([char]96,[char]34,[char]39,[char]42)).TrimEnd([char[]]@([char]46,[char]33)).Trim()
-            if($normalized -ceq $marker){return @{Status='PASS';Detail=($Agent+' answered through private Gateway HTTP without device identity (attempt '+$attempt+')')}}
-            return @{Status='WARN';Detail=($Agent+' answered through private Gateway HTTP but not with the exact marker | reply='+$normalized)}
+            if($normalized -ceq $marker){return @{Status='PASS';Detail=($Agent+' answered through private Gateway HTTP without device identity (attempt '+$attempt+'; exact marker matched)')}}
+            # This overnight check is a transport/route liveness probe, not the semantic
+            # role certification. A valid non-empty response proves the named Gateway
+            # route is live; the separate compact role certification owns semantic-role
+            # assertions and must not be duplicated here with a brittle exact phrase.
+            $preview=$normalized;if($preview.Length -gt 180){$preview=$preview.Substring(0,180)+'...'}
+            return @{Status='PASS';Detail=($Agent+' named Gateway route returned non-empty assistant content (attempt '+$attempt+'; exact marker not required) | preview='+$preview)}
         }catch{
             $last=$_.Exception.Message
             if($attempt -lt 2){Start-Sleep -Seconds 2}
@@ -459,6 +521,16 @@ function Invoke-ExamLearningCycle([string]$Label){
     $active=Get-ExamActiveModel
     if(-not $active.Learning){return @{Status='SKIP';Detail=('learning is off on emergency tier '+$active.Tier)}}
     if($NoLearning){return @{Status='SKIP';Detail='learning cycles turned off for this run (-NoLearning)'}}
+    # Mirror the production disk-critical admission gate before starting a real
+    # learning controller. Once the environment is below the same threshold the
+    # controller will correctly refuse mutation; recording that same condition as
+    # a new learning FAIL every other soak cycle only hides the root cause.
+    $drive=New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($DriveRoot))
+    $releaseProfile=Get-StreetAdvisoryReleaseProfile
+    $criticalBytes=[int64]$releaseProfile.ReliabilityDiskCriticalBytes
+    if([int64]$drive.AvailableFreeSpace -lt $criticalBytes){
+        return @{Status='SKIP';Detail=('learning skipped because the production disk-critical guard would block it: availableBytes='+[string]$drive.AvailableFreeSpace+' criticalBytes='+[string]$criticalBytes)}
+    }
     if(Test-ExamLearningControllerRunning){return @{Status='WARN';Detail='another learning controller is already running; exam did not start a second one'}}
     $statePath=Join-Path $StreetHome 'learning\state.json'
     $beforeWeb=0;$beforeManager=0
@@ -513,6 +585,7 @@ function Write-ExamReport {
     $lines.Add('===============================================================================')
     $lines.Add('Computer   : '+[string]$script:State.computer)
     $lines.Add('Model tier : '+[string]$script:State.modelTier+' | '+[string]$env:STREET_ADVISORY_MODEL_TIER_REASON)
+    $lines.Add('Run status : '+[string]$script:State.status)
     $lines.Add('Started    : '+[string]$script:State.startedAt)
     $lines.Add('Finished   : '+(Get-Date).ToString('o'))
     $lines.Add('Checks     : '+$rows.Count+' | PASS '+@($rows|Where-Object{[string]$_.status -eq 'PASS'}).Count+' | WARN '+$warns.Count+' | FAIL '+$fails.Count+' | SKIP '+@($rows|Where-Object{[string]$_.status -eq 'SKIP'}).Count)
@@ -591,7 +664,7 @@ try{
         }else{
             $sleepMinutes=[Math]::Min(30,[Math]::Max(1,$left-20))
             Write-ExamLine ('Soak: next checks in '+[int]$sleepMinutes+' min (exam ends '+$end.ToString('h:mm tt')+')') 'DarkGray'
-            Start-Sleep -Seconds ([int]($sleepMinutes*60))
+            Wait-ExamSoakSeconds ([int]($sleepMinutes*60))
         }
     }
     # Phase 5 - final

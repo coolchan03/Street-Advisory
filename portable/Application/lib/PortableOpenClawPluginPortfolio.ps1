@@ -83,14 +83,20 @@ function Get-StreetPortableWebProviderPortfolio {
     param([string]$StateRoot='')
     $providers=New-Object 'System.Collections.Generic.List[object]'
     # Discovery order is deliberate: exhaust the portable/no-key capacity first,
-    # then admit credentialed providers only as bounded emergency rescue capacity.
+    # then admit verified plugin providers only when this exact OpenClaw runtime
+    # actually exposes them. The recovered 2026.9.2 runtime does not provide
+    # Parallel/DuckDuckGo as built-ins, so never issue guaranteed-failing CLI calls.
+    $status=$null
+    if(-not[string]::IsNullOrWhiteSpace($StateRoot)){$status=Read-StreetPortableOpenClawPluginPortfolioStatus -StateRoot $StateRoot}
     if((Get-Command Test-StreetSearXNGRuntimeAvailable -CommandType Function -ErrorAction SilentlyContinue) -and (Test-StreetSearXNGRuntimeAvailable)){
         $providers.Add([pscustomobject][ordered]@{Id='searxng-local';Slug='searxng';Source='native-local';RequiresCredential=$false})
     }
-    $providers.Add([pscustomobject][ordered]@{Id='parallel-free';Slug='parallel';Source='built-in';RequiresCredential=$false})
-    $providers.Add([pscustomobject][ordered]@{Id='duckduckgo';Slug='ddg';Source='built-in';RequiresCredential=$false})
-    $status=$null
-    if(-not[string]::IsNullOrWhiteSpace($StateRoot)){$status=Read-StreetPortableOpenClawPluginPortfolioStatus -StateRoot $StateRoot}
+    if(Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'parallel'){
+        $providers.Add([pscustomobject][ordered]@{Id='parallel-free';Slug='parallel';Source='plugin';RequiresCredential=$false})
+    }
+    if(Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'duckduckgo'){
+        $providers.Add([pscustomobject][ordered]@{Id='duckduckgo';Slug='ddg';Source='plugin';RequiresCredential=$false})
+    }
     if((Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'exa') -and (Test-StreetPortableOpenClawConfiguredCredential -PluginId 'exa' -Status $status)){
         $providers.Add([pscustomobject][ordered]@{Id='exa';Slug='exa';Source='plugin';RequiresCredential=$true})
     }

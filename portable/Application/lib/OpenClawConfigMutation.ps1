@@ -556,12 +556,6 @@ function Update-StreetExplicitOllamaCatalogIfPresent {
     # Do not write deprecated agents.defaults.contextTokens.
     Set-StreetObjectProperty -Object $entry -Name 'contextTokens' -Value $ContextTokens
     Set-StreetOllamaRuntimeParams -Owner $entry -ContextTokens $ContextTokens -Think $Think -KeepAlive $KeepAlive -Context ('models.providers.ollama.models[' + $OllamaModel + ']')
-    # Some OpenClaw builds honor provider-level Ollama params ahead of the per-model
-    # catalog entry. If an existing provider params block is present, keep it aligned
-    # with the same admitted context so it cannot silently override the model cap.
-    if(Test-StreetObjectProperty -Object $ollama -Name 'params'){
-        Set-StreetOllamaRuntimeParams -Owner $ollama -ContextTokens $ContextTokens -Think $Think -KeepAlive $KeepAlive -Context 'models.providers.ollama'
-    }
     Set-StreetObjectProperty -Object $ollama -Name 'models' -Value @($catalog)
     return [pscustomobject]@{ Explicit=$true; Added=$added; Donor=$donorId }
 }
@@ -701,6 +695,25 @@ function Set-StreetOpenClawAgentEfficiencyPolicy {
     $agents=Get-StreetRequiredObjectProperty -Object $Config -Name 'agents' -Context 'config'
     $collection=Get-StreetOpenClawAgentCollection -Agents $agents
     [void](Assert-StreetOpenClawConfiguredAgentSet -Collection $collection -ExpectedAgentIds $AgentIds)
+
+    # Explicit multi-agent OpenClaw fleets require an ambient/system owner for
+    # provider-backed CLI work (for example `infer web search`) and heartbeat/system
+    # services. Street Advisory's learner is that owner; Louis and Caine remain
+    # explicit named review/manager agents and are never aliased to the system role.
+    $ambientOwnerId=''
+    foreach($candidateId in $AgentIds){
+        if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before applying agent policy.'}
+        $candidateRole=Get-StreetAdvisoryRoleForAgentId -AgentId $candidateId -LearnerProfile $LearnerProfile
+        if($candidateRole -eq 'learner'){
+            if(-not[string]::IsNullOrWhiteSpace($ambientOwnerId)){throw 'Street Advisory agent policy resolved more than one learner/system owner.'}
+            $ambientOwnerId=([string]$candidateId).Trim()
+        }
+    }
+    if([string]::IsNullOrWhiteSpace($ambientOwnerId)){throw 'Street Advisory agent policy could not resolve the learner/system owner.'}
+    $defaults=Get-StreetOrCreateObjectProperty -Object $agents -Name 'defaults' -Context 'agents'
+    $systemAgent=Get-StreetOrCreateObjectProperty -Object $defaults -Name 'systemAgent' -Context 'agents.defaults'
+    Set-StreetObjectProperty -Object $systemAgent -Name 'agentId' -Value $ambientOwnerId
+
     foreach($agentId in $AgentIds){
         if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before applying agent policy.'};$role=Get-StreetAdvisoryRoleForAgentId -AgentId $agentId -LearnerProfile $LearnerProfile
         if($role -notin @('learner','louis','caine')){throw ('Unsupported Street Advisory configured agent/role: '+$agentId)}
@@ -746,6 +759,18 @@ function Test-StreetConfigAgentEfficiencyPolicy {
         $agents=Get-StreetRequiredObjectProperty -Object $Config -Name 'agents' -Context 'config'
         $collection=Get-StreetOpenClawAgentCollection -Agents $agents
         try{[void](Assert-StreetOpenClawConfiguredAgentSet -Collection $collection -ExpectedAgentIds $AgentIds)}catch{$errors += $_.Exception.Message}
+
+        $expectedAmbientOwnerId=''
+        foreach($candidateId in $AgentIds){
+            if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before validating agent policy.'}
+            if((Get-StreetAdvisoryRoleForAgentId -AgentId $candidateId -LearnerProfile $LearnerProfile) -eq 'learner'){$expectedAmbientOwnerId=([string]$candidateId).Trim();break}
+        }
+        $defaults=if(Test-StreetObjectProperty -Object $agents -Name 'defaults'){Get-StreetObjectProperty -Object $agents -Name 'defaults'}else{$null}
+        $systemAgent=if($null -ne $defaults -and (Test-StreetObjectProperty -Object $defaults -Name 'systemAgent')){Get-StreetObjectProperty -Object $defaults -Name 'systemAgent'}else{$null}
+        if([string]::IsNullOrWhiteSpace($expectedAmbientOwnerId)){$errors += 'learner/system owner could not be resolved'}
+        elseif($null -eq $systemAgent -or -not(Test-StreetJsonObject -Value $systemAgent)){$errors += 'agents.defaults.systemAgent is missing'}
+        elseif([string](Get-StreetObjectProperty -Object $systemAgent -Name 'agentId') -ine $expectedAmbientOwnerId){$errors += ('agents.defaults.systemAgent.agentId mismatch; expected '+$expectedAmbientOwnerId)}
+
         foreach($agentId in $AgentIds){
             if(-not(Get-Command Get-StreetAdvisoryRoleForAgentId -CommandType Function -ErrorAction SilentlyContinue)){throw 'ReleaseProfile.ps1 must provide Get-StreetAdvisoryRoleForAgentId before applying agent policy.'};$role=Get-StreetAdvisoryRoleForAgentId -AgentId $agentId -LearnerProfile $LearnerProfile
             if($role -notin @('learner','louis','caine')){$errors += ('unsupported configured agent/role '+$agentId);continue}
@@ -866,23 +891,6 @@ function Test-StreetConfigModelRoute {
         if ([string](Get-StreetObjectProperty -Object $defaults -Name 'pdfModel') -ine $ExpectedProviderModel) { $errors += 'agents.defaults.pdfModel mismatch' }
         $experimental=Get-StreetObjectProperty -Object $defaults -Name 'experimental'
         if($null -eq $experimental -or -not(Test-StreetJsonObject -Value $experimental) -or [bool](Get-StreetObjectProperty -Object $experimental -Name 'localModelLean') -ne $ExpectedLocalModelLean){$errors += 'agents.defaults.experimental.localModelLean mismatch'}
-        if(Test-StreetObjectProperty -Object $Config -Name 'models'){
-            $modelsRoot=Get-StreetObjectProperty -Object $Config -Name 'models'
-            if($null -ne $modelsRoot -and (Test-StreetJsonObject -Value $modelsRoot) -and (Test-StreetObjectProperty -Object $modelsRoot -Name 'providers')){
-                $providers=Get-StreetObjectProperty -Object $modelsRoot -Name 'providers'
-                if($null -ne $providers -and (Test-StreetJsonObject -Value $providers) -and (Test-StreetObjectProperty -Object $providers -Name 'ollama')){
-                    $ollama=Get-StreetObjectProperty -Object $providers -Name 'ollama'
-                    if($null -ne $ollama -and (Test-StreetJsonObject -Value $ollama) -and (Test-StreetObjectProperty -Object $ollama -Name 'params')){
-                        $providerParams=Get-StreetObjectProperty -Object $ollama -Name 'params'
-                        if($null -eq $providerParams -or -not(Test-StreetJsonObject -Value $providerParams)){$errors += 'models.providers.ollama.params is not an object'}
-                        elseif(Test-StreetObjectProperty -Object $providerParams -Name 'num_ctx'){
-                            $providerNumCtx=0
-                            if(-not[int]::TryParse([string](Get-StreetObjectProperty -Object $providerParams -Name 'num_ctx'),[ref]$providerNumCtx) -or $providerNumCtx -ne $ExpectedContextTokens){$errors += ('models.providers.ollama.params.num_ctx mismatch: '+[string]$providerNumCtx)}
-                        }
-                    }
-                }
-            }
-        }
         foreach ($agentId in $AgentIds) {
             $agent = Get-StreetOpenClawAgentById -Collection $collection -AgentId $agentId
             if ($null -eq $agent) { $errors += ('missing agent ' + $agentId + ' from agents.' + [string]$collection.Kind); continue }

@@ -241,6 +241,7 @@ function Test-StreetPackageRoot {
         'lib\OpenClawMemory.ps1',
         'lib\DirectOllama.ps1',
         'lib\NativeStreetResearch.ps1',
+        'lib\SearXNGPortable.ps1',
         'lib\DeterministicMath.ps1',
         'lib\StreetSchool.ps1',
         'data\street-school.json',
@@ -770,9 +771,9 @@ $priorMemoBlock
 You are $learnerName, the current Street Advisory learner working on the active objective: $([string]$objectivePack.DisplayName).
 
 IMPORTANT ARCHITECTURE FOR THIS TURN:
-- The Street Advisory controller has ALREADY performed real OpenClaw web_search. It also attempted real OpenClaw web_fetch on page candidates.
-- Evidence labeled web_fetch is extracted page content. Evidence labeled web_search_excerpt is the structured result/excerpt returned by the real OpenClaw search provider when direct page fetching was unavailable or unnecessary.
-- Your job is ONLY to analyze the real OpenClaw web evidence quoted below and write the research report.
+- The Street Advisory controller has ALREADY performed real web discovery through certified OpenClaw providers and/or the local SearXNG sidecar. It also attempted real OpenClaw web_fetch on page candidates.
+- Evidence labeled web_fetch is extracted page content. Evidence labeled web_search_excerpt is the structured result/excerpt returned by the real search provider when direct page fetching was unavailable or unnecessary.
+- Your job is ONLY to analyze the real controller-collected web evidence quoted below and write the research report.
 - Do NOT call web_search, web_fetch, browser, files, memory, shell, or any other tool.
 - Use ONLY the evidence below for factual claims. Never treat a search excerpt as though you read the full page.
 - RESEARCH QUESTION IS TASK FRAMING, NOT EVIDENCE. Any premise, diagnosis, causal premise or relationship, or proposed lever named in the question must be independently supported by the supplied evidence. If the evidence does not establish a named factor, say that it is not established and keep it only as a hypothesis/unknown rather than completing the premise.
@@ -854,13 +855,13 @@ try {
         foreach($consoleLine in @(('=' * 104),'STREET ADVISORY - WEB RESEARCH',('=' * 104),'Runs one production web-research report using the controller-mediated resilient search/fetch flow.','Judge/Manager review is intentionally left to the managed learning loop or dashboard review commands.','It does not modify OpenClaw configuration or Street Advisory package files. It safely re-verifies the managed neutral work-context blocks in the three OpenClaw workspaces.','',('Package root: ' + $resolvedRoot),'Artifacts   : learner-scoped path resolves after current learner configuration loads','Latest      : learner-scoped path resolves after current learner configuration loads','')){[void](Write-StreetConsoleBestEffort -Text $consoleLine)}
     }
 
-    foreach ($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\WebSourceHistory.ps1','lib\PortableOpenClawPluginPortfolio.ps1','lib\ResearchProviderFallback.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1')) {
+    foreach ($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\WebSourceHistory.ps1','lib\SearXNGPortable.ps1','lib\PortableOpenClawPluginPortfolio.ps1','lib\ResearchProviderFallback.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1')) {
         $modulePath = Join-Path $resolvedRoot $relative
         if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw ('Required module missing: ' + $relative) }
         . $modulePath
     }
 
-    foreach ($functionName in @('Get-StreetAdvisoryReleaseProfile','Enter-StreetWorkflowLock','Exit-StreetWorkflowLock','Initialize-StreetWorkflowRuntime','Start-StreetPowerShellFile','Invoke-StreetOpenClawCapture','Invoke-StreetOpenClawCaptureMonitored','Invoke-StreetAdvisoryAgentTurn','Test-StreetOllamaApiHealth','ConvertFrom-StreetOpenClawAgentJson','Get-StreetDirectOllamaModelForAgent','Get-StreetDirectOllamaProcessorState','Test-NativeStreetResearchOutput','Test-StreetMissionResearchQuestion','Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetWebEvidenceLedger','Test-StreetEvidenceContradictions','Assert-StreetNoReparsePointPath','Sync-StreetAdvisoryAgentContextProfile','Read-StreetWebSourceHistory','Get-StreetWebSourceBlockMap','Initialize-StreetWebRetirementIndex','Test-StreetWebRetirementIndexed','Sync-StreetWebRetirementLedgerFromHotHistory','Register-StreetWebSourceUse','Initialize-StreetWebSourceHistoryFromArtifacts','Limit-StreetEvidenceText','Get-StreetWebSearchPortfolio','Get-StreetPortableWebProviderPortfolio','Get-StreetPortableWebFetchProviderPortfolio','Invoke-StreetResearchPageFetchPortfolio','Register-StreetReviewBacklogItem')) {
+    foreach ($functionName in @('Get-StreetAdvisoryReleaseProfile','Enter-StreetWorkflowLock','Exit-StreetWorkflowLock','Initialize-StreetWorkflowRuntime','Start-StreetPowerShellFile','Invoke-StreetOpenClawCapture','Invoke-StreetOpenClawCaptureMonitored','Invoke-StreetAdvisoryAgentTurn','Test-StreetOllamaApiHealth','ConvertFrom-StreetOpenClawAgentJson','Get-StreetDirectOllamaModelForAgent','Get-StreetDirectOllamaProcessorState','Test-NativeStreetResearchOutput','Test-StreetMissionResearchQuestion','Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetWebEvidenceLedger','Test-StreetEvidenceContradictions','Assert-StreetNoReparsePointPath','Sync-StreetAdvisoryAgentContextProfile','Read-StreetWebSourceHistory','Get-StreetWebSourceBlockMap','Initialize-StreetWebRetirementIndex','Test-StreetWebRetirementIndexed','Sync-StreetWebRetirementLedgerFromHotHistory','Register-StreetWebSourceUse','Initialize-StreetWebSourceHistoryFromArtifacts','Limit-StreetEvidenceText','Get-StreetWebSearchPortfolio','Test-StreetSearXNGRuntimeAvailable','Invoke-StreetSearXNGSearchCapture','Stop-StreetSearXNG','Get-StreetPortableWebProviderPortfolio','Invoke-StreetCredentialedSearchQuotaLedger','Get-StreetPortableWebFetchProviderPortfolio','Invoke-StreetResearchPageFetchPortfolio','Register-StreetReviewBacklogItem')) {
         if (-not (Get-Command $functionName -ErrorAction SilentlyContinue)) { throw ('Required Street Advisory function did not load: ' + $functionName) }
     }
     $objectivePack=Get-StreetAdvisoryObjectivePack
@@ -953,7 +954,7 @@ try {
     $searchQueries=@(Get-StreetWebSearchPortfolio -Question $ResearchQuestion -CustomQuery $SearchQuery)
     if($searchQueries.Count -lt 1){throw 'Controller search portfolio is empty.'}
     Add-ResultRow -Stage 'Research complexity' -Status 'INFO' -Detail ('mode='+$(if([bool]$complexityPlan.Extended){'extended'}else{'standard'})+'; dimensions='+[string]$complexityPlan.DimensionCount+'; contextHint='+$contextHint+'; reason='+[string]$complexityPlan.Reason+'.')
-    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (2 initial, up to 4 diversified rescue; stops as soon as the source target is met; each credentialed provider is bounded to one rescue query) across Parallel Free + DuckDuckGo plus verified optional providers; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; same-run URL dedup is strict and completed URLs use a 30-day reuse cooldown.')
+    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (2 initial, up to 4 diversified rescue; stops as soon as the source target is met; each credentialed provider is bounded to one rescue query) across local SearXNG first (when its pinned runtime is available), plus verified Parallel Free / DuckDuckGo plugin fallbacks only when this OpenClaw runtime actually exposes them, then Exa/Brave/Tavily only as credentialed emergency rescue; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; same-run URL dedup is strict and completed URLs use a 30-day reuse cooldown.')
 
     $candidateMap=@{};$providerStats=@{};$searchOrdinal=0
     $searchAttemptCount=0;$searchHealthyResponseCount=0;$searchInfrastructureFailureCount=0;$searchCooldownSkipCount=0;$searchCooldownUntilUtc=$null
@@ -1012,7 +1013,7 @@ try {
             if($null -eq $rescueQueryBudget){
                 $rescueQueryBudget=Get-StreetWebSearchRescueQueryBudget -DistinctHostCount $freshHostCount -MinimumSources $minimumEvidenceSources
                 if([int]$rescueQueryBudget -le 0){break}
-                Add-ResultRow -Stage 'Search rescue' -Status 'INFO' -Detail ('Initial discovery found '+[string]$freshHostCount+' fresh distinct host(s); trying up to '+[string]$rescueQueryBudget+' remaining diversified query forms before declaring source-limited. Credentialed providers remain independently quota-bounded.')
+                Add-ResultRow -Stage 'Search rescue' -Status 'INFO' -Detail ('Initial discovery found '+[string]$freshHostCount+' fresh distinct host(s); using a reduced rescue budget of up to '+[string]$rescueQueryBudget+' remaining diversified query forms before declaring source-limited. Credentialed providers remain independently quota-bounded.')
             }
             if($completedSearchQueries -ge (2+[int]$rescueQueryBudget)){break}
         }
@@ -1022,7 +1023,7 @@ try {
             $providerId=[string]$providerSpec.Id;$providerSlug=[string]$providerSpec.Slug
             # Credentialed/quota-limited providers are held in reserve and used only as a rescue,
             # after two free queries still leave fewer than the minimum fresh sources.
-            if($providerId -match '^(?i)(exa|brave|tavily|firecrawl)$'){
+            if($providerId -match '^(?i)(exa|brave|tavily)$'){
                 $freshForReserve=Get-StreetFreshDiscoveryHostCount -Sources @($candidateMap.Values|ForEach-Object{$_})
                 if($completedSearchQueries -lt 3 -or $freshForReserve -ge $minimumEvidenceSources){
                     Add-ResultRow -Stage 'Real web_search' -Status 'INFO' -Detail ('provider='+$providerId+' held in reserve to save its limited quota; freshDistinctHosts='+[string]$freshForReserve+'.')
@@ -1045,12 +1046,32 @@ try {
                 Add-ResultRow -Stage 'Real web_search' -Status 'WARN' -Detail ('PROVIDER_CIRCUIT_OPEN: provider='+$providerId+' is cooling down until '+[string]$circuit.CooldownUntilUtc+'; this call was skipped and is not counted as a request failure.')
                 continue
             }
+            if($providerId -match '^(?i)(exa|brave|tavily)$'){
+                $rollingLimit=if($null -ne $releaseProfile.PSObject.Properties['WebSearchCredentialedRollingLimitPerProvider']){[int]$releaseProfile.WebSearchCredentialedRollingLimitPerProvider}else{100}
+                $rollingHours=if($null -ne $releaseProfile.PSObject.Properties['WebSearchCredentialedRollingWindowHours']){[int]$releaseProfile.WebSearchCredentialedRollingWindowHours}else{24}
+                try{$quota=Invoke-StreetCredentialedSearchQuotaLedger -ProviderId $providerId -StateRoot $streetStateRoot -Limit $rollingLimit -WindowHours $rollingHours -Reserve}catch{
+                    Add-ResultRow -Stage 'Real web_search' -Status 'WARN' -Detail ('provider='+$providerId+' emergency quota ledger unavailable; request skipped conservatively. '+$_.Exception.Message)
+                    continue
+                }
+                if(-not[bool]$quota.Allowed){
+                    Add-ResultRow -Stage 'Real web_search' -Status 'INFO' -Detail ('provider='+$providerId+' rolling quota exhausted: used='+[string]$quota.Used+'/'+[string]$quota.Limit+' in '+[string]$quota.WindowHours+'h; retryAtUtc='+[string]$quota.RetryAtUtc+'. Request skipped.')
+                    continue
+                }
+                $credentialedProviderUses[$providerId]=[int]$credentialedProviderUses[$providerId]+1
+                Add-ResultRow -Stage 'Real web_search' -Status 'INFO' -Detail ('provider='+$providerId+' emergency quota reserved: used='+[string]$quota.Used+'/'+[string]$quota.Limit+' rolling '+[string]$quota.WindowHours+'h; remaining='+[string]$quota.Remaining+'.')
+            }
             Show-LiveStage -Action ('Searching ('+$providerId+')') -Detail $query
             $searchAttemptCount++
-            if($providerId -match '^(?i)(exa|brave|tavily|firecrawl)$'){$credentialedProviderUses[$providerId]=[int]$credentialedProviderUses[$providerId]+1}
             Add-ResultRow -Stage 'Real web_search' -Status 'INFO' -Detail ('provider='+$providerId+'; query='+$query)
-            $searchArgs=@('infer','web','search','--provider',$providerId,'--query',$query,'--json')
-            $started=Get-Date;$capture=Invoke-StreetOpenClawCapture -Arguments $searchArgs;$elapsed=(Get-Date)-$started
+            $started=Get-Date
+            if($providerId -ceq 'searxng-local'){
+                $capture=Invoke-StreetSearXNGSearchCapture -Query $query -TimeoutSeconds 30 -MaximumResults 16
+            }else{
+                # Provider Id is Street's stable circuit/history identity; Slug is the exact OpenClaw provider name.
+                $searchArgs=@('infer','web','search','--provider',$providerSlug,'--query',$query,'--json')
+                $capture=Invoke-StreetOpenClawCapture -Arguments $searchArgs
+            }
+            $elapsed=(Get-Date)-$started
             Write-Utf8NoBom -Path (Join-Path $script:RunRoot ('search-'+$providerSlug+'-'+$searchOrdinal.ToString('00')+'-raw.json')) -Text (([string]$capture.Output)+[Environment]::NewLine)
             if(-not $capture.Success){
                 $searchInfrastructureFailureCount++
@@ -1076,8 +1097,9 @@ try {
         }
     }
 
-    # F49: query only the certified provider portfolio. Parallel Free and DuckDuckGo
-    # remain the baseline; verified optional providers are additive and independently circuit-broken.
+    # Query only the capability-verified provider portfolio. Local SearXNG is the
+    # no-key baseline. Parallel Free / DuckDuckGo join only when their exact plugin
+    # capability is runtime-verified; keyed providers remain independently circuit-broken.
     $candidateRows=@($candidateMap.Values|ForEach-Object{$_})
     $providerUnique=@{}
     foreach($providerName in @($providerPortfolio|ForEach-Object{[string]$_.Id})){$providerUnique[$providerName]=@($candidateRows|Where-Object{@($_.Providers) -contains $providerName -and @($_.Providers).Count -eq 1}).Count}
@@ -1399,7 +1421,7 @@ try {
     $completedHistoryStatus=Get-StreetWebSourceHistoryStatus -Path $script:SourceHistoryPath
     Add-ResultRow -Stage 'Source rotation' -Status 'PASS' -Detail ('Recorded '+[string]$fetchedSources.Count+' completed canonical source URL(s) after report validation. Recent completions enter the reuse cooldown while immutable first-use provenance is retained. hotCooldownBlocked='+[string]$completedHistoryStatus.HotBlockedUrlCount+'; durableProvenanceRecords='+[string]$completedHistoryStatus.LedgerBlockedUrlCount+'; recoverableAttemptOnly='+[string]$completedHistoryStatus.AttemptOnlyUrlCount)
 
-    Add-ResultRow -Stage 'Web research end-to-end' -Status 'PASS' -Detail ('Real OpenClaw search -> source rotation -> resilient fetch/search evidence -> Street/DeepSeek analysis -> preserved evidence for Judge/Manager completed. Evidence mode=' + $script:FetchMode + '.')
+    Add-ResultRow -Stage 'Web research end-to-end' -Status 'PASS' -Detail ('Real provider search (OpenClaw and/or local SearXNG) -> source rotation -> resilient fetch/search evidence -> Street/DeepSeek analysis -> preserved evidence for Judge/Manager completed. Evidence mode=' + $script:FetchMode + '.')
     $script:Overall = if ($script:HadWarnings) { 'PASS WITH WARNINGS' } else { 'PASS' }
     Save-RunReport -Overall $script:Overall
 } catch {
@@ -1441,6 +1463,21 @@ try {
     }
 }
 
+try {
+    if(Get-Command Stop-StreetSearXNG -CommandType Function -ErrorAction SilentlyContinue){
+        $searxCleanup=Stop-StreetSearXNG
+        if($null -ne $searxCleanup -and [bool]$searxCleanup.WasRunning){
+            Add-ResultRow -Stage 'SearXNG cleanup' -Status 'PASS' -Detail ('Stopped Street-owned localhost SearXNG on port '+[string]$searxCleanup.Port+'.')
+            try { Save-RunReport -Overall $script:Overall -StopReason $script:StopReason } catch {}
+        }
+    }
+} catch {
+    $script:HadWarnings=$true
+    if($script:Overall -eq 'PASS'){$script:Overall='PASS WITH WARNINGS'}
+    Add-ResultRow -Stage 'SearXNG cleanup' -Status 'WARN' -Detail ('Could not prove clean SearXNG shutdown: '+$_.Exception.Message)
+    try { Save-RunReport -Overall $script:Overall -StopReason $script:StopReason } catch {}
+}
+
 try { if ($null -ne $script:WorkflowLock) { Exit-StreetWorkflowLock -WorkflowLock $script:WorkflowLock } } catch {}
 
 [void](Write-StreetConsoleBestEffort -Text '')
@@ -1459,7 +1496,7 @@ if($script:CompactMode){
     [void](Write-StreetConsoleBestEffort -Text ('=' * 104))
 }
 if ($script:Overall -like 'PASS*') {
-    [void](Write-StreetConsoleBestEffort -Text ('PASS proves real OpenClaw web_search + Street/DeepSeek synthesis. web_fetch status is reported separately in the log; evidence mode=' + $script:FetchMode + '.') -ForegroundColor 'Green')
+    [void](Write-StreetConsoleBestEffort -Text ('PASS proves real web search through certified providers (OpenClaw and/or local SearXNG) + Street/DeepSeek synthesis. web_fetch status is reported separately in the log; evidence mode=' + $script:FetchMode + '.') -ForegroundColor 'Green')
     [void](Write-StreetConsoleBestEffort -Text 'The path never pretends a search excerpt was a full page, and it does NOT claim DeepSeek autonomously invoked web_search/web_fetch.')
 } elseif($script:Overall -eq 'SOURCE_LIMITED') {
     [void](Write-StreetConsoleBestEffort -Text 'No report was fabricated from an exhausted fresh-source pool. This topic can be cooled down and replaced by another curiosity seed.' -ForegroundColor 'Yellow')

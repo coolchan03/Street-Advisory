@@ -159,8 +159,8 @@ try{
         Assert-ReleaseAuditThrows {Assert-StreetOperatorLogTarget -Path $scratch}
     }
     Test-ReleaseAudit 'Managed provenance accepts configured two-source minimum' {
-        $releaseAuditProfile=Get-StreetAdvisoryReleaseProfile
-        Assert-ReleaseAudit ([int]$releaseAuditProfile.WebEvidenceSourceMinimum -eq 2) 'Release profile no longer advertises the F137 two-source minimum.'
+        $releaseProfile=Get-StreetAdvisoryReleaseProfile
+        Assert-ReleaseAudit ([int]$releaseProfile.WebEvidenceSourceMinimum -eq 2) 'Release profile no longer advertises the F137 two-source minimum.'
         $urls=@(Set-ReleaseAuditSources @('https://a.example/a','https://b.example/b'))
         Assert-ReleaseAudit ($urls.Count -eq 2) 'Configured two-host provenance minimum was rejected.'
     }

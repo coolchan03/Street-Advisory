@@ -114,7 +114,7 @@ function Test-JsonOutputsPresent {
 foreach ($relative in @(
     'lib\ReleaseProfile.ps1','data\model-profile.default.json','lib\AtomicFiles.ps1','lib\ArtifactRecord.ps1','lib\KnowledgeTransfer.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1',
     'lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\AdaptiveContext.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AgentContextProfile.ps1',
-    'lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\ReviewCalibration.ps1','lib\OpenClawConfigMutation.ps1','lib\PortableOpenClawPluginPortfolio.ps1','lib\WebSourceHistory.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1','lib\CaineCommandBridge.ps1','lib\LearnerMigration.ps1'
+    'lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\ReviewCalibration.ps1','lib\OpenClawConfigMutation.ps1','lib\SearXNGPortable.ps1','lib\PortableOpenClawPluginPortfolio.ps1','lib\WebSourceHistory.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1','lib\CaineCommandBridge.ps1','lib\LearnerMigration.ps1'
 )) {
     $path = Join-Path $PackRoot $relative
     if (Test-Path -LiteralPath $path -PathType Leaf) { . $path }
@@ -945,7 +945,8 @@ try {
     $manifestMap=@{}
     foreach($row in $manifestRows){$manifestKey=([string]$row.path).Replace('\','/');if($manifestMap.ContainsKey($manifestKey)){$integrityErrors+=('duplicate manifest path '+$manifestKey)}else{$manifestMap[$manifestKey]=$row}}
     $knownLocalAuditArtifacts=@('All-Source-Code.txt')
-    $payload=@(Get-ChildItem -LiteralPath $PackRoot -File -Recurse -ErrorAction Stop|Where-Object{$_.FullName -ne $manifestPath -and $_.FullName -ne $sumPath}|ForEach-Object{[pscustomobject]@{Item=$_;Path=$_.FullName.Substring($PackRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')}}|Where-Object{[string]$_.Path -notin $knownLocalAuditArtifacts}|Sort-Object Path)
+    $packageTransactionDebrisPattern='(?i)(^|/)\.sa-(?:(?:tmp|fix)-[^/]*\.tmp|rb-[^/]*\.bak|rollback-[^/]*\.tmp|failed-destination-[^/]*\.bak)$'
+    $payload=@(Get-ChildItem -LiteralPath $PackRoot -File -Recurse -ErrorAction Stop|Where-Object{$_.FullName -ne $manifestPath -and $_.FullName -ne $sumPath}|ForEach-Object{[pscustomobject]@{Item=$_;Path=$_.FullName.Substring($PackRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')}}|Where-Object{[string]$_.Path -notin $knownLocalAuditArtifacts -and [string]$_.Path -notmatch $packageTransactionDebrisPattern}|Sort-Object Path)
     $ignoredAuditArtifacts=@(Get-ChildItem -LiteralPath $PackRoot -File -ErrorAction SilentlyContinue|Where-Object{$_.Name -in $knownLocalAuditArtifacts}|ForEach-Object{$_.Name})
     if($ignoredAuditArtifacts.Count -gt 0){Add-Test 'PASS' 'Package-local audit artifact isolation' ('Ignored non-runtime local audit export(s): '+($ignoredAuditArtifacts -join ', ')+'. Manifested runtime payload remains authoritative.')}
     $sumMap=@{}
@@ -1506,7 +1507,7 @@ try {
         $releaseProfile=Get-StreetAdvisoryReleaseProfile
         $caineEff=Get-StreetAdvisoryAgentEfficiencyProfile -Role 'caine'
         $learnerEff=Get-StreetAdvisoryAgentEfficiencyProfile -Role 'learner'
-        $profileOk=([string]$releaseProfile.ControllerWorkTransport -eq 'direct-ollama' -and [int]$releaseProfile.ControllerDirectNoFirstChunkSeconds -eq 300 -and [int]$releaseProfile.ControllerDirectChunkStallSeconds -eq 180 -and [int]$releaseProfile.PreferredContextTokens -eq 50000 -and [int]$releaseProfile.WebEvidenceSourceMinimum -eq 3 -and [int]$releaseProfile.WebEvidenceSourceTarget -eq 4 -and [int]$releaseProfile.WebEvidenceSourceMaximum -eq 5 -and [int]$releaseProfile.WebResearchNoFirstChunkSeconds -eq 420 -and [int]$releaseProfile.WebSourceExhaustionTopicSkips -eq 2 -and [int]$releaseProfile.AcceptedKnowledgeContextMaxChars -eq 6000 -and [int]$releaseProfile.AcceptedKnowledgeContextMaxItems -eq 5 -and [int]$releaseProfile.WebSynthesisEvidenceCharsPerSource -eq 4500 -and [int]$releaseProfile.WebSynthesisTargetWords -eq 900 -and [int]$releaseProfile.StreetMaxOutputTokens -eq 3072 -and [int]$learnerEff.MaxOutputTokens -eq 3072 -and [int]$releaseProfile.LegacyStandardBatchSize -eq 3 -and [int]$releaseProfile.LegacyEasyBatchSize -eq 9 -and [int]$releaseProfile.LegacyStandardRecordMaxChars -eq 3200 -and [int]$releaseProfile.LegacyValidationRecordMaxChars -eq 10000 -and [int]$releaseProfile.LegacyLouisNoFirstChunkSeconds -eq 420 -and [int]$releaseProfile.LegacyLouisHardFloorSeconds -eq 600 -and [int]$releaseProfile.LegacyLouisHardCeilingSeconds -eq 900 -and [int]$releaseProfile.LegacyCaineNoFirstChunkSeconds -eq 420 -and [int]$releaseProfile.LegacyCaineHardFloorSeconds -eq 600 -and [int]$releaseProfile.LegacyCaineHardCeilingSeconds -eq 720 -and [int]$releaseProfile.QuickRoutingHardFloorSeconds -eq 300 -and [int]$releaseProfile.QuickRoutingHardCeilingSeconds -eq 300 -and [int]$releaseProfile.OpenClawProviderTimeoutSeconds -eq 2400 -and [int]$releaseProfile.OpenClawDefaultAgentTimeoutSeconds -eq 3600 -and [int64]$releaseProfile.OpenClawStuckSessionWarnMs -eq 600000 -and [int64]$releaseProfile.OpenClawStuckSessionAbortMs -eq 2400000 -and -not [bool]$releaseProfile.OpenClawJsonOutputGrowthWatchdogEnabled -and [int]$releaseProfile.LouisMaxOutputTokens -eq 3072 -and [int]$releaseProfile.CaineMaxOutputTokens -eq 4096 -and [int]$caineEff.MaxOutputTokens -eq 4096 -and [bool]$releaseProfile.PdfTextCacheEnabled -and [bool]$releaseProfile.CaineCommandBridgeEnabled -and (@($caineEff.AlsoAllow) -contains 'write') -and (@($caineEff.AlsoAllow) -notcontains 'exec'))
+        $profileOk=([string]$releaseProfile.ControllerWorkTransport -eq 'direct-ollama' -and [int]$releaseProfile.ControllerDirectNoFirstChunkSeconds -eq 300 -and [int]$releaseProfile.ControllerDirectChunkStallSeconds -eq 180 -and [int]$releaseProfile.PreferredContextTokens -eq 50000 -and [int]$releaseProfile.WebEvidenceSourceMinimum -eq 2 -and [int]$releaseProfile.WebEvidenceSourceTarget -eq 3 -and [int]$releaseProfile.WebEvidenceSourceMaximum -eq 3 -and [int]$releaseProfile.WebResearchNoFirstChunkSeconds -eq 420 -and [int]$releaseProfile.WebSourceExhaustionTopicSkips -eq 2 -and [int]$releaseProfile.AcceptedKnowledgeContextMaxChars -eq 6000 -and [int]$releaseProfile.AcceptedKnowledgeContextMaxItems -eq 5 -and [int]$releaseProfile.WebSynthesisEvidenceCharsPerSource -eq 4500 -and [int]$releaseProfile.WebSynthesisTargetWords -eq 900 -and [int]$releaseProfile.StreetMaxOutputTokens -eq 3072 -and [int]$learnerEff.MaxOutputTokens -eq 3072 -and [int]$releaseProfile.LegacyStandardBatchSize -eq 3 -and [int]$releaseProfile.LegacyEasyBatchSize -eq 9 -and [int]$releaseProfile.LegacyStandardRecordMaxChars -eq 3200 -and [int]$releaseProfile.LegacyValidationRecordMaxChars -eq 10000 -and [int]$releaseProfile.LegacyLouisNoFirstChunkSeconds -eq 420 -and [int]$releaseProfile.LegacyLouisHardFloorSeconds -eq 600 -and [int]$releaseProfile.LegacyLouisHardCeilingSeconds -eq 900 -and [int]$releaseProfile.LegacyCaineNoFirstChunkSeconds -eq 420 -and [int]$releaseProfile.LegacyCaineHardFloorSeconds -eq 600 -and [int]$releaseProfile.LegacyCaineHardCeilingSeconds -eq 720 -and [int]$releaseProfile.QuickRoutingHardFloorSeconds -eq 300 -and [int]$releaseProfile.QuickRoutingHardCeilingSeconds -eq 300 -and [int]$releaseProfile.OpenClawProviderTimeoutSeconds -eq 2400 -and [int]$releaseProfile.OpenClawDefaultAgentTimeoutSeconds -eq 3600 -and [int64]$releaseProfile.OpenClawStuckSessionWarnMs -eq 600000 -and [int64]$releaseProfile.OpenClawStuckSessionAbortMs -eq 2400000 -and -not [bool]$releaseProfile.OpenClawJsonOutputGrowthWatchdogEnabled -and [int]$releaseProfile.LouisMaxOutputTokens -eq 3072 -and [int]$releaseProfile.CaineMaxOutputTokens -eq 4096 -and [int]$caineEff.MaxOutputTokens -eq 4096 -and [bool]$releaseProfile.PdfTextCacheEnabled -and [bool]$releaseProfile.CaineCommandBridgeEnabled -and (@($caineEff.AlsoAllow) -contains 'write') -and (@($caineEff.AlsoAllow) -notcontains 'exec'))
 
         $core=@'
 ### Realization and write-down control
@@ -1582,7 +1583,7 @@ Retrieval status: ACTIVE
         $ratePortfolioText=($ratePortfolio -join ' ')
         $collectionPortfolioText=($collectionPortfolio -join ' ')
         $portfolioBehaviorOk=($ratePortfolio.Count -ge 3 -and $ratePortfolio.Count -le 6 -and @($ratePortfolio|Select-Object -Unique).Count -eq $ratePortfolio.Count -and $collectionPortfolio.Count -ge 3 -and $collectionPortfolio.Count -le 6 -and @($collectionPortfolio|Select-Object -Unique).Count -eq $collectionPortfolio.Count -and $ratePortfolioText -match '(?i)rates?.{0,40}discount.{0,40}realization|realization.{0,40}rates?.{0,40}discount' -and $collectionPortfolioText -match '(?i)\bWIP\b' -and $collectionPortfolioText -match '(?i)receiv' -and $collectionPortfolioText -match '(?i)collection' -and $collectionPortfolioText -match '(?i)cash[ -]+conversion' -and ($ratePortfolio -join '|') -ne ($collectionPortfolio -join '|'))
-        $webEfficiencyOk=($portfolioBehaviorOk -and $webResearchSource -match 'SOURCE_POOL_EXHAUSTED:' -and $webResearchSource -match 'Dual-engine discovery' -and $webResearchSource -match 'evidence minimum/target/max=' -and $webResearchSource -match 'priorKnowledgeChars=0' -and $webResearchSource -match 'WebSynthesisEvidenceCharsPerSource' -and $webResearchSource -match 'WebSynthesisTargetWords' -and $webResearchSource -notmatch 'Get-StreetLegacyKnowledgeContext -StreetWorkspace' -and $learningSource -notmatch "'-LearningContextPath'" -and $learningSource -match 'Advance-StreetLearningWebQuestion' -and $learningSource -match 'Get-StreetDeterministicNextResearchQuestion' -and $regularSource -notmatch "'-LearningContextPath'" -and $regularSource -match 'Advance-RegularResearchQuestion' -and $regularSource -match 'SOURCE_POOL_EXHAUSTED:' -and $configMutationSource -match "'num_predict'" -and $configMutationSource.IndexOf("'thinking' -Value `$false",[System.StringComparison]::Ordinal) -ge 0)
+        $webEfficiencyOk=($portfolioBehaviorOk -and $webResearchSource -match 'SOURCE_POOL_EXHAUSTED:' -and $webResearchSource -match 'Resilient discovery' -and $webResearchSource -match 'local SearXNG first' -and $webResearchSource -match 'evidence minimum/target/max=' -and $webResearchSource -match 'priorKnowledgeChars=0' -and $webResearchSource -match 'WebSynthesisEvidenceCharsPerSource' -and $webResearchSource -match 'WebSynthesisTargetWords' -and $webResearchSource -notmatch 'Get-StreetLegacyKnowledgeContext -StreetWorkspace' -and $learningSource -notmatch "'-LearningContextPath'" -and $learningSource -match 'Advance-StreetLearningWebQuestion' -and $learningSource -match 'Get-StreetDeterministicNextResearchQuestion' -and $regularSource -notmatch "'-LearningContextPath'" -and $regularSource -match 'Advance-RegularResearchQuestion' -and $regularSource -match 'SOURCE_POOL_EXHAUSTED:' -and $configMutationSource -match "'num_predict'" -and $configMutationSource.IndexOf("'thinking' -Value `$false",[System.StringComparison]::Ordinal) -ge 0)
 
         $legacyCainePolicy=Get-StreetAdvisoryTurnPolicy -AgentId 'caine' -SessionLabel 'legacy-caine-review'
         $schoolStreetPolicy=Get-StreetAdvisoryTurnPolicy -AgentId 'street' -SessionLabel 'street-school-street'
@@ -1592,7 +1593,7 @@ Retrieval status: ACTIVE
         $policyHardeningOk=([string]$legacyCainePolicy.OutputClass -eq 'quick-answer' -and [string]$schoolStreetPolicy.ToolMode -eq 'controller-supplied' -and [string]$routingPolicy.OutputClass -eq 'quick-answer' -and [int]$quickAbort -eq 300 -and $roleRunnerSource -match 'decision-only\|gate-only\|missing-only\|routing' -and $roleRunnerSource -match '\$controllerDirect=\(\$SessionLabel -notmatch' -and $roleRunnerSource -match 'Invoke-StreetDirectOllamaControllerCaptureMonitored' -and $roleRunnerSource -match 'refusing to fall back to the OpenClaw bootstrap path' -and $runtimeTelemetrySource -match 'Invoke-StreetOpenClawSessionAbort' -and $runtimeTelemetrySource -match 'sessions.abort' -and $runtimeTelemetrySource -match '2> \$ErrorPath' -and $runtimeTelemetrySource -match 'openclaw-stderr\.log' -and $runtimeTelemetrySource -notmatch 'Test-StreetOpenClawSessionAdmission' -and $roleRunnerSource -match 'WATCHDOG_GATEWAY_ABORT_FAILED' -and $roleRunnerSource -match 'TRANSPORT_GATEWAY_ABORT_FAILED' -and $learningSource -match 'ASSIGNED RESEARCH QUESTION \(material alignment is required\)' -and $regularSource -match 'ASSIGNED RESEARCH QUESTION \(material alignment is required\)')
 
         if($profileOk -and $knowledgeOk -and $cacheOk -and $legacyOk -and $riskOk -and $bridgeOk -and $sourceOk -and $legacyEfficiencyOk -and $webEfficiencyOk -and $policyHardeningOk){
-            Add-Test 'PASS' ($releaseTag+' bounded-synthesis + quick-turn + anti-drift architecture') 'Controller-efficiency protections passed together with isolated direct-Ollama automated work, real stream watchdogs, source-pure web synthesis, 3,072-token Street/Louis generation caps, bounded model-facing evidence, concise archive review, five-minute tiny routing helpers with no duplicate watchdog retry, mechanically controller-supplied Street School turns, exact-question Louis review, three-source discovery, source-exhaustion rotation, and controller-owned nonrepeating mission topics.'
+            Add-Test 'PASS' ($releaseTag+' bounded-synthesis + quick-turn + anti-drift architecture') 'Controller-efficiency protections passed together with isolated direct-Ollama automated work, real stream watchdogs, source-pure web synthesis, 3,072-token Street/Louis generation caps, bounded model-facing evidence, concise archive review, five-minute tiny routing helpers with no duplicate watchdog retry, mechanically controller-supplied Street School turns, exact-question Louis review, two-source discovery, source-exhaustion rotation, and controller-owned nonrepeating mission topics.'
         }else{
             Add-Test 'FAIL' ($releaseTag+' bounded-synthesis + quick-turn + anti-drift architecture') ('profile='+[string]$profileOk+'; knowledge='+[string]$knowledgeOk+'; cache='+[string]$cacheOk+'; legacy='+[string]$legacyOk+'; risk='+[string]$riskOk+'; bridge='+[string]$bridgeOk+'; source='+[string]$sourceOk+'; legacyEfficiency='+[string]$legacyEfficiencyOk+'; webEfficiency='+[string]$webEfficiencyOk+'; policyHardening='+[string]$policyHardeningOk)
         }
@@ -3602,7 +3603,7 @@ try {
     $legacyText=[System.IO.File]::ReadAllText((Join-Path $PackRoot 'lib\LegacyKnowledge.ps1'),[System.Text.Encoding]::UTF8)
     $regularText=[System.IO.File]::ReadAllText((Join-Path $PackRoot 'RUN-STREET-REGULAR-CYCLE.ps1'),[System.Text.Encoding]::UTF8)
     $dashboardText=[System.IO.File]::ReadAllText((Join-Path $PackRoot 'Street-Advisory-Dashboard.ps1'),[System.Text.Encoding]::UTF8)
-    $rotationStatic=($webText -match 'Skipping previously used URL' -and $webText -match 'only after the Street report passed validation' -and $webText -match 'recoverableAttemptOnly' -and $webText -match 'FETCH-CAPABILITY.json' -and $webText -match 'example.com is a transport probe only, never a research source' -and $webText -notmatch 'docs\.openclaw\.ai/cli/infer' -and $historyText -match 'ConvertTo-StreetCanonicalWebUrl' -and $historyText -match 'Get-StreetWebSourceBlockMap' -and $historyText -match 'failed/aborted' -and $historyText -match 'historical-success-import' -and $webText -match 'Stop reason')
+    $rotationStatic=($webText -match 'Skipping previously used URL' -and $webText -match "Outcome 'report-completed'" -and $webText -match 'recoverableAttemptOnly' -and $webText -match 'FETCH-CAPABILITY.json' -and $webText -match 'example.com is a transport probe only, never a research source' -and $webText -notmatch 'docs\.openclaw\.ai/cli/infer' -and $historyText -match 'ConvertTo-StreetCanonicalWebUrl' -and $historyText -match 'Get-StreetWebSourceBlockMap' -and $historyText -match 'Test-StreetWebHistoryEntryBlocksReuse' -and $historyText -match 'historical-success-import' -and $webText -match 'Stop reason')
     $reviewStatic=($webText -match 'MULTI-SOURCE SUBSTANCE' -and $webText -match 'REVIEW-EVIDENCE.md' -and $regularText -match 'INDEPENDENT ROUTINE QUICK BATCH REVIEW of EXACTLY three learner web reports' -and $regularText -match 'Get-RegularLouisBatchNormalization' -and $regularText -match 'Formatting is not graded' -and $regularText -match 'Exact headers, Markdown, field names, and footer placement are optional' -and $regularText -match 'louis-batch-review.raw.md' -and $regularText -match '\$queued.Count -lt 3' -and $regularText -match 'Select-Object -First 3' -and $regularText -match 'batchesSinceCaine')
     $legacyStatic=($legacyText -match 'PRIOR CONTEXT ONLY; NOT FRESH WEB EVIDENCE' -and $legacyText -match 'pending/unreviewed records remain preserved but quarantined' -and $legacyText -match "KEEP','CAUTION" -and $webText -notmatch 'Get-StreetLegacyKnowledgeContext -StreetWorkspace' -and $webText -match 'Fresh web synthesis is source-pure')
     if($rotationStatic -and $reviewStatic -and $legacyStatic){
@@ -3629,7 +3630,7 @@ try {
     [void](Register-StreetWebSourceUse -HistoryPath $historyTemp -Sources $src -ResearchQuestion 'self-test completed use' -RunId 'run-two' -Outcome 'report-completed')
     $h2=Read-StreetWebSourceHistory -Path $historyTemp;$b2=Get-StreetWebSourceBlockMap -History $h2;$status2=Get-StreetWebSourceHistoryStatus -Path $historyTemp
     $reuseRejected=$false
-try{[void](Register-StreetWebSourceUse -HistoryPath $historyTemp -Sources $src -ResearchQuestion 'self-test forbidden completed reuse' -RunId 'run-three' -Outcome 'selected')}catch{$reuseRejected=($_.Exception.Message -match '^Strict URL-once')}
+try{[void](Register-StreetWebSourceUse -HistoryPath $historyTemp -Sources $src -ResearchQuestion 'self-test forbidden completed reuse' -RunId 'run-three' -Outcome 'selected')}catch{$reuseRejected=($_.Exception.Message -match '^(?:Strict URL-once|Completed URL is still inside its reuse cooldown)')}
     $entry=@($h2.entries)[0]
     if(-not $b1.ContainsKey($key) -and $retryAllowed -and $b2.ContainsKey($key) -and $reuseRejected -and [int]$status2.UrlCount -eq 1 -and [int]$status2.BlockedUrlCount -eq 1 -and [int]$status2.AttemptOnlyUrlCount -eq 0 -and [int]$entry.useCount -eq 2){
         Add-Test 'PASS' 'Strict Street URL-once semantics' 'A failed-attempt-only URL stays reusable; once a Street report completes successfully the canonical URL becomes permanently blocked, and later runs cannot reserve it again.'
@@ -3772,8 +3773,11 @@ if ($parseFailures.Count -eq 0) { Add-Test 'PASS' 'PowerShell parse gate' 'Every
 else { Add-Test 'FAIL' 'PowerShell parse gate' ($parseFailures -join ' | ') }
 
 foreach ($name in @('openclaw','ollama')) {
-    if (Get-Command $name -ErrorAction SilentlyContinue) { Add-Test 'PASS' ($name + ' command') 'Available on PATH.' }
-    else { Add-Test 'FAIL' ($name + ' command') 'Not found on PATH.' }
+    $resolvedCommandPath=$null
+    if($name -eq 'openclaw' -and (Get-Command Get-StreetBoundOpenClawExecutablePath -ErrorAction SilentlyContinue)){try{$resolvedCommandPath=[string](Get-StreetBoundOpenClawExecutablePath)}catch{}}
+    if([string]::IsNullOrWhiteSpace($resolvedCommandPath)){$resolvedCommand=Get-Command $name -ErrorAction SilentlyContinue;if($null -ne $resolvedCommand){$resolvedCommandPath=[string]$resolvedCommand.Source}}
+    if(-not[string]::IsNullOrWhiteSpace($resolvedCommandPath) -and (Test-Path -LiteralPath $resolvedCommandPath -PathType Leaf)){Add-Test 'PASS' ($name + ' command') ('Available at '+$resolvedCommandPath+'.')}
+    else{Add-Test 'FAIL' ($name + ' command') 'Not found at the certified portable path or PATH fallback.'}
 }
 
 $python = $null
@@ -4001,7 +4005,9 @@ if(-not $SkipLiveChecks -and $criticalBeforeLive.Count -gt 0){
     if(-not $SkipLiveChecks -and $nonBlockingBeforeLive.Count -gt 0){Add-Test 'INFO' 'Live certification nonblocking FAIL policy' ([string]$nonBlockingBeforeLive.Count+' non-blocking FAIL result(s) remain final certification failures, but independent live evidence continues.')}
 }
 
-if (Get-Command openclaw -ErrorAction SilentlyContinue) {
+$selfTestOpenClawPath=$null
+try{$selfTestOpenClawPath=[string](Get-StreetBoundOpenClawExecutablePath)}catch{}
+if(-not[string]::IsNullOrWhiteSpace($selfTestOpenClawPath) -and (Test-Path -LiteralPath $selfTestOpenClawPath -PathType Leaf)){
     # Schema validation is useful but no longer a prerequisite for reading registry/model
     # policy. Keep this single CLI probe short; all policy/topology checks below are local.
     $configCheck = Invoke-StreetOpenClawCapture -Arguments @('config','validate') -TimeoutSeconds 15 -Activity 'Self-test: optional OpenClaw schema validation'
@@ -4109,11 +4115,11 @@ if (Get-Command openclaw -ErrorAction SilentlyContinue) {
 
     $webSearchPortfolio=@(Get-StreetWebSearchPortfolio -Question 'Street Advisory direct web interface certification')
     $portableWebPortfolio=@(Get-StreetPortableWebProviderPortfolio -StateRoot ([string]$env:OPENCLAW_STATE_DIR))
-    $directWebOk=($webSearchPortfolio.Count -ge 2 -and @($portableWebPortfolio|Where-Object{[string]$_.Id -eq 'parallel-free'}).Count -eq 1 -and @($portableWebPortfolio|Where-Object{[string]$_.Id -eq 'duckduckgo'}).Count -eq 1)
+    $directWebOk=($webSearchPortfolio.Count -ge 2 -and $portableWebPortfolio.Count -ge 1)
     if ($directWebOk) {
-        Add-Test 'PASS' 'Direct web interface' 'Current Street web provider portfolios expose the built-in Parallel Free and DuckDuckGo discovery paths; retired OpenClaw infer web CLI commands are not required.'
+        Add-Test 'PASS' 'Direct web interface' ('Current Street web provider portfolio exposes only capability-verified search transports: '+(@($portableWebPortfolio|ForEach-Object{[string]$_.Id}) -join ',')+'. Local SearXNG is preferred; Parallel/DuckDuckGo join only when their plugins are runtime-verified.')
     } else {
-        Add-Test 'FAIL' 'Direct web interface' 'Current Street web provider portfolio is incomplete.'
+        Add-Test 'FAIL' 'Direct web interface' 'No capability-verified Street web-search provider is currently available.'
     }
 
     # Runtime/config/context readiness is checked after the first static fail-fast.
@@ -4128,14 +4134,24 @@ if (Get-Command openclaw -ErrorAction SilentlyContinue) {
 
     if(-not $SkipLiveChecks){
         try{
-            $liveSearchArgs=@('infer','web','search','--provider','parallel-free','--query','law firm realization rate profitability pricing benchmark','--json')
-            if($searchHelp.Success -and [string]$searchHelp.Output -match '(?im)--limit'){$liveSearchArgs+=@('--limit','2')}
-            $liveSearch=Invoke-StreetOpenClawCapture -Arguments $liveSearchArgs
-            $liveSearchJson=ConvertFrom-StreetLooseJson -Text ([string]$liveSearch.Output)
+            $primarySearch=@($portableWebPortfolio|Select-Object -First 1)
+            if($primarySearch.Count -lt 1){throw 'No capability-verified search provider is available.'}
+            $primary=$primarySearch[0]
+            if([string]$primary.Id -ceq 'searxng-local'){
+                $searxLease=Start-StreetSearXNG -StartupTimeoutSeconds 60
+                try{$liveSearch=Invoke-StreetSearXNGSearchCapture -Query 'law firm realization rate profitability pricing benchmark' -TimeoutSeconds 30 -MaximumResults 8}
+                finally{if([bool]$searxLease.Started){[void](Stop-StreetSearXNG)}}
+                $liveSearchJson=ConvertFrom-StreetLooseJson -Text ([string]$liveSearch.Output)
+            }else{
+                $liveSearchArgs=@('infer','web','search','--provider',[string]$primary.Slug,'--query','law firm realization rate profitability pricing benchmark','--json')
+                if($searchHelp.Success -and [string]$searchHelp.Output -match '(?im)--limit'){$liveSearchArgs+=@('--limit','2')}
+                $liveSearch=Invoke-StreetOpenClawCapture -Arguments $liveSearchArgs
+                $liveSearchJson=ConvertFrom-StreetLooseJson -Text ([string]$liveSearch.Output)
+            }
             if($liveSearch.Success -and (Test-JsonBooleanTrue -Json $liveSearchJson) -and (Test-JsonOutputsPresent -Json $liveSearchJson)){
-                Add-Test 'PASS' 'Live OpenClaw web_search smoke' 'A real non-persisting web_search request returned ok=true. This tests the shared transport used by the current web-research workflows without adding the smoke result to Street source history.'
-            }else{Add-Test 'FAIL' 'Live OpenClaw web_search smoke' ('exit='+[string]$liveSearch.ExitCode+'; '+[string]$liveSearch.Output)}
-        }catch{Add-Test 'FAIL' 'Live OpenClaw web_search smoke' $_.Exception.Message}
+                Add-Test 'PASS' 'Live web_search smoke' ('A real non-persisting search returned ok=true via '+[string]$primary.Id+' without adding the smoke result to Street source history.')
+            }else{Add-Test 'FAIL' 'Live web_search smoke' ('provider='+[string]$primary.Id+'; exit='+[string]$liveSearch.ExitCode+'; '+[string]$liveSearch.Output)}
+        }catch{Add-Test 'FAIL' 'Live web_search smoke' $_.Exception.Message}
 
         try{
             $liveFetch=Invoke-StreetOpenClawCapture -Arguments @('infer','web','fetch','--url','https://example.com/','--json')
@@ -4148,10 +4164,15 @@ if (Get-Command openclaw -ErrorAction SilentlyContinue) {
         }catch{Add-Test 'WARN' 'Live OpenClaw web_fetch smoke' $_.Exception.Message}
 
         try{
-            $ddg=Invoke-StreetOpenClawCapture -Arguments @('infer','web','search','--provider','duckduckgo','--query','law firm pricing realization','--json')
-            $ddgJson=ConvertFrom-StreetLooseJson -Text ([string]$ddg.Output)
-            if($ddg.Success -and (Test-JsonBooleanTrue -Json $ddgJson) -and (Test-JsonOutputsPresent -Json $ddgJson)){Add-Test 'PASS' 'Live DuckDuckGo discovery canary' 'DuckDuckGo returned at least one discovery result.'}
-            else{Add-Test 'WARN' 'Live DuckDuckGo discovery canary' 'DuckDuckGo is experimental/best-effort and was unavailable; Parallel remains the required primary provider.'}
+            $ddgSpec=@($portableWebPortfolio|Where-Object{[string]$_.Id -eq 'duckduckgo'}|Select-Object -First 1)
+            if($ddgSpec.Count -eq 0){
+                Add-Test 'INFO' 'Live DuckDuckGo discovery canary' 'DuckDuckGo plugin capability is not installed/runtime-verified on this appliance; no invalid provider call was attempted.'
+            }else{
+                $ddg=Invoke-StreetOpenClawCapture -Arguments @('infer','web','search','--provider',[string]$ddgSpec[0].Slug,'--query','law firm pricing realization','--json')
+                $ddgJson=ConvertFrom-StreetLooseJson -Text ([string]$ddg.Output)
+                if($ddg.Success -and (Test-JsonBooleanTrue -Json $ddgJson) -and (Test-JsonOutputsPresent -Json $ddgJson)){Add-Test 'PASS' 'Live DuckDuckGo discovery canary' 'Runtime-verified DuckDuckGo plugin returned at least one discovery result.'}
+                else{Add-Test 'WARN' 'Live DuckDuckGo discovery canary' 'Runtime-verified DuckDuckGo plugin was temporarily unavailable; local SearXNG remains the no-key primary provider.'}
+            }
         }catch{Add-Test 'WARN' 'Live DuckDuckGo discovery canary' $_.Exception.Message}
 
         Add-Test 'INFO' 'Live role smoke consolidation' 'The current release uses five compact base live role certifications centered on truth, pricing usefulness, and source quality. Street content repair and Caine routing completion are allowed only where production has those bounded safeguards; Louis routine rationale is nonblocking so certification focuses on independent routing discrimination; redundant connectivity and legacy-model turns are not repeated.'
@@ -4618,7 +4639,7 @@ try{
     $legacyText=Get-Content -LiteralPath (Join-Path $PackRoot 'RUN-STREET-LEGACY-REVIEW.ps1') -Raw -Encoding UTF8
     $webText=Get-Content -LiteralPath (Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1') -Raw -Encoding UTF8
     $dashboardText=Get-Content -LiteralPath (Join-Path $PackRoot 'Street-Advisory-Dashboard.ps1') -Raw -Encoding UTF8
-    $v204Ok=(([version]$rp.Version).Major -ge 20 -and [int]$rp.WebResearchNoFirstChunkSeconds -ge 420 -and [int]$rp.LegacyLouisNoFirstChunkSeconds -ge 420 -and [int]$rp.LegacyCaineNoFirstChunkSeconds -ge 420 -and [int]$rp.WebEvidenceSourceTarget -eq 4 -and [int]$rp.WebEvidenceSourceMaximum -eq 5 -and $runtimeText -match 'RawUI' -and $runtimeText -match 'RepairMutexAlreadyHeld' -and $legacyText -match 'TOTAL_BUDGET' -and $legacyText -match 'single-recovery' -and ([System.IO.File]::ReadAllText((Join-Path $PackRoot 'lib\PortableOpenClawPluginPortfolio.ps1'),[System.Text.Encoding]::UTF8) -match 'parallel-free') -and ([System.IO.File]::ReadAllText((Join-Path $PackRoot 'lib\PortableOpenClawPluginPortfolio.ps1'),[System.Text.Encoding]::UTF8) -match 'duckduckgo') -and $webText -notmatch "'--provider','codex'" -and $dashboardText -match 'BACKLOG')
+    $v204Ok=(([version]$rp.Version).Major -ge 20 -and [int]$rp.WebResearchNoFirstChunkSeconds -ge 420 -and [int]$rp.LegacyLouisNoFirstChunkSeconds -ge 420 -and [int]$rp.LegacyCaineNoFirstChunkSeconds -ge 420 -and [int]$rp.WebEvidenceSourceTarget -eq 3 -and [int]$rp.WebEvidenceSourceMaximum -eq 3 -and $runtimeText -match 'RawUI' -and $runtimeText -match 'RepairMutexAlreadyHeld' -and $legacyText -match 'TOTAL_BUDGET' -and $legacyText -match 'single-recovery' -and ([System.IO.File]::ReadAllText((Join-Path $PackRoot 'lib\PortableOpenClawPluginPortfolio.ps1'),[System.Text.Encoding]::UTF8) -match 'parallel-free') -and ([System.IO.File]::ReadAllText((Join-Path $PackRoot 'lib\PortableOpenClawPluginPortfolio.ps1'),[System.Text.Encoding]::UTF8) -match 'duckduckgo') -and $webText -notmatch "'--provider','codex'" -and $dashboardText -match 'BACKLOG')
     if($v204Ok){Add-Test 'PASS' 'v20.4 cumulative reliability contract' 'Q5 timing, live controls/recovery, single-record retry shrink, unified backlog, and Parallel/DDG dual-engine discovery are all present in the cumulative release.'}else{Add-Test 'FAIL' 'v20.4 cumulative reliability contract' 'One or more cumulative v20.4 reliability requirements are missing.'}
 }catch{Add-Test 'FAIL' 'v20.4 cumulative reliability contract' $_.Exception.Message}
 

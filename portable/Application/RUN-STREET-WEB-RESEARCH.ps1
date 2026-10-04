@@ -954,7 +954,7 @@ try {
     $searchQueries=@(Get-StreetWebSearchPortfolio -Question $ResearchQuestion -CustomQuery $SearchQuery)
     if($searchQueries.Count -lt 1){throw 'Controller search portfolio is empty.'}
     Add-ResultRow -Stage 'Research complexity' -Status 'INFO' -Detail ('mode='+$(if([bool]$complexityPlan.Extended){'extended'}else{'standard'})+'; dimensions='+[string]$complexityPlan.DimensionCount+'; contextHint='+$contextHint+'; reason='+[string]$complexityPlan.Reason+'.')
-    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (2 initial, up to 4 diversified rescue; stops as soon as the source target is met; each credentialed provider is bounded to one rescue query) across local SearXNG first (when its pinned runtime is available) + Parallel Free + DuckDuckGo, then Exa/Brave/Tavily only as credentialed emergency rescue; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; same-run URL dedup is strict and completed URLs use a 30-day reuse cooldown.')
+    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (2 initial, up to 4 diversified rescue; stops as soon as the source target is met; each credentialed provider is bounded to one rescue query) across local SearXNG first (when its pinned runtime is available), plus verified Parallel Free / DuckDuckGo plugin fallbacks only when this OpenClaw runtime actually exposes them, then Exa/Brave/Tavily only as credentialed emergency rescue; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; same-run URL dedup is strict and completed URLs use a 30-day reuse cooldown.')
 
     $candidateMap=@{};$providerStats=@{};$searchOrdinal=0
     $searchAttemptCount=0;$searchHealthyResponseCount=0;$searchInfrastructureFailureCount=0;$searchCooldownSkipCount=0;$searchCooldownUntilUtc=$null
@@ -1067,7 +1067,8 @@ try {
             if($providerId -ceq 'searxng-local'){
                 $capture=Invoke-StreetSearXNGSearchCapture -Query $query -TimeoutSeconds 30 -MaximumResults 16
             }else{
-                $searchArgs=@('infer','web','search','--provider',$providerId,'--query',$query,'--json')
+                # Provider Id is Street's stable circuit/history identity; Slug is the exact OpenClaw provider name.
+                $searchArgs=@('infer','web','search','--provider',$providerSlug,'--query',$query,'--json')
                 $capture=Invoke-StreetOpenClawCapture -Arguments $searchArgs
             }
             $elapsed=(Get-Date)-$started
@@ -1096,9 +1097,9 @@ try {
         }
     }
 
-    # F49: query only the certified provider portfolio. Local SearXNG first when its
-    # pinned runtime is available, then Parallel Free and DuckDuckGo are the no-key baseline;
-    # verified optional providers are additive and independently circuit-broken.
+    # Query only the capability-verified provider portfolio. Local SearXNG is the
+    # no-key baseline. Parallel Free / DuckDuckGo join only when their exact plugin
+    # capability is runtime-verified; keyed providers remain independently circuit-broken.
     $candidateRows=@($candidateMap.Values|ForEach-Object{$_})
     $providerUnique=@{}
     foreach($providerName in @($providerPortfolio|ForEach-Object{[string]$_.Id})){$providerUnique[$providerName]=@($candidateRows|Where-Object{@($_.Providers) -contains $providerName -and @($_.Providers).Count -eq 1}).Count}
