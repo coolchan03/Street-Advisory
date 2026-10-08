@@ -4027,6 +4027,11 @@ SOURCES = {'test_v25_1_f48_stage3_release_seal.py': 'from pathlib import Path\n'
                                                   "    assert 'Get-StreetFileSha256Atomic -Path $full' in body\n"
                                                   '    assert "\'file|\'" in body or \'"file|"\' in body\n'}
 SUPERSEDED_TESTS = {
+    # F75/F83 retained exact assertions for pre-organized one-click/layout/helper shapes.
+    # Current replacement tests below cover the same contracts in the installed v25.9 architecture.
+    'test_v25_2_f75_comprehensive_audit_hardening.py::test_oneclick_rechecks_critical_usb_handoff_bytes_after_u4_before_launch',
+    'test_v25_2_f75_comprehensive_audit_hardening.py::test_quick_portable_verifier_uses_bounded_inventory_header_reader',
+    'test_v25_2_f83_certification_harness_deep_audit.py::test_super_production_startup_helper_streams_output_with_bounded_tail_and_boolean_return',
     # F48 described the old sealed release-tree/operator-root layout. The installed
     # appliance now uses E:\\Street Advisory\\Application plus organized Exams/Maintenance
     # surfaces, and no longer ships the historical FULL-SOURCE/audit sidecars.
@@ -4067,9 +4072,68 @@ SUPERSEDED_TESTS = {
     'test_v25_2_rc1_f50_release_seal.py::test_f50_audit_and_source_bundle_names_are_reserved',
     'test_v25_2_rc2_f51_release_seal.py::test_f51_top_readme_identifies_stage6_and_final_pre_release_role',
     'test_v25_2_rc2_f51_release_seal.py::test_f51_verification_metadata_and_audit_are_reserved_for_whole_program_audit',
+    # Historical F49-F52 release/seal and one-click assertions below describe the
+    # retired pre-organized portable root and v25.2 release banners. Current v25.9
+    # package/layout tests cover the same operator/control surfaces.
+    'test_v25_1_f49_stage4_release_seal.py::test_f49_audit_and_plain_text_source_are_shipped',
+    'test_v25_1_f49_stage4_release_seal.py::test_f49_operator_surfaces_are_shipped',
+    'test_v25_1_f49_stage4_release_seal.py::test_f49_stage4_release_identity_is_consistent',
+    'test_v25_1_f49_stage4_release_seal.py::test_oneclick_identifies_f49_stage4_before_usb_write',
+    'test_v25_2_f77_overnight_unattended_runtime.py::test_f77_release_identity_is_sealed_consistently',
+    'test_v25_2_final_f52_portable_certification.py::test_final_certification_bat_supports_release_package_and_exported_usb_root',
+    'test_v25_2_final_f52_portable_certification.py::test_final_certification_has_library_tool_and_one_click_bat',
+    'test_v25_2_final_f52_release_seal.py::test_f52_freezes_package_as_v252_final_without_changing_major_minor',
+    'test_v25_2_final_f52_release_seal.py::test_f52_oneclick_uses_final_revision_and_final_banner',
+    'test_v25_2_final_f52_release_seal.py::test_f52_verification_metadata_separates_software_pass_from_physical_certification',
+    'test_v25_2_rc1_f50_release_seal.py::test_f50_promotes_runtime_release_to_v252',
+    'test_v25_2_rc1_f50_release_seal.py::test_f50_verification_metadata_is_v252_and_whole_program_audited',
+    'test_v25_2_rc1_f50_stage5_cross_host.py::test_stage5_bat_runs_the_manifest_attested_core_tool',
+    'test_v25_2_rc1_f50_stage5_cross_host.py::test_stage5_has_dedicated_cross_host_library_tool_and_bat',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_keeps_stage5_verifier_available_for_prerequisite_certification',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_oneclick_and_stage_verifiers_accept_current_revision',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_oneclick_has_no_stale_f50_current_release_labels',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_oneclick_visible_banner_is_stage6_not_stage5',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_promotes_package_to_v252_rc2_stage6_without_changing_runtime_major_minor',
+    'test_v25_2_rc2_f51_stage6_failure_recovery.py::test_stage6_bat_runs_manifest_attested_core_tool_with_windows_line_endings',
+    'test_v25_2_rc2_f51_stage6_failure_recovery.py::test_stage6_has_dedicated_library_tool_and_one_click_bat',
 }
 
 expose_regression_sources(globals(), SOURCES, superseded_tests=SUPERSEDED_TESTS)
+
+
+def test_current_f75_handoff_stage_runs_between_u4_and_production_startup():
+    from pathlib import Path
+    core=Path(__file__).resolve().parents[1]
+    diet=(core/'RUN-STREET-DIET-COMPREHENSIVE.ps1').read_text(encoding='utf-8-sig')
+    assert 'ASSERT-STREET-PORTABLE-HANDOFF.ps1' in diet
+    assert diet.index("D11-PORTABLE-U4-CERTIFICATION") < diet.index("D13-PORTABLE-HANDOFF-ATTESTATION") < diet.index("D14-PORTABLE-PRODUCTION-STARTUP")
+
+
+test_current_f75_handoff_stage_runs_between_u4_and_production_startup.__street_source_file__ = 'test_v25_2_f75_comprehensive_audit_hardening.py'
+
+
+def test_current_f75_quick_verifier_uses_bounded_receipt_and_structure_check():
+    from pathlib import Path
+    core=Path(__file__).resolve().parents[1]
+    verify=(core/'tools/VERIFY-STREET-PORTABLE.ps1').read_text(encoding='utf-8-sig')
+    assert "Read-StreetPortableRuntimeJsonBounded -Path $receiptPath -MaximumBytes 4194304" in verify
+    assert 'Test-StreetPortableIntegrityInventoryCompiled -Root $Root -InventoryPath $integrityPath -StructureOnly' in verify
+    assert 'Test-StreetPortableIntegrityInventoryStructure -Root $Root -InventoryPath $integrityPath' in verify
+
+
+test_current_f75_quick_verifier_uses_bounded_receipt_and_structure_check.__street_source_file__ = 'test_v25_2_f75_comprehensive_audit_hardening.py'
+
+
+def test_current_f83_production_startup_probe_streams_bounded_tail():
+    from pathlib import Path
+    core=Path(__file__).resolve().parents[1]
+    probe=(core/'tools/TEST-STREET-PORTABLE-PRODUCTION-STARTUP.ps1').read_text(encoding='utf-8-sig')
+    assert 'Read-StreetUtf8SharedTail -Path $stdout -MaximumBytes 32768 -MaximumCharacters 8192' in probe
+    assert 'Select-Object -Last 40' in probe
+    assert '$requiredOutputSeen' in probe
+
+
+test_current_f83_production_startup_probe_streams_bounded_tail.__street_source_file__ = 'test_v25_2_f83_certification_harness_deep_audit.py'
 
 
 def test_current_f48_release_seal_contract_matches_installed_application_layout():
@@ -4080,7 +4144,12 @@ def test_current_f48_release_seal_contract_matches_installed_application_layout(
     manifest = _f48_json.loads((core / 'PACKAGE-MANIFEST.json').read_text(encoding='utf-8-sig'))
     verifier = (core / 'tools' / 'VERIFY-STREET-RELEASE-PACKAGE.ps1').read_text(encoding='utf-8-sig')
     assert core.name.lower() == 'application'
-    assert (portable / 'portable-runtime.json').is_file()
+    if (portable / 'portable-runtime.json').is_file():
+        assert (portable / 'START-STREET-PORTABLE.ps1').is_file()
+    else:
+        # Git/source portable trees intentionally omit mutable/export identity files.
+        assert (portable / 'START-STREET-PORTABLE.ps1').is_file()
+        assert (portable / 'VERIFY-STREET-PORTABLE.ps1').is_file()
     assert manifest['version'] == '25.9'
     assert manifest['certificationPackageRevision'] == 'AUTO-REMEDIATED-F83-PORTABLE'
     assert manifest['revision'] == 'AUTO-REMEDIATED-F83-PORTABLE'

@@ -735,8 +735,11 @@ try{
     $env:OPENCLAW_PROFILE='street-selftest-profile'
     $profileStateProbe=Get-StreetOpenClawStateDirForRead
     $profileHomeProbe=Resolve-StreetOpenClawHomeForRead
-    $expectedProfileState=if([string]::IsNullOrWhiteSpace($profileHomeProbe)){''}else{Join-Path $profileHomeProbe '.openclaw-street-selftest-profile'}
-    if(-not[string]::IsNullOrWhiteSpace($profileStateProbe) -and $profileStateProbe -eq $expectedProfileState){Add-Test 'PASS' 'OpenClaw named-profile path runtime' 'Named profile resolves to ~/.openclaw-<profile>; its default workspace can therefore remain <stateDir>\workspace.'}
+    $selfTestPortableRoot=[IO.Path]::GetFullPath((Split-Path -Parent $PackRoot))
+    $portableState=Join-Path $selfTestPortableRoot 'OpenClawState'
+    $isPortableSelfTest=((Test-Path -LiteralPath (Join-Path $selfTestPortableRoot 'portable-runtime.json') -PathType Leaf) -and (Test-Path -LiteralPath $portableState -PathType Container))
+    $expectedProfileState=if($isPortableSelfTest){$portableState}elseif([string]::IsNullOrWhiteSpace($profileHomeProbe)){''}else{Join-Path $profileHomeProbe '.openclaw-street-selftest-profile'}
+    if(-not[string]::IsNullOrWhiteSpace($profileStateProbe) -and $profileStateProbe -eq $expectedProfileState){Add-Test 'PASS' 'OpenClaw named-profile path runtime' $(if($isPortableSelfTest){'Portable OpenClawState remains authoritative while a named profile is set.'}else{'Named profile resolves to ~/.openclaw-<profile>; its default workspace can therefore remain <stateDir>\workspace.'})}
     else{Add-Test 'FAIL' 'OpenClaw named-profile path runtime' ('Expected '+$expectedProfileState+' but got '+$profileStateProbe)}
 }catch{Add-Test 'FAIL' 'OpenClaw named-profile path runtime' $_.Exception.Message}
 finally{
@@ -946,7 +949,10 @@ try {
     foreach($row in $manifestRows){$manifestKey=([string]$row.path).Replace('\','/');if($manifestMap.ContainsKey($manifestKey)){$integrityErrors+=('duplicate manifest path '+$manifestKey)}else{$manifestMap[$manifestKey]=$row}}
     $knownLocalAuditArtifacts=@('All-Source-Code.txt')
     $packageTransactionDebrisPattern='(?i)(^|/)\.sa-(?:(?:tmp|fix)-[^/]*\.tmp|rb-[^/]*\.bak|rollback-[^/]*\.tmp|failed-destination-[^/]*\.bak)$'
-    $payload=@(Get-ChildItem -LiteralPath $PackRoot -File -Recurse -ErrorAction Stop|Where-Object{$_.FullName -ne $manifestPath -and $_.FullName -ne $sumPath}|ForEach-Object{[pscustomobject]@{Item=$_;Path=$_.FullName.Substring($PackRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')}}|Where-Object{[string]$_.Path -notin $knownLocalAuditArtifacts -and [string]$_.Path -notmatch $packageTransactionDebrisPattern}|Sort-Object Path)
+    $bytecodeFiles=@(Get-ChildItem -LiteralPath $PackRoot -File -Recurse -Force -ErrorAction SilentlyContinue|Where-Object{$_.Extension -ieq '.pyc'})
+    $bytecodeDirs=@(Get-ChildItem -LiteralPath $PackRoot -Directory -Recurse -Force -Filter '__pycache__' -ErrorAction SilentlyContinue)
+    if($bytecodeFiles.Count -gt 0 -or $bytecodeDirs.Count -gt 0){$integrityErrors+=('generated Python bytecode residue present: pyc='+$bytecodeFiles.Count+' pycacheDirs='+$bytecodeDirs.Count)}
+    $payload=@(Get-ChildItem -LiteralPath $PackRoot -File -Recurse -ErrorAction Stop|Where-Object{$_.FullName -ne $manifestPath -and $_.FullName -ne $sumPath -and $_.Extension -ine '.pyc'}|ForEach-Object{[pscustomobject]@{Item=$_;Path=$_.FullName.Substring($PackRoot.Length).TrimStart([char[]]@('\','/')).Replace('\','/')}}|Where-Object{[string]$_.Path -notin $knownLocalAuditArtifacts -and [string]$_.Path -notmatch $packageTransactionDebrisPattern}|Sort-Object Path)
     $ignoredAuditArtifacts=@(Get-ChildItem -LiteralPath $PackRoot -File -ErrorAction SilentlyContinue|Where-Object{$_.Name -in $knownLocalAuditArtifacts}|ForEach-Object{$_.Name})
     if($ignoredAuditArtifacts.Count -gt 0){Add-Test 'PASS' 'Package-local audit artifact isolation' ('Ignored non-runtime local audit export(s): '+($ignoredAuditArtifacts -join ', ')+'. Manifested runtime payload remains authoritative.')}
     $sumMap=@{}
@@ -3775,6 +3781,11 @@ else { Add-Test 'FAIL' 'PowerShell parse gate' ($parseFailures -join ' | ') }
 foreach ($name in @('openclaw','ollama')) {
     $resolvedCommandPath=$null
     if($name -eq 'openclaw' -and (Get-Command Get-StreetBoundOpenClawExecutablePath -ErrorAction SilentlyContinue)){try{$resolvedCommandPath=[string](Get-StreetBoundOpenClawExecutablePath)}catch{}}
+    if($name -eq 'openclaw' -and [string]::IsNullOrWhiteSpace($resolvedCommandPath)){
+        $selfTestPortableRoot=[IO.Path]::GetFullPath((Split-Path -Parent $PackRoot))
+        $bundledOpenClaw=Join-Path $selfTestPortableRoot 'Runtime\OpenClaw\openclaw.cmd'
+        if(Test-Path -LiteralPath $bundledOpenClaw -PathType Leaf){$resolvedCommandPath=$bundledOpenClaw}
+    }
     if([string]::IsNullOrWhiteSpace($resolvedCommandPath)){$resolvedCommand=Get-Command $name -ErrorAction SilentlyContinue;if($null -ne $resolvedCommand){$resolvedCommandPath=[string]$resolvedCommand.Source}}
     if(-not[string]::IsNullOrWhiteSpace($resolvedCommandPath) -and (Test-Path -LiteralPath $resolvedCommandPath -PathType Leaf)){Add-Test 'PASS' ($name + ' command') ('Available at '+$resolvedCommandPath+'.')}
     else{Add-Test 'FAIL' ($name + ' command') 'Not found at the certified portable path or PATH fallback.'}

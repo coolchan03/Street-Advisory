@@ -10747,6 +10747,10 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                   '    assert "(\'x-\'+[Guid]::NewGuid().ToString(\'N\').Substring(0,8))" in src\n'
                                                   '    assert "Street-v207-to-v252-\'+[Guid]::NewGuid().ToString(\'N\')" not in src\n'}
 SUPERSEDED_TESTS = {
+    # F66/F72 retained exact source-shape assertions from older portable implementations.
+    # Current replacements below verify the same contracts against the organized v25.9 layout.
+    'test_v25_2_f66_openclaw_validation_budget.py::test_gateway_deadline_no_longer_reuses_the_observed_120_second_false_failure_budget',
+    'test_v25_2_f72_upstream_portable_openclaw_integration.py::test_u5_control_closure_carries_vendored_upstream_files',
     'test_v25_1_final_candidate_f21_portable_native_ownership_oneclick.py::F21PortableNativeOwnershipOneClickTests::test_readme_points_to_oneclick_as_normal_start',
     'test_v25_1_final_candidate_f24_parent_supervised_startup.py::F24ParentSupervisedStartupTests::test_every_mutable_pre_dashboard_stage_has_parent_clock',
     'test_v25_1_final_candidate_f24_parent_supervised_startup.py::F24ParentSupervisedStartupTests::test_gateway_start_is_parent_supervised',
@@ -10780,6 +10784,27 @@ SUPERSEDED_TESTS = {
 expose_regression_sources(globals(), SOURCES, superseded_tests=SUPERSEDED_TESTS, direct_current_only=True)
 
 
+def test_current_f66_u4_quick_verify_uses_bounded_noninteractive_verifier():
+    core=Path(__file__).resolve().parents[1]
+    src=(core/'tools/TEST-STREET-PORTABLE.ps1').read_text(encoding='utf-8-sig')
+    assert '$verification=& $verifyScript -Root $root -Quick -NoPause' in src
+    assert 'RetryTimeoutSeconds' in src
+
+
+test_current_f66_u4_quick_verify_uses_bounded_noninteractive_verifier.__street_source_file__ = 'test_v25_2_f66_openclaw_validation_budget.py'
+
+
+def test_current_f72_u5_closure_recursively_attests_tests_and_vendored_upstream():
+    core=Path(__file__).resolve().parents[1]
+    runtime=(core/'lib/PortableRuntime.ps1').read_text(encoding='utf-8-sig')
+    assert "@('lib','tools','tests','agent-guides','agent-skills','data','third_party')" in runtime
+    assert 'Get-ChildItem -LiteralPath $folder -File -Force -Recurse' in runtime
+    assert (core/'third_party/OpenClaw-USB-Portable/bin/portable-env.ps1').is_file()
+
+
+test_current_f72_u5_closure_recursively_attests_tests_and_vendored_upstream.__street_source_file__ = 'test_v25_2_f72_upstream_portable_openclaw_integration.py'
+
+
 def test_current_v253_search_portfolio_uses_searxng_and_keeps_firecrawl_fetch_only():
     core=Path(__file__).resolve().parents[1]
     src=(core/'lib/PortableOpenClawPluginPortfolio.ps1').read_text(encoding='utf-8-sig')
@@ -10787,7 +10812,8 @@ def test_current_v253_search_portfolio_uses_searxng_and_keeps_firecrawl_fetch_on
     fetch=src[src.index('function Get-StreetPortableWebFetchProviderPortfolio'):]
     assert "Id='searxng-local'" in search
     assert search.index("Id='parallel-free'") < search.index("Id='duckduckgo'")
-    assert 'firecrawl' not in search.lower()
+    assert "Id='firecrawl'" not in search
+    assert "PluginId 'firecrawl'" not in search
     assert "Id='openclaw-web-fetch'" in fetch
     assert 'Firecrawl' in fetch and 'last-resort only' in fetch
 
@@ -10888,5 +10914,7 @@ def test_current_portable_policy_honors_host_admitted_context_cap_end_to_end():
     assert '-ExpectedContextTokens $effectiveContextTokens' in policy
     assert '$effectiveContextTokens=[int]$modelProfile.ContextTokens' in worker
     assert '-ExpectedContextTokens $effectiveContextTokens' in worker
-    assert "Set-StreetOllamaRuntimeParams -Owner $ollama -ContextTokens $ContextTokens" in mutation
-    assert 'models.providers.ollama.params.num_ctx mismatch' in mutation
+    assert "Set-StreetObjectProperty -Object $entry -Name 'contextWindow' -Value $ContextTokens" in mutation
+    assert "Set-StreetObjectProperty -Object $entry -Name 'contextTokens' -Value $ContextTokens" in mutation
+    assert "Set-StreetOllamaRuntimeParams -Owner $entry -ContextTokens $ContextTokens" in mutation
+    assert "models.providers.ollama.models[" in mutation

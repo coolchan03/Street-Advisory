@@ -184,6 +184,10 @@ function Set-StreetAdvisoryLearnerAgentRecordInConfig {
         Remove-StreetObjectProperty -Object $collection.Value -Name $currentId
         Set-StreetObjectProperty -Object $collection.Value -Name $candidateId -Value $replacement
     }else{throw ('Unsupported OpenClaw agent collection kind: '+[string]$collection.Kind)}
+    # The learner is also the explicit ambient/system owner for provider-backed OpenClaw work.
+    $defaults=Get-StreetOrCreateObjectProperty -Object $agents -Name 'defaults' -Context 'agents'
+    $systemAgent=Get-StreetOrCreateObjectProperty -Object $defaults -Name 'systemAgent' -Context 'agents.defaults'
+    Set-StreetObjectProperty -Object $systemAgent -Name 'agentId' -Value $candidateId
     $updated=Get-StreetOpenClawAgentCollection -Agents $agents
     [void](Assert-StreetOpenClawConfiguredAgentSet -Collection $updated -ExpectedAgentIds @($candidateId,'louis','caine'))
     return [pscustomobject]@{Config=$Config;Collection=[string]$updated.Kind;Replacement=$replacement}

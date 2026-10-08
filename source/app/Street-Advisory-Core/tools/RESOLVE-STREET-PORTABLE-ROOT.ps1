@@ -121,9 +121,16 @@ try{
     exit 44
 }
 foreach($drive in $scanDrives){
-    $candidate=Join-Path ([string]$drive.RootDirectory.FullName) 'Street Advisory'
-    $result=Resolve-StreetPortableCandidate -Candidate $candidate
-    if([bool]$result.Valid){$found += [string]$result.Root}else{Write-StreetPortableCandidateRejection -Result $result}
+    $driveRoot=[string]$drive.RootDirectory.FullName
+    foreach($relativeCandidate in @('Street Advisory','AI Projects\\Street Advisory')){
+        $candidate=Join-Path $driveRoot $relativeCandidate
+        $result=Resolve-StreetPortableCandidate -Candidate $candidate
+        if([bool]$result.Valid){
+            if([string]$result.Root -notin $found){$found += [string]$result.Root}
+        }else{
+            Write-StreetPortableCandidateRejection -Result $result
+        }
+    }
 }
 if($found.Count -eq 0){
     if(-not[string]::IsNullOrWhiteSpace($ExpectedPortableInstanceId)){[Console]::Error.WriteLine('NO_STREET_PORTABLE_ROOT: The expected Street Advisory portable appliance '+$ExpectedPortableInstanceId+' was not found on any ready local fixed/removable drive.')}

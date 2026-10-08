@@ -42,8 +42,10 @@ try{
     }else{
         throw 'U4 certification must be run from the current extracted Street Advisory package so USB code is not trusted before attestation. Use START-STREET-PORTABLE-ONECLICK.bat or the host Street portable dashboard.'
     }
-    $usbStateOk=([string]$manifest.portableStatePolicy -eq 'usb-authoritative-mutable-state' -and [string]$manifest.portableInstanceId -match '^[0-9a-fA-F]{32}$')
-    Add-PortableResult 'USB-authoritative mutable-state policy' $usbStateOk $(if($usbStateOk){'usb-authoritative-mutable-state; portableInstanceId='+[string]$manifest.portableInstanceId}else{'schema-5 full portable requires usb-authoritative-mutable-state and a valid portableInstanceId'})
+    $instanceOk=([string]$manifest.portableInstanceId -match '^[0-9a-fA-F]{32}$')
+    $portableMode=[string]$manifest.portableMode;$statePolicy=[string]$manifest.portableStatePolicy
+    $statePolicyOk=($instanceOk -and (($portableMode -eq 'prepared-portable' -and $statePolicy -eq 'direct-portable-state') -or ($portableMode -eq 'fully-self-contained-windows' -and $statePolicy -in @('usb-authoritative-mutable-state','hybrid-local-mutable-state'))))
+    Add-PortableResult 'Portable mutable-state policy' $statePolicyOk $(if($statePolicyOk){'mode='+$portableMode+'; policy='+$statePolicy+'; portableInstanceId='+[string]$manifest.portableInstanceId}else{'unsupported mode/state-policy combination or invalid portableInstanceId: mode='+$portableMode+'; policy='+$statePolicy})
     foreach($relative in @('PathCompat.ps1','AtomicFiles.ps1','HostAdapter.ps1','ControllerLock.ps1','PortableRuntime.ps1','PortableSync.ps1','PortableSession.ps1')){. (Join-Path $certificationCoreRoot ('lib/'+$relative))}
     Add-PortableResult 'Certification code provenance' $true ('Trusted verification/control code loaded from current extracted package: '+$certificationCoreRoot)
     try{$stateRoots=Assert-StreetPortableAuthoritativeStateRoots -PortableRoot $root;$space=Assert-StreetPortableRuntimeFreeSpace -PortableRoot $root;Add-PortableResult 'USB state containment and reserve' $true ('Street='+[string]$stateRoots.StreetRoot+'; OpenClaw='+[string]$stateRoots.OpenClawRoot+'; freeBytes='+[string]$space.AvailableBytes+'; minimumReserve='+[string]$space.MinimumFreeBytes)}catch{Add-PortableResult 'USB state containment and reserve' $false $_.Exception.Message}
@@ -104,7 +106,8 @@ try{
     try{$modelCheck=Test-StreetPortableOllamaModelStore -ModelsRoot $modelsRoot;if(-not $modelCheck.Success){throw (@($modelCheck.Errors)-join ' | ')};$tagOk=Test-StreetPortableOllamaRequiredTag -ModelsRoot $modelsRoot -ModelTag ([string]$manifest.requiredOllamaTag);if(-not $tagOk){throw ('required tag missing: '+[string]$manifest.requiredOllamaTag)};Add-PortableResult 'Model store' $true ('requiredOllamaTag='+[string]$manifest.requiredOllamaTag+'; manifests='+[string]$modelCheck.ManifestCount)}catch{Add-PortableResult 'Model store' $false $_.Exception.Message}
 
     $backupRoot=Join-Path $root 'OpenClawBackup';$archives=@(Get-ChildItem -LiteralPath $backupRoot -File -Filter '*.tar.gz' -ErrorAction SilentlyContinue)
-    Add-PortableResult 'OpenClaw backup' ($archives.Count -eq 1 -and [bool]$manifest.verifiedOpenClawBackup) $(if($archives.Count -eq 1){'verified recovery archive='+$archives[0].Name}else{'expected exactly one verified .tar.gz recovery archive'})
+    $backupOk=([bool]$manifest.verifiedOpenClawBackup -and $archives.Count -ge 1)
+    Add-PortableResult 'OpenClaw backup' $backupOk $(if($backupOk){'verified recovery archives='+[string]$archives.Count+'; '+(@($archives.Name)-join ',')}else{'no verified .tar.gz recovery archive is available'})
 
     $node=Join-Path $root 'Runtime\Node\node.exe';$python=Join-Path $root 'Runtime\Python\python.exe'
     $ollama=Resolve-StreetPortableRelativePath -Root $root -RelativePath ([string]$manifest.portableOllamaCommand)

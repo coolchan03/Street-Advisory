@@ -72,7 +72,7 @@ function Invoke-ExactChild {
         $allLines=New-Object 'System.Collections.Generic.List[string]'
         foreach($path in @($stdout,$stderr)){
             if(Test-Path -LiteralPath $path -PathType Leaf){
-                foreach($line in @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue)){
+                foreach($line in @(Get-Content -LiteralPath $path -Encoding UTF8 -ErrorAction SilentlyContinue)){
                     if(-not[string]::IsNullOrWhiteSpace([string]$line)){$allLines.Add(([string]$line).Trim())}
                 }
             }

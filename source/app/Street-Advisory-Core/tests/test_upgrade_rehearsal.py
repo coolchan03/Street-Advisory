@@ -54,6 +54,15 @@ class UpgradeCertificationGuards(unittest.TestCase):
                        'Replacement learner starts with isolated knowledge namespace'):
             self.assertIn(needle, self.text)
 
+    def test_clone_rebases_proven_historical_portable_paths_before_freshness_checks(self):
+        self.assertIn("portable-location.json", self.text)
+        self.assertIn("$portableLocation.priorRoots", self.text)
+        self.assertIn("-SourceStateRoot (Join-Path ([string]$priorRoot) 'OpenClawState')", self.text)
+        self.assertIn("-PortableStateRoot $CloneOpenClaw", self.text)
+        rebase = self.text.index("foreach($priorRoot in @($portableLocation.priorRoots))")
+        plan = self.text.index("New-StreetAdvisoryLearnerMigrationPlan")
+        self.assertLess(rebase, plan)
+
     def test_portable_sync_and_pi_coverage(self):
         self.assertIn("Join-Path $relocatedPortable 'portable-runtime.json'", self.text)
         self.assertNotIn("Join-Path $relocatedPortable 'portable-manifest.json'", self.text)

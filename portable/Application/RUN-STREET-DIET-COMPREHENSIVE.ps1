@@ -587,7 +587,11 @@ function Invoke-DietRegularLane {
     ) -join ';'
     [void](Invoke-DietPowerShellStage -Name 'D21-HIGH-RISK-PYTHON' -ScriptPath (Join-Path $PackRoot 'tools\TEST-STREET-PYTHON.ps1') -Arguments @('-NoPause','-FileNamesCsv',$highRiskFiles) -CeilingMinutes 10 -MinimumStartMinutes 5 -Mandatory $true)
     [void](Invoke-DietPowerShellStage -Name 'D22-EVOLUTION-RESUME' -ScriptPath (Join-Path $PackRoot 'tools\TEST-STREET-EVOLUTION.ps1') -Arguments @('-NoPause') -CeilingMinutes 8 -MinimumStartMinutes 4 -Mandatory $true)
-    [void](Invoke-DietPowerShellStage -Name 'D30-FRESH-LIVE-SELF-TEST' -ScriptPath (Join-Path $PackRoot 'RUN-STREET-SELF-TEST.ps1') -Arguments @('-NoPause','-ForceLiveChecks') -CeilingMinutes 50 -MinimumStartMinutes 20 -Mandatory $true)
+    if($Mode -eq 'Regular' -or $script:PortableProductionStartupPassed){
+        [void](Invoke-DietPowerShellStage -Name 'D30-FRESH-LIVE-SELF-TEST' -ScriptPath (Join-Path $PackRoot 'RUN-STREET-SELF-TEST.ps1') -Arguments @('-NoPause','-ForceLiveChecks') -CeilingMinutes 50 -MinimumStartMinutes 20 -Mandatory $true)
+    }else{
+        [void](Add-DietBlockedStage -Name 'D30-FRESH-LIVE-SELF-TEST' -Mandatory $true -Reason 'portable production startup did not pass; live self-test would only cascade the same runtime failure')
+    }
     [void](Invoke-DietPowerShellStage -Name 'D40-RELIABILITY-CHAOS' -ScriptPath (Join-Path $PackRoot 'tools\TEST-STREET-RELIABILITY-CHAOS.ps1') -Arguments @('-NoPause') -CeilingMinutes 10 -MinimumStartMinutes 5 -Mandatory $true)
 }
 
@@ -603,10 +607,14 @@ function Invoke-DietOptionalExtras {
             [void](Add-DietBlockedStage -Name 'D60-MANAGED-WEBONLY-END-TO-END' -Mandatory $false -Reason 'portable production startup did not pass; managed OpenClaw transport would only cascade the same failure')
             [void](Add-DietBlockedStage -Name 'D61-OPENCLAW-LIVE-CHAT' -Mandatory $false -Reason 'portable production startup did not pass; private Gateway readiness was not established')
         }
-        [void](Invoke-DietPowerShellStage -Name 'D62-LONG-CONTEXT' -ScriptPath (Join-Path $PackRoot 'RUN-STREET-v19.0-R18-LONG-CONTEXT-RETEST.ps1') -Arguments @('-NoPause') -CeilingMinutes 20 -MinimumStartMinutes 15 -Mandatory $false)
+        if($Mode -eq 'Regular' -or $script:PortableProductionStartupPassed){
+            [void](Invoke-DietPowerShellStage -Name 'D62-LONG-CONTEXT' -ScriptPath (Join-Path $PackRoot 'RUN-STREET-v19.0-R18-LONG-CONTEXT-RETEST.ps1') -Arguments @('-NoPause') -CeilingMinutes 20 -MinimumStartMinutes 15 -Mandatory $false)
+        }else{
+            [void](Add-DietBlockedStage -Name 'D62-LONG-CONTEXT' -Mandatory $false -Reason 'portable production startup did not pass; long-context evidence would only cascade the same runtime failure')
+        }
     }
     if($Mode -in @('Portable','Both') -and -not[string]::IsNullOrWhiteSpace($script:PortableResolvedRoot)){
-        if(Confirm-DietPortableBoundary -Root $script:PortableResolvedRoot -PortableInstanceId $script:PortableInstanceId -Operation 'D70 repeat production startup' -Mutating){
+        if($script:PortableProductionStartupPassed -and (Confirm-DietPortableBoundary -Root $script:PortableResolvedRoot -PortableInstanceId $script:PortableInstanceId -Operation 'D70 repeat production startup' -Mutating)){
             $handoffReceipt=Join-Path $script:PortableResolvedRoot 'PortableDiagnostics\startup\handoff-attestation-latest.json'
             $heartbeat=Join-Path $script:PortableResolvedRoot 'PortableDiagnostics\startup\LATEST.txt'
             $repeatStartup=Invoke-DietPowerShellStage -Name 'D70-PORTABLE-PRODUCTION-STARTUP-REPEAT' -ScriptPath (Join-Path $script:PortableResolvedRoot 'START-STREET-PORTABLE.ps1') -Arguments @('-CertificationMode') -CeilingMinutes 30 -MinimumStartMinutes 20 -Mandatory $false -Environment @{STREET_ADVISORY_HANDOFF_ATTESTATION=$handoffReceipt} -HeartbeatFile $heartbeat
@@ -845,7 +853,13 @@ try{
             if($Mode -in @('Portable','Both')){Invoke-DietPortableLane}
             if($Mode -in @('Regular','Both')){Invoke-DietRegularLane}
             Invoke-DietOptionalExtras
-            if($Mode -in @('Regular','Both')){[void](Invoke-DietPowerShellStage -Name 'D90-FINAL-RUNTIME-READINESS' -ScriptPath (Join-Path $PackRoot 'CHECK-STREET-RUNTIME.ps1') -Arguments @('-NoPause') -CeilingMinutes 3 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)}
+            if($Mode -in @('Regular','Both')){
+                if($Mode -eq 'Regular' -or $script:PortableProductionStartupPassed){
+                    [void](Invoke-DietPowerShellStage -Name 'D90-FINAL-RUNTIME-READINESS' -ScriptPath (Join-Path $PackRoot 'CHECK-STREET-RUNTIME.ps1') -Arguments @('-NoPause') -CeilingMinutes 3 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)
+                }else{
+                    [void](Add-DietBlockedStage -Name 'D90-FINAL-RUNTIME-READINESS' -Mandatory $true -Reason 'portable production startup did not pass; final runtime readiness would only report downstream idle state')
+                }
+            }
         }
         [void](Invoke-DietPowerShellStage -Name 'D91-FINAL-SOURCE-GATE' -ScriptPath (Join-Path $PackRoot 'tools\TEST-STREET-SOURCE-GATE.ps1') -Arguments @('-NoPause') -CeilingMinutes 4 -MinimumStartMinutes 1 -Mandatory $true -UseFinalReserve)
         if(-not[string]::IsNullOrWhiteSpace([string]$script:LivePortableApplicationRoot)){

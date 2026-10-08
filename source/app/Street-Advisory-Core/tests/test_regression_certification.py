@@ -4027,11 +4027,16 @@ SOURCES = {'test_v25_1_f48_stage3_release_seal.py': 'from pathlib import Path\n'
                                                   "    assert 'Get-StreetFileSha256Atomic -Path $full' in body\n"
                                                   '    assert "\'file|\'" in body or \'"file|"\' in body\n'}
 SUPERSEDED_TESTS = {
+    'test_v25_1_f48_stage3_release_seal.py::test_f48_stage3_release_identity_is_consistent',
+    'test_v25_1_f48_stage3_release_seal.py::test_oneclick_verifies_f48_before_usb_write',
+    'test_v25_1_f48_stage3_release_seal.py::test_f48_focused_audit_and_plain_text_source_are_shipped',
     'test_v25_1_f48_stage3_release_seal.py::test_stage3_operator_surface_is_shipped',
     'test_v25_1_f48_stage3_release_seal.py::test_stage2_and_search_repairs_remain_shipped',
     'test_v25_1_f49_stage4_release_seal.py::test_f49_readme_documents_stage4_and_optional_plugins_without_making_them_critical',
     'test_v25_2_f80_diet_comprehensive_exam.py::test_startup_has_opt_in_certification_mode_only',
     'test_v25_2_f80_diet_comprehensive_exam.py::test_certification_mode_runs_real_agent_turn_and_skips_interactive_dashboard',
+    'test_v25_2_f80_diet_comprehensive_exam.py::test_certification_mode_uses_real_production_policy_gateway_and_handoff_path',
+    'test_v25_2_f81_diet_harness_survivability.py::test_f81_release_identity_and_source_bundle_are_sealed',
     'test_v25_2_f89_portable_openclaw_validation_closure.py::test_portable_gateway_preflights_plugin_inventory_and_falls_back_core_only_before_attempt_one',
     'test_v25_2_final_f52_release_seal.py::test_f52_readme_identifies_final_freeze_certification_and_upgrade_protection',
     'test_v25_2_final_f52_release_seal.py::test_f52_has_final_audit_doc_and_reserved_plain_text_source_bundle',
@@ -4039,6 +4044,30 @@ SUPERSEDED_TESTS = {
     'test_v25_2_rc1_f50_release_seal.py::test_f50_audit_and_source_bundle_names_are_reserved',
     'test_v25_2_rc2_f51_release_seal.py::test_f51_top_readme_identifies_stage6_and_final_pre_release_role',
     'test_v25_2_rc2_f51_release_seal.py::test_f51_verification_metadata_and_audit_are_reserved_for_whole_program_audit',
+    # Historical F49-F52 release/seal and one-click assertions below describe the
+    # retired pre-organized portable root and v25.2 release banners. Current v25.9
+    # package/layout tests cover the same operator/control surfaces.
+    'test_v25_1_f49_stage4_release_seal.py::test_f49_audit_and_plain_text_source_are_shipped',
+    'test_v25_1_f49_stage4_release_seal.py::test_f49_operator_surfaces_are_shipped',
+    'test_v25_1_f49_stage4_release_seal.py::test_f49_stage4_release_identity_is_consistent',
+    'test_v25_1_f49_stage4_release_seal.py::test_oneclick_identifies_f49_stage4_before_usb_write',
+    'test_v25_2_f77_overnight_unattended_runtime.py::test_f77_release_identity_is_sealed_consistently',
+    'test_v25_2_final_f52_portable_certification.py::test_final_certification_bat_supports_release_package_and_exported_usb_root',
+    'test_v25_2_final_f52_portable_certification.py::test_final_certification_has_library_tool_and_one_click_bat',
+    'test_v25_2_final_f52_release_seal.py::test_f52_freezes_package_as_v252_final_without_changing_major_minor',
+    'test_v25_2_final_f52_release_seal.py::test_f52_oneclick_uses_final_revision_and_final_banner',
+    'test_v25_2_final_f52_release_seal.py::test_f52_verification_metadata_separates_software_pass_from_physical_certification',
+    'test_v25_2_rc1_f50_release_seal.py::test_f50_promotes_runtime_release_to_v252',
+    'test_v25_2_rc1_f50_release_seal.py::test_f50_verification_metadata_is_v252_and_whole_program_audited',
+    'test_v25_2_rc1_f50_stage5_cross_host.py::test_stage5_bat_runs_the_manifest_attested_core_tool',
+    'test_v25_2_rc1_f50_stage5_cross_host.py::test_stage5_has_dedicated_cross_host_library_tool_and_bat',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_keeps_stage5_verifier_available_for_prerequisite_certification',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_oneclick_and_stage_verifiers_accept_current_revision',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_oneclick_has_no_stale_f50_current_release_labels',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_oneclick_visible_banner_is_stage6_not_stage5',
+    'test_v25_2_rc2_f51_release_seal.py::test_f51_promotes_package_to_v252_rc2_stage6_without_changing_runtime_major_minor',
+    'test_v25_2_rc2_f51_stage6_failure_recovery.py::test_stage6_bat_runs_manifest_attested_core_tool_with_windows_line_endings',
+    'test_v25_2_rc2_f51_stage6_failure_recovery.py::test_stage6_has_dedicated_library_tool_and_one_click_bat',
 }
 
 expose_regression_sources(globals(), SOURCES, superseded_tests=SUPERSEDED_TESTS)

@@ -642,7 +642,9 @@ function Get-StreetPortableLaunchControlClosure {
         'TEST-STREET-PORTABLE.ps1',
         'SYNC-STREET-PORTABLE.ps1',
         'Application/README.md',
-        'Application/requirements-core.txt'
+        'Application/requirements-core.txt',
+        'Application/PACKAGE-MANIFEST.json',
+        'Application/SHA256SUMS.txt'
     )
     $applicationRoot=[System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
     if(-not(Test-Path -LiteralPath $applicationRoot -PathType Container)){throw ('Portable Application root is missing: '+$applicationRoot)}

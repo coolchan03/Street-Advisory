@@ -426,6 +426,15 @@ try{
     [void](Rebase-StreetPortableSyncTreeForDestination -Root $CloneOpenClaw -SourceRoot $script:OriginalOpenClawState -DestinationRoot $CloneOpenClaw -Scope openclaw -ShowProgress)
     $cloneConfigObject=[System.IO.File]::ReadAllText($CloneConfig,[System.Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
     $cloneConfigObject=Update-StreetPortableOpenClawConfigPaths -Config $cloneConfigObject -SourceStateRoot $script:OriginalOpenClawState -PortableStateRoot $CloneOpenClaw
+    $packagePortableRoot=Split-Path -Parent $script:OriginalOpenClawState
+    $locationPath=Join-Path $packagePortableRoot 'StreetAdvisoryData\config\portable-location.json'
+    if(Test-Path -LiteralPath $locationPath -PathType Leaf){
+        $portableLocation=[System.IO.File]::ReadAllText($locationPath,[System.Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
+        foreach($priorRoot in @($portableLocation.priorRoots)){
+            if([string]::IsNullOrWhiteSpace([string]$priorRoot)){continue}
+            $cloneConfigObject=Update-StreetPortableOpenClawConfigPaths -Config $cloneConfigObject -SourceStateRoot (Join-Path ([string]$priorRoot) 'OpenClawState') -PortableStateRoot $CloneOpenClaw -SourceStreetRoot (Join-Path ([string]$priorRoot) 'StreetAdvisoryData') -PortableStreetRoot $CloneStreet
+        }
+    }
     Write-CertJson -Path $CloneConfig -Object $cloneConfigObject -Depth 64
     Add-CertResult -Status PASS -Name 'Cloned v20.7-derived StreetAdvisoryData and OpenClawState' -Detail 'Sensitive clone exists only under the generated TEMP scratch root.'|Out-Null
 
@@ -668,7 +677,10 @@ try{
     }
 
 }catch{
-    Add-CertResult -Status FAIL -Name 'Upgrade certification fatal exception' -Detail ($_.Exception.GetType().FullName+': '+$_.Exception.Message)|Out-Null
+    $stack=([string]$_.ScriptStackTrace).Replace([char]13,' ').Replace([char]10,' ')
+    $detail=$_.Exception.GetType().FullName+': '+$_.Exception.Message
+    if(-not[string]::IsNullOrWhiteSpace($stack)){$detail+=' | stack='+$stack}
+    Add-CertResult -Status FAIL -Name 'Upgrade certification fatal exception' -Detail $detail|Out-Null
 }finally{
     # Even an interrupted/failed rehearsal must compare the protected originals.
     if($null -ne $script:OriginalStreetBefore -and $null -ne $script:OriginalOpenClawBefore){

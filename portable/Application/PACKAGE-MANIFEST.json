@@ -4,7 +4,7 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "PORTABLE_DRIVE_SEALED_20260928-185640; POST_DRIVE_LOSS_RECOVERY_20261002; POST_DRIVE_LOSS_RECOVERY_20261002",
+    "auditStatus":  "PORTABLE_DRIVE_SEALED_20261005-195740",
     "payloadFileCount":  296,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
@@ -461,8 +461,8 @@
                   },
                   {
                       "path":  "lib\\LearnerMigration.ps1",
-                      "size":  55885,
-                      "sha256":  "33f548f1664185cd5df035c6f0fc91c4a8eecdf9e6c29d94eaac22ad34da22f6"
+                      "size":  56279,
+                      "sha256":  "9cb1169b37e2eb9447ef81defab133fdeebf7bd10e786ed50caf09f4ce556aa5"
                   },
                   {
                       "path":  "lib\\LearningEvolution.ps1",
@@ -606,8 +606,8 @@
                   },
                   {
                       "path":  "lib\\PortableRuntime.ps1",
-                      "size":  73509,
-                      "sha256":  "7ded5919ce3652c30009626ef9c8b01f988546c4bb6fd3cf44a964a0e2e3b57e"
+                      "size":  73594,
+                      "sha256":  "1b299623ff9b026a8459814b6280f7cb5be8230ce2f79ecaec5f2b9905f220a9"
                   },
                   {
                       "path":  "lib\\PortableSession.ps1",
@@ -796,8 +796,8 @@
                   },
                   {
                       "path":  "RUN-STREET-SELF-TEST.ps1",
-                      "size":  572398,
-                      "sha256":  "439a842e94364372ad904a75761f405a4b47ce1d17fe5a49b071400ca93242dd"
+                      "size":  573268,
+                      "sha256":  "4a595529fa75cf6bd6f1a8f24429622281f09ff34c06e4d4c45dc81aec85ab95"
                   },
                   {
                       "path":  "RUN-STREET-SOLO-LOOP.ps1",
@@ -971,8 +971,8 @@
                   },
                   {
                       "path":  "tests\\test_regression_certification.py",
-                      "size":  391278,
-                      "sha256":  "b628b4a8b6a0721ae0f58ed143b382285bca818db57e9d30d251f11ce68ff202"
+                      "size":  393773,
+                      "sha256":  "1055882079dcd550fe6f2fe9704faf22cb031ba91d59b125a17dda3d9633c17e"
                   },
                   {
                       "path":  "tests\\test_regression_core.py",
@@ -981,8 +981,8 @@
                   },
                   {
                       "path":  "tests\\test_regression_portability.py",
-                      "size":  1128907,
-                      "sha256":  "8112fef2cef412f6fceca122f9c3dce582e907d8b01829cb547e0d776a0e157c"
+                      "size":  1130451,
+                      "sha256":  "540a112d6531847d79e740576200c84c03cd1b8d1208ae7f36dbba5383f20c79"
                   },
                   {
                       "path":  "tests\\test_regression_runtime.py",
@@ -1176,8 +1176,8 @@
                   },
                   {
                       "path":  "tools\\REPAIR-STREET-PORTABLE-LAUNCH.ps1",
-                      "size":  41851,
-                      "sha256":  "6f4188b270015f4c4dd706081355c43075139847322fd59ab1e5d59100ede8f5"
+                      "size":  41855,
+                      "sha256":  "0b765b722109df4e6436432535df64a47fae4865af8a74d79470662d6250de2e"
                   },
                   {
                       "path":  "tools\\RESOLVE-STREET-PORTABLE-ROOT.ps1",
@@ -1346,8 +1346,8 @@
                   },
                   {
                       "path":  "tools\\TEST-STREET-PORTABLE.ps1",
-                      "size":  14222,
-                      "sha256":  "b02ed1826789e126e794e6d6a490520f95bc769f689a23f1dca544e96a6c94de"
+                      "size":  14594,
+                      "sha256":  "1fdb1add5495e45f98dece0eadbdd1ff9dd05033f9f452912ee9c0da8d783828"
                   },
                   {
                       "path":  "tools\\TEST-STREET-PORTABLE-CERTIFICATION.ps1",
@@ -1366,8 +1366,8 @@
                   },
                   {
                       "path":  "tools\\TEST-STREET-PORTABLE-PRODUCTION-STARTUP.ps1",
-                      "size":  29094,
-                      "sha256":  "f157f9fea0f9644212103860bc14421b99c2857652e9da03c35c3ba3db32174e"
+                      "size":  29109,
+                      "sha256":  "06e51cf1d9b1efa59cfd2ac1fd5545b0337dad3d9244bf4bae039feb866f6160"
                   },
                   {
                       "path":  "tools\\TEST-STREET-POST-EXAM.ps1",

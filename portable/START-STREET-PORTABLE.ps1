@@ -305,7 +305,7 @@ function Invoke-StreetPortableCertificationAgentTurn {
     # operator client, avoiding machine/device-pairing state while preserving the
     # normal Gateway agent runtime, routing, session key, Ollama watchdog, and
     # process ownership boundaries.
-    $maxAttempts=if($FocusedGatewayStreetCertification){1}else{2}
+    $maxAttempts=2
     $openClawTurnTimeoutSeconds=360
     for($attempt=1;$attempt -le $maxAttempts;$attempt++){
         if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 360 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
@@ -337,8 +337,18 @@ function Invoke-StreetPortableCertificationAgentTurn {
         elseif(-not[string]::IsNullOrWhiteSpace([string]$turn.Output)){$detail+=' | '+(([string]$turn.Output -replace '[\r\n]+',' ') -replace '\s+',' ').Trim()}
         $markerMissing=([bool]$turn.Success -and -not $markerFound)
         if($markerMissing){$detail='assistant marker missing | '+$detail}
-        $retryable=($detail -match '(?i)model idle timeout|gateway request timeout|timed out|rate limit|HTTP\s+(?:429|503|529)|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up')
-        if($attempt -lt $maxAttempts -and $retryable){Write-Warning ('Portable certification: transient '+$Agent+' agent-turn failure; retrying once. '+$detail);Start-Sleep -Seconds 2;continue}
+        $watchdogRunnerLoss=([int]$turn.ExitCode -eq 124 -and $detail -match '(?i)absent from /api/ps|runner had been active and then disappeared|DeepSeek runner is missing')
+        # A successful Gateway reply containing a nonliteral marker still fails this
+        # attempt, but receives one independent, fresh-session retry. Never accept
+        # a substring or weaken the exact marker comparison above.
+        $retryable=($markerMissing -or $watchdogRunnerLoss -or $detail -match '(?i)model idle timeout|gateway request timeout|timed out|rate limit|HTTP\s+(?:429|503|529)|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up')
+        if($attempt -lt $maxAttempts -and $retryable){
+            if($watchdogRunnerLoss){[void](Wait-StreetPortableCertificationInferenceLaneQuiescent -TimeoutSeconds 12 -Phase ('before retry after '+$Agent+' runner loss'))}
+            $retryReason=if($markerMissing){'nonliteral exact-marker response'}else{'transient transport/model failure'}
+            Write-Warning ('Portable certification: '+$retryReason+' for '+$Agent+'; retrying once with fresh session. '+$detail)
+            Start-Sleep -Seconds 2
+            continue
+        }
         return [pscustomobject]@{Success=$false;Attempt=$attempt;SessionId=$sessionId;Detail=$detail;Retryable=$retryable}
     }
     return [pscustomobject]@{Success=$false;Attempt=$maxAttempts;SessionId='';Detail='certification turn exhausted without a result';Retryable=$false}

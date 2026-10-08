@@ -395,6 +395,15 @@ if(-not $Check -and -not $NoTidy){
     Write-Seal ('Tidy: '+$removed+' leftover item(s) removed.') 'Green'
 }
 
+# Generated Python cache artifacts are never part of the immutable Street package.
+# Refuse to seal them even under -NoTidy so a focused regression cannot accidentally
+# legitimize interpreter residue in PACKAGE-MANIFEST.json or portable-integrity.json.
+$bytecodeFiles=@(Get-ChildItem -LiteralPath $App -File -Recurse -Force -ErrorAction SilentlyContinue|Where-Object{$_.Extension -ieq '.pyc'})
+$bytecodeDirs=@(Get-ChildItem -LiteralPath $App -Directory -Recurse -Force -Filter '__pycache__' -ErrorAction SilentlyContinue)
+if($bytecodeFiles.Count -gt 0 -or $bytecodeDirs.Count -gt 0){
+    throw ('PROGRAM_BYTECODE_RESIDUE: remove generated Python cache artifacts before sealing. pyc='+$bytecodeFiles.Count+' pycacheDirs='+$bytecodeDirs.Count)
+}
+
 # ---- 2. Street program seal (PACKAGE-MANIFEST.json + SHA256SUMS.txt) -----------------
 function Get-SealSha([string]$Path){return ([string](Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash).ToLowerInvariant()}
 $releaseSource=[IO.File]::ReadAllText((Join-Path $Lib 'ReleaseProfile.ps1'))
@@ -402,7 +411,7 @@ $version=if($releaseSource -match "\`$script:StreetAdvisoryReleaseVersion\s*=\s*
 $revision=if($releaseSource -match "CompatibilityRevision\s*=\s*'([^']+)'"){$Matches[1]}else{throw 'Compatibility revision not found in ReleaseProfile.ps1'}
 $packageName='Street-Advisory-Windows-v'+$version+'-'+$revision
 # Same payload definition as the self-test: every non-hidden file under Application except the two seal files.
-$payload=@(Get-ChildItem -LiteralPath $App -File -Recurse -ErrorAction Stop|Where-Object{$_.FullName -ne $ManifestPath -and $_.FullName -ne $SumsPath -and $_.FullName -ne ($ManifestPath+'.new') -and $_.FullName -ne ($SumsPath+'.new') -and $_.Name -ne 'All-Source-Code.txt'}|Sort-Object FullName)
+$payload=@(Get-ChildItem -LiteralPath $App -File -Recurse -ErrorAction Stop|Where-Object{$_.FullName -ne $ManifestPath -and $_.FullName -ne $SumsPath -and $_.FullName -ne ($ManifestPath+'.new') -and $_.FullName -ne ($SumsPath+'.new') -and $_.Name -ne 'All-Source-Code.txt' -and $_.Extension -ine '.pyc' -and $_.FullName -notmatch '(?i)[\\/]+__pycache__[\\/]'}|Sort-Object FullName)
 $packageRows=New-Object 'System.Collections.Generic.List[object]'
 $programHashedBytes=[int64]0
 $programLastBeat=[DateTime]::UtcNow
