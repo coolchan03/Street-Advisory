@@ -18,8 +18,9 @@ foreach($name in @('ReleaseProfile','PathCompat','AtomicFiles','HostAdapter','Po
 }
 $releaseProfile=Get-StreetAdvisoryReleaseProfile
 $release=[string]$releaseProfile.Version
-$script:QuickControlBuild='v25.9-F130'
-if($release -cne '25.9'){throw ('QUICK_CERT_RELEASE_MISMATCH: expected 25.9, got '+$release)}
+if([string]::IsNullOrWhiteSpace($release)){throw 'QUICK_CERT_RELEASE_MISSING: ReleaseProfile.Version is blank.'}
+$script:QuickControlBuild=('v'+$release+'-F130')
+$script:QuickHistoryDir=('v'+$release+'-quick-certification')
 $revision=[string]$releaseProfile.CompatibilityRevision
 if([string]::IsNullOrWhiteSpace($revision)){throw 'QUICK_CERT_COMPATIBILITY_REVISION_MISSING: ReleaseProfile.CompatibilityRevision is blank.'}
 # F129: whole-run mutual exclusion. The stage-08 portable-launcher lock only engages
@@ -42,7 +43,7 @@ if(-not $quickCertMutexAcquired){
 }
 $runId=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
 $streetHome=Get-StreetAdvisoryHome
-$runRoot=Join-Path $streetHome ('dashboard\v25.9-quick-certification\'+$runId)
+$runRoot=Join-Path (Join-Path $streetHome ('dashboard\'+$script:QuickHistoryDir)) $runId
 $logRoot=Join-Path $runRoot 'logs'
 New-Item -ItemType Directory -Path $logRoot -Force|Out-Null
 $rows=New-Object 'System.Collections.Generic.List[object]'
@@ -410,7 +411,7 @@ function Resolve-QuickStageSelector {
 
 function Get-QuickLastFailedStage {
     param([Parameter(Mandatory=$true)][string]$ExpectedPortableRoot,[Parameter(Mandatory=$true)][string]$ExpectedPortableInstanceId)
-    $historyRoot=Join-Path $streetHome 'dashboard\v25.9-quick-certification'
+    $historyRoot=Join-Path $streetHome ('dashboard\'+$script:QuickHistoryDir)
     if(-not(Test-Path -LiteralPath $historyRoot -PathType Container)){throw ('QUICK_CERT_HISTORY_MISSING: '+$historyRoot)}
     $summaryFiles=@(Get-ChildItem -LiteralPath $historyRoot -Filter 'SUMMARY.json' -File -Recurse -ErrorAction SilentlyContinue|Sort-Object LastWriteTimeUtc -Descending)
     foreach($summaryFile in $summaryFiles){
@@ -429,7 +430,7 @@ function Get-QuickLastFailedStage {
             return [pscustomobject]@{Stage=[string]$failed[0].name;SummaryPath=$summaryFile.FullName;RunId=[string]$doc.runId;MatchMode=$matchMode}
         }catch{continue}
     }
-    throw ('QUICK_CERT_HISTORY_NO_MATCHING_PORTABLE_INSTANCE: no failed v25.9 summary matched portableInstanceId='+$ExpectedPortableInstanceId+' or legacy same-root='+$ExpectedPortableRoot)
+    throw ('QUICK_CERT_HISTORY_NO_MATCHING_PORTABLE_INSTANCE: no failed v'+$release+' summary matched portableInstanceId='+$ExpectedPortableInstanceId+' or legacy same-root='+$ExpectedPortableRoot)
 }
 
 function Test-QuickStageSelected {
@@ -449,7 +450,7 @@ function Write-QuickSummary {
     $txt=Join-Path $runRoot 'SUMMARY.txt'
     Write-StreetJsonAtomic -Path $json -Object $report -Depth 12 -Durable
     $lines=New-Object 'System.Collections.Generic.List[string]'
-    $lines.Add('STREET ADVISORY v25.9 QUICK CERTIFICATION')
+    $lines.Add('STREET ADVISORY v'+$release+' QUICK CERTIFICATION')
     $lines.Add(('='*76))
     $lines.Add('Status: '+$final)
     $lines.Add('Mode: '+$(if($script:QuickFocusedRetest){'FOCUSED RETEST'}else{'FULL QUICK'}))
@@ -472,10 +473,10 @@ $summary=$null
 $exitCode=1
 try{
     Write-Host '================================================================================' -ForegroundColor Cyan
-    Write-Host ' STREET ADVISORY v25.9 - QUICK FAILURE-CLOSURE / PORTABILITY CERTIFICATION' -ForegroundColor Cyan
+    Write-Host (' STREET ADVISORY v'+$release+' - QUICK FAILURE-CLOSURE / PORTABILITY CERTIFICATION') -ForegroundColor Cyan
     Write-Host '================================================================================' -ForegroundColor Cyan
     Write-Host ('This is a short pre-overnight gate for the exact failures seen in the prior 8-hour run plus the simplified portable architecture. Wall-clock budget: '+[string]$MaxMinutes+' minutes.') -ForegroundColor DarkCyan
-    Write-Host 'Control closure build: v25.9-F130 | quick harness: F128' -ForegroundColor DarkCyan
+    Write-Host ('Control closure build: '+$script:QuickControlBuild+' | quick harness: F128') -ForegroundColor DarkCyan
     if($RetestLastFailure -and -not[string]::IsNullOrWhiteSpace($OnlyStage)){throw 'QUICK_CERT_STAGE_SELECTION_CONFLICT: use -OnlyStage or -RetestLastFailure, not both.'}
     if($RetestLastFailure){
         $script:ResolvedQuickRoot=Resolve-QuickPortableRoot
