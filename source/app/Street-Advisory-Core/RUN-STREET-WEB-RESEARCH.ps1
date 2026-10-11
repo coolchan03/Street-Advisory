@@ -885,7 +885,18 @@ try {
     # v16.9: fresh web synthesis is source-pure. Query-selected/legacy knowledge is
     # deliberately not injected here; it added prompt cost and a drift path without
     # strengthening the fresh-source answer. The compatibility parameter remains accepted.
-    $portableOpenClaw=[string]$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH;if([string]::IsNullOrWhiteSpace($portableOpenClaw) -or -not(Test-Path -LiteralPath $portableOpenClaw -PathType Leaf)){if (-not (Get-Command openclaw -ErrorAction SilentlyContinue)) { throw 'OpenClaw command not found at certified portable path or PATH fallback.' }}
+    $portableOpenClaw=[string]$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH
+    if([string]::IsNullOrWhiteSpace($portableOpenClaw) -or -not(Test-Path -LiteralPath $portableOpenClaw -PathType Leaf)){
+        # A managed WebOnly child may not inherit the portable launcher path.
+        # Resolve the package-owned runtime before trying the host PATH.
+        $bundledOpenClaw=Join-Path (Split-Path -Parent $resolvedRoot) 'Runtime\OpenClaw\openclaw.cmd'
+        if(Test-Path -LiteralPath $bundledOpenClaw -PathType Leaf){
+            $portableOpenClaw=[IO.Path]::GetFullPath($bundledOpenClaw)
+            $env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH=$portableOpenClaw
+        }elseif(-not (Get-Command openclaw -ErrorAction SilentlyContinue)){
+            throw 'OpenClaw command not found at certified portable path, bundled runtime or PATH fallback.'
+        }
+    }
 
     $releaseProfile = Get-StreetAdvisoryReleaseProfile
     $script:ReliabilityStateBase=Get-StreetAdvisoryHome

@@ -512,7 +512,7 @@ try{
         $stdoutTail=if($stdoutText.Length -gt 4000){$stdoutText.Substring($stdoutText.Length-4000)}else{$stdoutText}
         $stderrTail=if($stderrText.Length -gt 4000){$stderrText.Substring($stderrText.Length-4000)}else{$stderrText}
         if($exportCode -eq 0 -and (Test-Path -LiteralPath $PortableRoot -PathType Container)){Add-CertResult -Status PASS -Name 'Portable export from v20.7-derived clone' -Detail $PortableRoot|Out-Null}else{throw ('Portable export from isolated clone failed with exit '+$exportCode+'. stdoutTail='+$stdoutTail.Trim()+' | stderrTail='+$stderrTail.Trim())}
-        $verifyCode=Invoke-CertPowerShellFile -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-PORTABLE.ps1') -Arguments @('-Root',$PortableRoot)
+        $verifyCode=Invoke-CertPowerShellFile -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-PORTABLE.ps1') -Arguments @('-Root',$PortableRoot,'-NoPause')
         if($verifyCode -eq 0){Add-CertResult -Status PASS -Name 'Portable verifier accepts v20.7-derived export' -Detail 'integrity manifest and OpenClaw payload validated'|Out-Null}else{Add-CertResult -Status FAIL -Name 'Portable verifier accepts v20.7-derived export' -Detail ('exit='+$verifyCode)|Out-Null}
 
         $pStreet=Join-Path $PortableRoot 'StreetAdvisoryData'
@@ -565,7 +565,7 @@ try{
         Assert-CertCondition (Test-Path -LiteralPath $relocationManifestPath -PathType Leaf) 'Relocated portable manifest is missing.'
         $relocationManifest=[System.IO.File]::ReadAllText($relocationManifestPath,[System.Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
         Update-StreetPortableLocation -PortableRoot $relocatedPortable -Manifest $relocationManifest
-        $relocationVerifyCode=Invoke-CertPowerShellFile -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-PORTABLE.ps1') -Arguments @('-Root',$relocatedPortable)
+        $relocationVerifyCode=Invoke-CertPowerShellFile -ScriptPath (Join-Path $PackRoot 'tools\VERIFY-STREET-PORTABLE.ps1') -Arguments @('-Root',$relocatedPortable,'-NoPause')
         if($relocationVerifyCode -eq 0){Add-CertResult -Status PASS -Name 'Relocated v20.7-derived portable export' -Detail 'Portable root moved, mutable paths rebased, and integrity revalidated.'|Out-Null}else{Add-CertResult -Status FAIL -Name 'Relocated v20.7-derived portable export' -Detail ('verifier exit='+$relocationVerifyCode)|Out-Null}
         $PortableRoot=$relocatedPortable
 

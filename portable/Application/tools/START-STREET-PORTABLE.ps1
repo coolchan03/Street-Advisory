@@ -310,7 +310,7 @@ function Invoke-StreetPortableCertificationAgentTurn {
     for($attempt=1;$attempt -le $maxAttempts;$attempt++){
         if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 360 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
         $sessionId=('street-portable-cert-'+$Agent+'-'+[guid]::NewGuid().ToString('N')+'-'+[string]$attempt)
-        $prompt='Reply with exact ASCII text '+$Marker+' only.'
+        $prompt='For this certification check, your entire reply must be exactly the ASCII token on the next line. Do not add words, quotation marks, or punctuation.'+[Environment]::NewLine+$Marker
         $promptPath=Join-Path ([IO.Path]::GetTempPath()) ('street-portable-cert-'+[guid]::NewGuid().ToString('N')+'.txt')
         try{
             [IO.File]::WriteAllText($promptPath,$prompt,(New-Object System.Text.UTF8Encoding($false)))

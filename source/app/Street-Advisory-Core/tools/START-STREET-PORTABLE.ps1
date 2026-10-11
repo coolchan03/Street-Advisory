@@ -310,7 +310,7 @@ function Invoke-StreetPortableCertificationAgentTurn {
     for($attempt=1;$attempt -le $maxAttempts;$attempt++){
         if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 300 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
         $sessionId=('street-portable-cert-'+$Agent+'-'+[guid]::NewGuid().ToString('N')+'-'+[string]$attempt)
-        $prompt='Reply with exact ASCII text '+$Marker+' only.'
+        $prompt='For this certification check, your entire reply must be exactly the ASCII token on the next line. Do not add words, quotation marks, or punctuation.'+[Environment]::NewLine+$Marker
         $promptPath=Join-Path ([IO.Path]::GetTempPath()) ('street-portable-cert-'+[guid]::NewGuid().ToString('N')+'.txt')
         try{
             [IO.File]::WriteAllText($promptPath,$prompt,(New-Object System.Text.UTF8Encoding($false)))
@@ -1313,12 +1313,16 @@ function Register-StreetPortableModelTierFailure {
     }
     if($CertificationMode){
         Set-StreetPortableStartupPhase -Phase 'certification-core-turn' -Message 'Running real Street/Louis/Caine turns through the production portable runtime without opening the interactive dashboard.'
-        $certificationProbes=@(
-            [pscustomobject]@{Agent='street';Marker='STREET_PORTABLE_CERT_OK'},
-            [pscustomobject]@{Agent='louis';Marker='LOUIS_PORTABLE_CERT_OK'},
-            [pscustomobject]@{Agent='caine';Marker='CAINE_PORTABLE_CERT_OK'}
-        )
-        Write-Host $(if($FocusedGatewayStreetCertification){'FOCUSED RETEST: Gateway ready; proving Street, Louis, and Caine through the production portable transport...'}else{'Portable certification: runtime-ready; proving Street, Louis, and Caine through the exact private Gateway...'}) -ForegroundColor Cyan
+        $certificationProbes=if($FocusedGatewayStreetCertification){
+            @([pscustomobject]@{Agent='street';Marker='STREET_PORTABLE_CERT_OK'})
+        }else{
+            @(
+                [pscustomobject]@{Agent='street';Marker='STREET_PORTABLE_CERT_OK'},
+                [pscustomobject]@{Agent='louis';Marker='LOUIS_PORTABLE_CERT_OK'},
+                [pscustomobject]@{Agent='caine';Marker='CAINE_PORTABLE_CERT_OK'}
+            )
+        }
+        Write-Host $(if($FocusedGatewayStreetCertification){'FOCUSED RETEST: Gateway ready; proving Street through the production portable transport...'}else{'Portable certification: runtime-ready; proving Street, Louis, and Caine through the exact private Gateway...'}) -ForegroundColor Cyan
         foreach($probe in @($certificationProbes)){
             [void](Assert-StreetPortableCertificationInferenceLaneReady -Phase ('before '+[string]$probe.Agent+' certification turn'))
             $certTurn=Invoke-StreetPortableCertificationAgentTurn -OpenClawPath ([string]$openclaw.Path) -Agent ([string]$probe.Agent) -Marker ([string]$probe.Marker)
@@ -1327,7 +1331,7 @@ function Register-StreetPortableModelTierFailure {
             Write-Host ('Portable certification: '+[string]$probe.Agent+' core turn PASS on attempt '+[string]$certTurn.Attempt+'; inference lane returned to idle.') -ForegroundColor Green
         }
         if($FocusedGatewayStreetCertification){
-            Write-Host 'FOCUSED_GATEWAY_AGENT_CERTIFICATION: PASS | private Gateway + production portable HTTP transport + Street/Louis/Caine turns.' -ForegroundColor Green
+            Write-Host 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS | private Gateway + production portable HTTP transport + Street turn.' -ForegroundColor Green
             $portableSessionCompletedNormally=$true
             Set-StreetPortableStartupPhase -Phase 'certification-complete' -Message 'Focused production portable startup certification completed; beginning normal owned-service cleanup.'
         }else{

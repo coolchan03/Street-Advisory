@@ -132,12 +132,30 @@ try{
     $prewarmTimeoutSeconds=[Math]::Max(420,[Math]::Min(900,[int]$release.LongContextPracticalTimeoutSeconds))
     $prewarm=Invoke-StreetAdvisoryAgentTurn -AgentId ([string]$learner.AgentId) -Prompt 'Return only SA_LONG_CONTEXT_PREWARM_OK.' -TimeoutSeconds $prewarmTimeoutSeconds -SessionLabel 'self-test-long-context-prewarm' -ContextHint extended -AllowCertificationVisibilityRetry
     $prewarmTelemetry=Get-LongContextPromptTelemetry -Turn $prewarm
+    # Report the transport outcome separately from runner/context availability.
+    # This preserves the strict 50K and practical-token release gates.
+    $prewarmResponse=Get-LongContextResponseTelemetry -Turn $prewarm
+    $prewarmClassification=Get-LongContextTransportClassification -Turn $prewarm -PromptTelemetry $prewarmTelemetry -ResponseTelemetry $prewarmResponse
     $processor=Get-StreetDirectOllamaProcessorState -Model ([string]$release.CertificationModel)
     $prewarmRunnerReady=([bool]$processor.Active -and [int]$processor.ContextTokens -ge [int]$release.PreferredContextTokens)
     $prewarmRequestReachedModel=([int]$prewarmTelemetry.Tokens -gt 0 -and [string]$prewarmTelemetry.Source -eq 'ollama-prompt_eval_count')
     $prewarmMarkerVisible=([bool]$prewarm.Success -and [string]$prewarm.AssistantText -match 'SA_LONG_CONTEXT_PREWARM_OK')
     $prewarmOk=($prewarmMarkerVisible -or ($prewarmRequestReachedModel -and $prewarmRunnerReady))
-    Add-LongContextResult $(if($prewarmOk){'PASS'}else{'FAIL'}) 'Long-context model prewarm' ('transport='+[string]$prewarm.Transport+'; visibleMarker='+[string]$prewarmMarkerVisible+'; promptEval='+[string]$prewarmTelemetry.Tokens+'; runnerReady='+[string]$prewarmRunnerReady)
+    $prewarmDetail=@(
+        'transport='+[string]$prewarm.Transport
+        'turnSuccess='+[string][bool]$prewarm.Success
+        'classification='+[string]$prewarmClassification
+        'visibleMarker='+[string]$prewarmMarkerVisible
+        'promptEval='+[string]$prewarmTelemetry.Tokens
+        'promptTokenSource='+[string]$prewarmTelemetry.Source
+        'doneReason='+[string]$prewarmResponse.DoneReason
+        'evalCount='+[string]$prewarmResponse.EvalCount
+        'chunks='+[string]$prewarmResponse.StreamChunkCount
+        'visibleChars='+[string]$prewarmResponse.VisibleChars
+        'thinkingChunks='+[string]$prewarmResponse.ThinkingChunks
+        'runnerReady='+[string]$prewarmRunnerReady
+    ) -join '; '
+    Add-LongContextResult $(if($prewarmOk){'PASS'}else{'FAIL'}) 'Long-context model prewarm' $prewarmDetail
 
     $runnerContextOk=$prewarmRunnerReady
     Add-LongContextResult $(if($runnerContextOk){'PASS'}else{'FAIL'}) 'Active runner context after prewarm' ('active='+[string]$processor.Active+'; processor='+[string]$processor.Processor+'; context='+[string]$processor.ContextTokens+'; expected>='+[string]$release.PreferredContextTokens)

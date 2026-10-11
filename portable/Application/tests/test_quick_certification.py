@@ -14,10 +14,12 @@ def package_text(rel):
 def test_current_release_and_stable_quick_launcher():
     assert "StreetAdvisoryReleaseVersion = '25.9'" in text('lib/ReleaseProfile.ps1')
     q = text('RUN-STREET-QUICK-CERTIFICATION.ps1')
-    assert "expected 25.9" in q
+    assert "$release=[string]$releaseProfile.Version" in q
+    assert "$script:QuickHistoryDir=('v'+$release+'-quick-certification')" in q
     assert (CORE / 'RUN-STREET-QUICK-CERTIFICATION.bat').is_file()
     assert not (PACKAGE / 'RUN-STREET-QUICK-CERTIFICATION.bat').exists()
-    assert 'Control closure build: v25.9-F130 | quick harness: F128' in q
+    assert "$script:QuickControlBuild=('v'+$release+'-F130')" in q
+    assert "$script:QuickHistoryDir=('v'+$release+'-quick-certification')" in q
 
 def test_package_root_launcher_targets_real_core_controller_not_missing_root_ps1():
     # The installed portable root is intentionally operator-minimal; quick certification lives in Application.
@@ -494,7 +496,8 @@ def test_f114_portable_agent_certification_uses_fresh_sessions_exact_assistant_m
     assert 'function Test-StreetPortableCertificationRetryableFailure' in start
     assert 'function Invoke-StreetPortableCertificationAgentTurn' in start
     helper=start[start.index('function Invoke-StreetPortableCertificationAgentTurn'):start.index("Set-StreetPortableStartupPhase -Phase 'bootstrap'")]
-    assert '$maxAttempts=if($FocusedGatewayStreetCertification){1}else{2}' in helper
+    assert '$maxAttempts=2' in helper
+    assert 'Get-StreetFocusedRetestTimeoutSeconds' in helper
     assert "'--session-key',$sessionId" in helper
     assert "'--message-file',$promptPath" in helper
     assert "'--thinking','off'" in helper
@@ -528,8 +531,10 @@ def test_f115_active_gateway_config_obeys_owned_session_config_contract():
 def test_f119_overnight_reserve_validator_accepts_both_mode_budget():
     overnight=text('RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.ps1')
     assert '[ValidateRange(0,1440)][int]$FinalReserveMinutes=5' in overnight
-    assert "if($script:RequestedMode -eq 'Both'){return 210}" in overnight
-    assert "if($script:RequestedMode -eq 'Portable'){return 120}" in overnight
+    assert "if($script:RequestedMode -eq 'Both'){return 90}" in overnight
+    assert "if($script:RequestedMode -eq 'Portable'){return 75}" in overnight
+    assert "return 100" in overnight
+    assert '$script:PhaseDeadline=$endTime' in overnight
 
 
 def test_f119_production_cert_uses_bounded_explicit_utf8_tail_reader():
@@ -575,10 +580,11 @@ def test_f120_overnight_cycle_budget_uses_real_child_watchdog_ceilings_and_prote
     assert 'function Get-OvernightSoakCycleBudgetMinutes' in overnight
     for marker in ('$minutes+=120', '$minutes+=10  # runtime readiness', '$minutes+=10  # diagnostics', '$minutes+=45', '$minutes+=60', '$minutes+=30', '$minutes+=90'):
         assert marker in overnight
-    assert '$dietBlockEstimatedMinutes=105' in overnight
-    assert "if($script:RequestedMode -in @('Regular','Both')){$dietBlockEstimatedMinutes+=10}" in overnight
-    assert "if($script:RequestedMode -in @('Portable','Both')){$dietBlockEstimatedMinutes+=20}" in overnight
-    assert '-EstimatedMinutes $dietBlockEstimatedMinutes -FinalReserveMinutes (Get-OvernightFinalReserveMinutes)' in overnight
+    assert '$dietBlockEstimatedMinutes=Get-OvernightDietAndPostBudgetMinutes' in overnight
+    assert 'function Get-OvernightDietAndPostBudgetMinutes' in overnight
+    assert '$script:PhaseDeadline=$endTime.AddMinutes(-((Get-OvernightFirstSoakBudgetMinutes)+(Get-OvernightFinalReserveMinutes)))' in overnight
+    assert '-EstimatedMinutes ($dietBlockEstimatedMinutes+(Get-OvernightFirstSoakBudgetMinutes)) -FinalReserveMinutes (Get-OvernightFinalReserveMinutes)' in overnight
+    assert 'return [Math]::Min((Get-OvernightFirstSoakBudgetMinutes),$minutes)' in overnight
     soak_start=overnight.index('while($endTime -gt [datetime]::Now)')
     soak_end=overnight.index("if($script:RequestedMode -in @('Portable','Both')){", soak_start)
     soak=overnight[soak_start:soak_end]
@@ -724,7 +730,8 @@ def test_f127_release_identity_and_focused_production_token_are_current():
     start=text('tools/START-STREET-PORTABLE.ps1')
     prod=text('tools/TEST-STREET-PORTABLE-PRODUCTION-STARTUP.ps1')
     ephemeral=text('lib/PortableEphemeralOpenClaw.ps1')
-    assert 'Control closure build: v25.9-F130 | quick harness: F128' in q
+    assert "$script:QuickControlBuild=('v'+$release+'-F130')" in q
+    assert "$script:QuickHistoryDir=('v'+$release+'-quick-certification')" in q
     assert "$script:StreetPortableControlBuild='v25.9-F130'" in start
     assert "return 'v25.9-F130'" in ephemeral
     assert "-RequiredOutputToken 'PORTABLE_CONTROL_BUILD: v25.9-F130'" in prod

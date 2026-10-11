@@ -301,6 +301,21 @@ function ConvertTo-StreetAssistantTextNormalized {
     return $clean
 }
 
+# Certification requires the actual delivered assistant text, not the broader
+# user-facing normalizer (which can extract a marker from surrounding prose).
+# Strip ONLY recognized OpenClaw transport directives. Keep model punctuation,
+# thinking blocks, and extra prose as disqualifying output.
+function Test-StreetOpenClawCertificationMarkerExact {
+    param([Parameter(Mandatory=$true)]$Parsed,[Parameter(Mandatory=$true)][string]$Marker)
+    if($null -eq $Parsed -or -not[bool]$Parsed.ModelOk){return $false}
+    if($null -eq $Parsed.PSObject.Properties['AssistantTextRaw']){return $false}
+    $delivered=[string]$Parsed.AssistantTextRaw
+    $delivered=[regex]::Replace($delivered,'(?i)\[{1,2}\s*/?\s*(?:reply_to\s*:\s*[^\]\r\n]+|reply_to_current|audio_as_voice)\s*\]{1,2}','').Trim()
+    # MEDIA:<token> is OpenClaw's entire bare-token delivery frame, not prose.
+    if($delivered -match '^(?i:MEDIA)\s*:\s*([A-Za-z0-9_]+)$'){$delivered=[string]$Matches[1]}
+    return ($delivered -ceq $Marker)
+}
+
 function Get-StreetIntegerValue {
     param($Value)
     $number=0
@@ -392,6 +407,7 @@ function ConvertFrom-StreetOpenClawAgentJson {
     # the visible answer in OpenClaw reply-routing framing and single-token control
     # replies may carry terminal punctuation. Consumers of AssistantText (including
     # the read-only certification launcher exact-match contract) must see clean text.
+    $assistantLiteral=$assistant
     $assistant=ConvertTo-StreetAssistantTextNormalized -Text $assistant
 
     $envelopeStatus=''
@@ -469,6 +485,7 @@ function ConvertFrom-StreetOpenClawAgentJson {
         ModelOk=$ok
         SilentReply=$silentReply
         AssistantText=$assistant
+        AssistantTextRaw=$assistantLiteral
         AssistantSource=$assistantSource
         PayloadCount=$payloadCount
         Parsed=($null -ne $json)

@@ -8,6 +8,9 @@ param(
 $ErrorActionPreference='Stop'
 $PackRoot=$PSScriptRoot
 $PortableStartupSession=(-not [string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_PORTABLE_SESSION))
+# A prior dashboard's quit request must not terminate a new portable first-menu proof.
+# Fresh quit requests still apply and cannot be silently certified as successful startup.
+$DashboardQuitFreshnessUtc=if($PortableStartupSession){[DateTime]::UtcNow}else{[DateTime]::MinValue}
 $PortableContextReady=($PortableStartupSession -and ([string]$env:STREET_ADVISORY_PORTABLE_CONTEXT_READY -eq '1'))
 if($PortableStartupSession){Write-Host 'Portable dashboard startup: loading dashboard components...' -ForegroundColor Cyan}
 $sourceValidationPath=Join-Path $PackRoot 'lib\SourceValidation.ps1'
@@ -1090,7 +1093,10 @@ function Show-Menu {
 if($PortableStartupSession){Write-Host 'Portable dashboard startup: initialization complete; rendering dashboard.' -ForegroundColor Green}
 $PortableFirstMenuReadyPending=$PortableStartupSession
 while($true){
-    if(Test-StreetDashboardQuitRequested){Clear-StreetDashboardQuitRequest;break}
+    if(Test-StreetDashboardQuitRequested -NotBeforeUtc $DashboardQuitFreshnessUtc){
+        if($PortableFirstMenuReadyPending){throw 'DASHBOARD_FIRST_MENU_QUIT_BEFORE_READY: a current or malformed dashboard quit request prevented the portable first-menu handshake.'}
+        Clear-StreetDashboardQuitRequest;break
+    }
     Show-Menu
     if($PortableFirstMenuReadyPending){
         $readyFile=[string]$env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_FILE

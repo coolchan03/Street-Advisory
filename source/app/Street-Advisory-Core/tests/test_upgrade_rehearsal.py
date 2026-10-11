@@ -88,6 +88,11 @@ class UpgradeCertificationGuards(unittest.TestCase):
         self.assertNotIn('Get-Content -LiteralPath $r -Raw', focused)
         self.assertNotIn('notepad.exe', focused.lower())
 
+    def test_both_portable_verifiers_are_noninteractive(self):
+        # Both the initial and relocated scratch verifiers run under unattended certification.
+        for root_var in ('$PortableRoot', '$relocatedPortable'):
+            self.assertIn("-Arguments @('-Root'," + root_var + ",'-NoPause')", self.text)
+
     def test_powershell_51_list_safety_and_cleanup(self):
         for bad in ('differences=@($diff)','results=@($script:Results)','foreach($row in @($script:Results))'):
             self.assertNotIn(bad, self.text)

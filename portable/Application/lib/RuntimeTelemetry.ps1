@@ -687,6 +687,25 @@ function Test-StreetOllamaTopologySafeForNewTurn {
     return $true
 }
 
+# A freshly launched server may answer /api/ps before CIM can prove the
+# "ollama serve" command line. Accept this narrow race only when Get-Process
+# independently sees exactly the SAME bound PID and startup instant. A healthy
+# API alone never confers server identity or authority to stop a process.
+function Test-StreetOllamaRecoveredServerReady {
+    param([Parameter(Mandatory=$true)]$Topology,[bool]$ApiHealthy=$false,$Recovery=$null)
+    if(-not $ApiHealthy -or -not(Test-StreetOllamaTopologySafeForNewTurn -Topology $Topology -ApiHealthy $true)){return $false}
+    if([int]$Topology.ServerCount -eq 1){return $true}
+    if([int]$Topology.ServerCount -ne 0 -or $null -eq $Recovery -or -not[bool]$Recovery.Started){return $false}
+    $boundPid=0
+    try{$boundPid=[int]$Recovery.ServerProcessId}catch{return $false}
+    $boundStartUtc=[string]$Recovery.ServerStartUtc
+    if($boundPid -le 0 -or [string]::IsNullOrWhiteSpace($boundStartUtc)){return $false}
+    $identity=Get-StreetProcessIdentity -ProcessId $boundPid -ExpectedStartUtc $boundStartUtc
+    if(-not[bool]$identity.Alive -or -not[bool]$identity.MatchesExpected){return $false}
+    $nativeRows=@(Get-StreetOllamaNamedProcessFallback)
+    return ($nativeRows.Count -eq 1 -and [int]$nativeRows[0].ProcessId -eq $boundPid -and [string]$nativeRows[0].Name -match '(?i)^ollama$')
+}
+
 function Get-StreetOllamaTopologyAssessment {
     param([Parameter(Mandatory=$true)]$Topology,[bool]$ApiHealthy=$false)
     $safe=Test-StreetOllamaTopologySafeForNewTurn -Topology $Topology -ApiHealthy $ApiHealthy
@@ -1098,6 +1117,7 @@ function Write-StreetDashboardQuitRequest {
 }
 
 function Test-StreetDashboardQuitRequested {
+    param([datetime]$NotBeforeUtc=[datetime]::MinValue)
     $path=Get-StreetDashboardQuitRequestPath
     if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return $false}
     try{
@@ -1107,6 +1127,11 @@ function Test-StreetDashboardQuitRequested {
         if(-not[DateTime]::TryParse([string]$record.requestedAtUtc,[ref]$requested)){throw 'requestedAtUtc is invalid.'}
         $requestingPid=0
         if(-not[int]::TryParse([string]$record.requestingPid,[ref]$requestingPid) -or $requestingPid -lt 1){throw 'requestingPid is invalid.'}
+        if($NotBeforeUtc -ne [datetime]::MinValue){
+            $requestInstant=[datetimeoffset]::MinValue
+            if(-not[datetimeoffset]::TryParse([string]$record.requestedAtUtc,[ref]$requestInstant)){throw 'requestedAtUtc is invalid.'}
+            if($requestInstant.UtcDateTime -lt $NotBeforeUtc.ToUniversalTime()){return $false}
+        }
         return $true
     }catch{
         # F75: a present-but-corrupt quit record must not be treated as "no quit".
@@ -2436,12 +2461,13 @@ function Repair-StreetOllamaService {
         if([System.IO.Path]::GetExtension($source) -ieq '.ps1'){
             $arg='-NoProfile -ExecutionPolicy Bypass -File "'+($source -replace '"','\"')+'" serve'
             $ollamaWorkingDirectory=Get-StreetOllamaNeutralWorkingDirectory
-            [void](Start-StreetDetachedPowerShellFile -ScriptPath $source -Arguments @('serve') -WorkingDirectory $ollamaWorkingDirectory -Hidden)
+            $startedServer=Start-StreetDetachedPowerShellFile -ScriptPath $source -Arguments @('serve') -WorkingDirectory $ollamaWorkingDirectory -Hidden
         }else{
             $ollamaWorkingDirectory=Get-StreetOllamaNeutralWorkingDirectory
-            [void](Start-StreetDetachedProcess -FilePath $source -ArgumentList @('serve') -WorkingDirectory $ollamaWorkingDirectory -Hidden)
+            $startedServer=Start-StreetDetachedProcess -FilePath $source -ArgumentList @('serve') -WorkingDirectory $ollamaWorkingDirectory -Hidden
         }
     }catch{return [pscustomobject]@{Success=$false;Started=$false;Detail=('Could not start ollama serve: '+$_.Exception.Message);OrphansCleaned=$orphanCleanup.Count}}
+    $boundRecovery=[pscustomobject]@{Started=$true;ServerProcessId=[int]$startedServer.Pid;ServerStartUtc=[string]$startedServer.ProcessStartUtc}
 
     $deadline=(Get-Date).AddSeconds([Math]::Max(5,$WaitSeconds))
     do{
@@ -2450,16 +2476,22 @@ function Repair-StreetOllamaService {
         $after=Get-StreetOllamaProcessTopology
         $afterSupervisorRepair=Invoke-StreetOllamaDesktopSupervisorRaceRepairIfNeeded -Topology $after -WaitSeconds 4
         if([bool]$afterSupervisorRepair.Success){$after=$afterSupervisorRepair.After}
-        if($health.Success -and $after.ServerCount -eq 1 -and (Test-StreetOllamaProcessTopologySafe -Topology $after)){
+        if(Test-StreetOllamaRecoveredServerReady -Topology $after -ApiHealthy ([bool]$health.Success) -Recovery $boundRecovery){
             $raceDetail=if([bool]$afterSupervisorRepair.Success){' '+[string]$afterSupervisorRepair.Detail}else{''}
-            try{[void](Write-StreetOllamaServerProvenance -ServerProcessId ([int]$after.Servers[0].ProcessId))}catch{}
-            return [pscustomobject]@{Success=$true;Started=$true;Detail=('Ollama API recovered; health probe '+[string]$health.LatencyMs+' ms; '+(Get-StreetOllamaTopologySummary -Topology $after)+'. GPU-enabled Street Advisory server environment recorded.'+$raceDetail);OrphansCleaned=$orphanCleanup.Count}
+            $serverPid=if($after.ServerCount -eq 1){[int]$after.Servers[0].ProcessId}else{[int]$boundRecovery.ServerProcessId}
+            $recoveryMode=if($after.ServerCount -eq 1){'PROVEN_CIM_SERVER'}else{'API_HEALTHY_EXACT_LAUNCHED_PID'}
+            try{[void](Write-StreetOllamaServerProvenance -ServerProcessId $serverPid)}catch{}
+            return [pscustomobject]@{Success=$true;Started=$true;ServerProcessId=$serverPid;ServerStartUtc=[string]$boundRecovery.ServerStartUtc;RecoveryMode=$recoveryMode;Detail=('Ollama API recovered; health probe '+[string]$health.LatencyMs+' ms; recoveryMode='+$recoveryMode+'; '+(Get-StreetOllamaTopologySummary -Topology $after)+'. GPU-enabled Street Advisory server environment recorded.'+$raceDetail);OrphansCleaned=$orphanCleanup.Count}
         }
         if(-not(Test-StreetOllamaProcessTopologySafe -Topology $after)){
             return [pscustomobject]@{Success=$false;Started=$true;Detail=('Automatic start produced an unsafe Ollama topology: '+(Get-StreetOllamaTopologySummary -Topology $after)+'. Use explicit Ollama recovery.');OrphansCleaned=$orphanCleanup.Count}
         }
     }while((Get-Date) -lt $deadline)
-    return [pscustomobject]@{Success=$false;Started=$true;Detail='ollama serve was launched, but the local API did not recover before the watchdog deadline.';OrphansCleaned=$orphanCleanup.Count}
+    # Differentiate an unavailable API from a responding API whose owned-server topology cannot be proven.
+    $finalApiHealthy=[bool]$health.Success
+    $finalTopology=Get-StreetOllamaTopologySummary -Topology $after
+    $timeoutDetail=if($finalApiHealthy){'ollama serve was launched and its API responded, but a safe single-server topology was not confirmed before the watchdog deadline.'}else{'ollama serve was launched, but the local API did not recover before the watchdog deadline.'}
+    return [pscustomobject]@{Success=$false;Started=$true;Detail=($timeoutDetail+' finalApiHealthy='+[string]$finalApiHealthy+'; '+$finalTopology);OrphansCleaned=$orphanCleanup.Count}
     }finally{
         if($ownsRepairMutex -and $null -ne $repairMutex){try{$repairMutex.ReleaseMutex()}catch{}}
         if($null -ne $repairMutex){try{$repairMutex.Dispose()}catch{}}
@@ -2705,7 +2737,8 @@ function Reset-StreetOllamaService {
 
     $repair=Repair-StreetOllamaService -WaitSeconds $WaitSeconds -RepairMutexAlreadyHeld
     $after=Get-StreetOllamaProcessTopology
-    $success=([bool]$repair.Success -and $after.ServerCount -eq 1 -and $after.DesktopSupervisorCount -eq 0 -and (Test-StreetOllamaProcessTopologySafe -Topology $after))
+    $afterApi=Test-StreetOllamaApiHealth -TimeoutSeconds 2
+    $success=([bool]$repair.Success -and $after.DesktopSupervisorCount -eq 0 -and (Test-StreetOllamaRecoveredServerReady -Topology $after -ApiHealthy ([bool]$afterApi.Success) -Recovery $repair))
     $gpuVerification=$null
     if($success -and $VerifyGpu50K){
         $gpuVerification=Invoke-StreetOllamaGpuPrewarmVerification -Model $(if($null -ne $releaseProfile){[string]$releaseProfile.OllamaRuntimeTag}else{'deepseek:latest'}) -ContextTokens $(if($null -ne $releaseProfile){[int]$releaseProfile.PreferredContextTokens}else{50000})
@@ -2966,7 +2999,7 @@ function Invoke-StreetDirectOllamaControllerCaptureMonitored {
                 $recovered=$true
                 $health=Test-StreetOllamaApiHealth -TimeoutSeconds $apiTimeout
                 $topology=Get-StreetOllamaProcessTopology
-                if(-not [bool]$health.Success -or $topology.ServerCount -ne 1 -or -not(Test-StreetOllamaProcessTopologySafe -Topology $topology)){
+                if(-not(Test-StreetOllamaRecoveredServerReady -Topology $topology -ApiHealthy ([bool]$health.Success) -Recovery $repair)){
                     $msg='Recovered Ollama did not settle to one safe responsive server before the direct controller turn.'
                     Complete-StreetRuntimeOperation -Operation $operation -Status FAIL -Detail $msg
                     return [pscustomobject]@{Success=$false;ExitCode=124;Output=$msg;Response=$null;WatchdogAborted=$true;WatchdogReason=$msg;Cancelled=$false;ControlAction='';DiagnosticPath='';OllamaRecoveryAttempted=$true;OllamaRecovered=$false;DirectController=$true;RunId=[string]$operation.RunId}
@@ -3248,7 +3281,8 @@ function Invoke-StreetOpenClawCaptureMonitored {
                 $postRepairTopology=Get-StreetOllamaProcessTopology
                 $postRepairSupervisor=Invoke-StreetOllamaDesktopSupervisorRaceRepairIfNeeded -Topology $postRepairTopology -WaitSeconds 4
                 if([bool]$postRepairSupervisor.Success){$postRepairTopology=$postRepairSupervisor.After}
-                if($postRepairTopology.ServerCount -ne 1 -or -not(Test-StreetOllamaProcessTopologySafe -Topology $postRepairTopology)){
+                $postRepairHealth=Test-StreetOllamaApiHealth -TimeoutSeconds $ollamaApiTimeout
+                if(-not(Test-StreetOllamaRecoveredServerReady -Topology $postRepairTopology -ApiHealthy ([bool]$postRepairHealth.Success) -Recovery $repair)){
                     $msg='Ollama recovery did not settle to a safe single-server topology before OpenClaw launch: '+(Get-StreetOllamaTopologySummary -Topology $postRepairTopology)+'. Use [O] Recover Ollama.'
                     Update-StreetRuntimeOperation -Operation $operation -OllamaStatus 'FAILED' -WatchdogAction $msg -Detail $msg -Progress
                     Complete-StreetRuntimeOperation -Operation $operation -Status FAIL -Detail $msg

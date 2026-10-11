@@ -1026,6 +1026,9 @@ function Get-StreetPythonCommand {
 function Get-StreetBoundOpenClawExecutablePath {
     $portable=[string]$env:STREET_ADVISORY_PORTABLE_OPENCLAW_PATH
     if(-not[string]::IsNullOrWhiteSpace($portable) -and (Test-Path -LiteralPath $portable -PathType Leaf)){return [IO.Path]::GetFullPath($portable)}
+    $bundleRoot=Split-Path -Parent $PackRoot
+    $bundled=Join-Path $bundleRoot 'Runtime\OpenClaw\openclaw.cmd'
+    if(Test-Path -LiteralPath $bundled -PathType Leaf){return [IO.Path]::GetFullPath($bundled)}
     $command=Get-Command openclaw -CommandType Application,ExternalScript -ErrorAction SilentlyContinue|Select-Object -First 1
     if($null -eq $command){return ''}
     $path=if($null -ne $command.PSObject.Properties['Path'] -and -not[string]::IsNullOrWhiteSpace([string]$command.Path)){[string]$command.Path}else{[string]$command.Source}

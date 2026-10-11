@@ -117,8 +117,18 @@ function Invoke-StreetSearXNGSearchCapture {
         $c=$owned.Context;$encoded=[Uri]::EscapeDataString($Query)
         $uri='http://127.0.0.1:'+$c.Port+'/search?q='+$encoded+'&format=json'
         $normalized=$null
+        $responseDiagnostic='no successful JSON response'
         for($searchAttempt=1;$searchAttempt -le 2;$searchAttempt++){
             $response=Invoke-RestMethod -Uri $uri -Method Get -TimeoutSec $TimeoutSeconds -ErrorAction Stop
+            $rawCount=if($null -eq $response.results){0}else{@($response.results).Count}
+            $engineFailures=New-Object 'System.Collections.Generic.List[string]'
+            if($null -ne $response -and $null -ne $response.PSObject.Properties['unresponsive_engines']){
+                foreach($engineRow in @($response.unresponsive_engines | Select-Object -First 8)){
+                    $parts=@($engineRow | ForEach-Object{([string]$_).Trim()} | Where-Object{$_})
+                    if($parts.Count -gt 0){$engineFailures.Add(($parts -join ':'))}
+                }
+            }
+            $responseDiagnostic='attempt='+$searchAttempt+'; rawResultCount='+$rawCount+'; unresponsiveEngines='+$(if($engineFailures.Count -gt 0){$engineFailures -join ','}else{'none reported'})
             $normalized=New-Object 'System.Collections.Generic.List[object]'
             foreach($item in @($response.results)){
                 if($normalized.Count -ge $MaximumResults){break}
@@ -131,7 +141,7 @@ function Invoke-StreetSearXNGSearchCapture {
             if($normalized.Count -gt 0){break}
             if($searchAttempt -lt 2){Start-Sleep -Milliseconds 750}
         }
-        if($null -eq $normalized -or $normalized.Count -lt 1){throw 'SEARXNG_NO_RESULTS: SearXNG returned no usable URL results after one bounded retry.'}
+        if($null -eq $normalized -or $normalized.Count -lt 1){throw ('SEARXNG_NO_RESULTS: SearXNG returned no usable URL results after one bounded retry; '+$responseDiagnostic)}
         $envelope=[pscustomobject][ordered]@{ok=$true;provider='searxng-local';outputs=@($normalized.ToArray());query=$Query;resultCount=$normalized.Count;elapsedMs=[int]$clock.ElapsedMilliseconds}
         return [pscustomobject]@{Success=$true;ExitCode=0;Output=($envelope|ConvertTo-Json -Depth 10 -Compress);Elapsed=$clock.Elapsed}
     }catch{

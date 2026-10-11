@@ -588,8 +588,9 @@ function Write-OvernightCurrentSummary {
     $warningBearing=@($stageRows|Where-Object{[int]$_.warnCount -gt 0 -or [string]$_.status -eq 'WARN'})
     $skipped=@($stageRows|Where-Object{[string]$_.status -eq 'SKIP'})
     $updated=(Get-Date).ToString('o')
+    $currentStatus=if([string]$script:State.status -eq 'COMPLETE'){'COMPLETE'}else{'RUNNING'}
     $json=[pscustomobject]@{
-        schemaVersion=1;releaseVersion=$ReleaseVersion;runId=[string]$script:State.runId;requestedMode=$script:RequestedMode;portableRoot=$script:PortableRoot;portableInstanceId=$script:PortableInstanceId;status='RUNNING';updatedAt=$updated
+        schemaVersion=1;releaseVersion=$ReleaseVersion;runId=[string]$script:State.runId;requestedMode=$script:RequestedMode;portableRoot=$script:PortableRoot;portableInstanceId=$script:PortableInstanceId;status=$currentStatus;finalStatus=[string]$script:State.finalStatus;updatedAt=$updated
         requestedHours=[double]$script:State.hours;startedAt=[string]$script:State.startedAt;targetEndTime=[string]$script:State.endTime
         stageCount=$stageRows.Count;failedStageCount=$failed.Count;warningStageCount=$warningBearing.Count;skippedStageCount=$skipped.Count
         soakCycleCount=[int]$script:State.soakCycleCount;lastStage=[string]$script:LastStage;containmentQuarantine=$script:State.containmentQuarantine;portableIdentityRebindCount=[int]$script:State.portableIdentityRebindCount;stages=@($stageRows);soakCycles=@($script:State.soakCycles)
@@ -597,7 +598,7 @@ function Write-OvernightCurrentSummary {
     $jsonPath=Join-Path $script:RunRoot 'CURRENT-SUMMARY.json';Write-StreetJsonAtomic -Path $jsonPath -Object $json -Depth 20
     $lines=New-Object 'System.Collections.Generic.List[string]'
     $lines.Add('STREET ADVISORY v'+$ReleaseVersion+' OVERNIGHT CERTIFICATION - CURRENT')
-    $lines.Add(('='*88));$lines.Add('Status: RUNNING');$lines.Add('Updated: '+$updated);$lines.Add('Run: '+[string]$script:State.runId);$lines.Add('Last stage: '+[string]$script:LastStage);$lines.Add('Soak cycles completed: '+[string]$script:State.soakCycleCount);$lines.Add('Stages so far: '+[string]$stageRows.Count+' | failed='+[string]$failed.Count+' | warning-bearing='+[string]$warningBearing.Count+' | skipped='+[string]$skipped.Count);$lines.Add('')
+    $lines.Add(('='*88));$lines.Add('Status: '+$currentStatus);if($currentStatus -eq 'COMPLETE'){$lines.Add('Final verdict: '+[string]$script:State.finalStatus)};$lines.Add('Updated: '+$updated);$lines.Add('Run: '+[string]$script:State.runId);$lines.Add('Last stage: '+[string]$script:LastStage);$lines.Add('Soak cycles completed: '+[string]$script:State.soakCycleCount);$lines.Add('Stages so far: '+[string]$stageRows.Count+' | failed='+[string]$failed.Count+' | warning-bearing='+[string]$warningBearing.Count+' | skipped='+[string]$skipped.Count);$lines.Add('')
     if($failed.Count -gt 0){
         $lines.Add('FAILURES SO FAR')
         foreach($row in $failed){
@@ -770,6 +771,21 @@ function Invoke-OvernightChildStageCore {
     if(-not $freshSafety -and -not $SoakStage -and @($script:State.completedStages) -contains $StageName){
         $saved=Read-StageResult -Name $StageName
         if($null -ne $saved -and $saved.status -in @('PASS','WARN') -and -not[string]::IsNullOrWhiteSpace([string]$fingerprint) -and (Test-StreetReusableCertificationResult -Result $saved -Fingerprint $fingerprint)){Write-OvernightLine INFO ('Resume: '+$StageName+' already completed as '+[string]$saved.status+'.');return $saved}
+    }
+    # Bound every child to its phase's absolute deadline. A legacy outer watchdog
+    # is an upper limit, not permission to consume time reserved for Diet, the
+    # first soak, and final certification. Exhaustion is explicit failing coverage.
+    $phaseDeadline=[datetime]$script:PhaseDeadline
+    if($phaseDeadline -gt [datetime]::MinValue){
+        $availableSeconds=($phaseDeadline-(Get-Date)).TotalSeconds
+        if($availableSeconds -lt 60){
+            return (Add-OvernightSkippedStage -StageName $StageName -Reason ('DEADLINE_BUDGET: phase deadline '+$phaseDeadline.ToString('o')+' was reached before required stage start.') -ClassificationReason 'DEADLINE_BUDGET')
+        }
+        $phaseCapMinutes=[int][Math]::Floor($availableSeconds/60)
+        if($phaseCapMinutes -lt $TimeoutMinutes){
+            Write-OvernightLine WARN ($StageName+' outer watchdog capped from '+[string]$TimeoutMinutes+'m to '+[string]$phaseCapMinutes+'m by protected phase deadline '+$phaseDeadline.ToString('o')+'. A timeout will remain FAIL evidence.')
+            $TimeoutMinutes=$phaseCapMinutes
+        }
     }
     $scriptPath=Join-Path $PackRoot $ScriptRelativePath
     $start=Get-Date
@@ -1532,6 +1548,7 @@ function Write-OvernightFinalSummary {
     if(-not $completionGate.Allowed){$finalStatus='FAIL';$script:State.finalStatus='FAIL';$summaryJson.finalStatus='FAIL'}
     $summaryJson|Add-Member -NotePropertyName completionEvidence -NotePropertyValue $completionGate.Reason
     Save-OvernightState
+    try{Write-OvernightCurrentSummary}catch{Write-OvernightLine WARN ('Final current-summary refresh failed: '+$_.Exception.Message)}
     Write-StreetUtf8NoBom -Path (Join-Path ([IO.Path]::GetTempPath()) 'Street-overnight-report-path.txt') -Text (Join-Path $script:RunRoot 'SUMMARY.txt')
     $jsonPath=Join-Path $script:RunRoot 'SUMMARY.json';Write-StreetJsonAtomic -Path $jsonPath -Object $summaryJson -Depth 20
     $lines=New-Object 'System.Collections.Generic.List[string]'
@@ -1693,6 +1710,14 @@ if($script:RequestedMode -in @('Portable','Both')){
     try{Initialize-OvernightPortableIdentity}catch{}
 }
 Initialize-OvernightRun
+# Time-box phases rather than adding all unrelated child watchdog maxima.
+# Every child obeys the current phase deadline below; running out of its
+# allocation produces explicit FAIL/SKIP evidence, never a synthetic PASS.
+$script:DietPhaseBudgetMinutes=if($script:RequestedMode -eq 'Both'){135}elseif($script:RequestedMode -eq 'Portable'){125}else{115}
+$script:FirstSoakPhaseBudgetMinutes=100
+$script:FinalPhaseBudgetMinutes=if($script:RequestedMode -eq 'Both'){90}elseif($script:RequestedMode -eq 'Portable'){75}else{60}
+$script:PhaseDeadline=([datetime]$script:State.endTime).AddMinutes(-($script:DietPhaseBudgetMinutes+$script:FirstSoakPhaseBudgetMinutes+$script:FinalPhaseBudgetMinutes))
+Write-OvernightLine INFO ('PHASE-BUDGET: initial deadline='+$script:PhaseDeadline.ToString('o')+'; protected Diet/post='+[string]$script:DietPhaseBudgetMinutes+'m; first soak='+[string]$script:FirstSoakPhaseBudgetMinutes+'m; finals='+[string]$script:FinalPhaseBudgetMinutes+'m. Child overruns fail; no coverage may be fabricated.')
 if($script:RequestedMode -in @('Portable','Both')){
     $prepBudgetMinutes=[int][math]::Max(10,[math]::Min(180,[math]::Floor(([double]$Hours*60.0)*0.375)))
     $prepArguments=@('-NoPause','-MaxMinutes',[string]$prepBudgetMinutes)
@@ -1821,13 +1846,28 @@ if($IncludePiPreview){[void](Invoke-OvernightChildStage -StageName '09P-PI-READ-
 
 
 function Get-OvernightFinalReserveMinutes {
-    # Reserve the bounded ceilings of every mandatory final lane plus a small
-    # package/report margin. Portable finalization can consume up to 60+45
-    # minutes; Regular can consume 10+45+10+10. Both must accommodate both
-    # sets without allowing Diet or any soak cycle to consume their wall-clock budget.
-    if($script:RequestedMode -eq 'Both'){return 210}
-    if($script:RequestedMode -eq 'Portable'){return 120}
-    return 90
+    # The final phase has an absolute deadline enforced by the common child-stage
+    # watchdog below. These are dedicated wall-clock allocations, NOT claims that
+    # the sum of every individual stage timeout is under this budget. A stage that
+    # overruns its allocation fails; it must never be silently counted as covered.
+    if($script:RequestedMode -eq 'Both'){return 90}
+    if($script:RequestedMode -eq 'Portable'){return 75}
+    return 60
+}
+
+function Get-OvernightFirstSoakBudgetMinutes {
+    # A protected first-cycle wall-clock window. Individual soak children retain
+    # their native test obligations but are capped by the shared phase deadline.
+    # The previous 235m sum of independent watchdog ceilings made an 8h Both
+    # certification mathematically impossible before initial tests even started.
+    return 100
+}
+
+function Get-OvernightDietAndPostBudgetMinutes {
+    $minutes=105
+    if($script:RequestedMode -in @('Regular','Both')){$minutes+=10}
+    if($script:RequestedMode -in @('Portable','Both')){$minutes+=20}
+    return $minutes
 }
 
 function Get-OvernightSoakCycleBudgetMinutes {
@@ -1837,9 +1877,10 @@ function Get-OvernightSoakCycleBudgetMinutes {
         [Parameter(Mandatory=$true)][bool]$PortableSoakEligible,
         [Parameter(Mandatory=$true)][bool]$PortableProductionRepeatDue
     )
-    # Use the actual child watchdog ceilings, not optimistic historical averages.
-    # If a cycle starts, every stage due in that cycle must be able to consume its
-    # full bounded timeout without stealing the protected final-certification reserve.
+    # Child watchdog ceilings remain independent failure bounds. Admission now
+    # uses a protected 100-minute PHASE allocation for each cycle, and the shared
+    # child launcher enforces the phase deadline so no child can steal the final
+    # certification window. A phase timeout is FAIL, never reduced coverage PASS.
     $minutes=5 # controller/snapshot bookkeeping margin
     if($RegularSoakEligible){
         $minutes+=120 # live self-test
@@ -1855,17 +1896,18 @@ function Get-OvernightSoakCycleBudgetMinutes {
         if($PortableProductionRepeatDue){$minutes+=60}
         $minutes+=30 # portable checkpoint after any production restart
     }
-    return [Math]::Min(1440,$minutes)
+    return [Math]::Min((Get-OvernightFirstSoakBudgetMinutes),$minutes)
 }
 
 # F105: "Super Comprehensive" now executes the real Diet controller rather than
 # relying only on Diet source/regression tests. The Diet run has its own hard 1.5h
 # budget and remains supervised by the same owned-process/quarantine controller.
 $dietStageName='09D-DIET-COMPREHENSIVE'
-$dietBlockEstimatedMinutes=105
-if($script:RequestedMode -in @('Regular','Both')){$dietBlockEstimatedMinutes+=10}
-if($script:RequestedMode -in @('Portable','Both')){$dietBlockEstimatedMinutes+=20}
-$dietBlockAdmitted=Test-OvernightStageFitsBeforeDeadline -EndTime $endTime -EstimatedMinutes $dietBlockEstimatedMinutes -FinalReserveMinutes (Get-OvernightFinalReserveMinutes)
+$dietBlockEstimatedMinutes=Get-OvernightDietAndPostBudgetMinutes
+$script:PhaseDeadline=$endTime.AddMinutes(-((Get-OvernightFirstSoakBudgetMinutes)+(Get-OvernightFinalReserveMinutes)))
+# Reserve the first real soak BEFORE Diet admission; Diet must not be allowed
+# to pass while silently exhausting all soak coverage in an eight-hour run.
+$dietBlockAdmitted=Test-OvernightStageFitsBeforeDeadline -EndTime $endTime -EstimatedMinutes ($dietBlockEstimatedMinutes+(Get-OvernightFirstSoakBudgetMinutes)) -FinalReserveMinutes (Get-OvernightFinalReserveMinutes)
 if($dietBlockAdmitted){
     $dietArguments=@('-Hours','1.5','-Mode',$script:RequestedMode,'-WaitForIdleMinutes','2','-NoPause')
     if($script:RequestedMode -in @('Portable','Both') -and -not[string]::IsNullOrWhiteSpace($script:PortableRoot)){$dietArguments+=@('-PortableRoot',$script:PortableRoot)}
@@ -1877,7 +1919,7 @@ if($dietBlockAdmitted){
         [void](Invoke-OvernightChildStage -StageName '09F-POST-DIET-PORTABLE-CHECKPOINT' -ScriptRelativePath 'tools/TEST-STREET-PORTABLE-OVERNIGHT.ps1' -Arguments @('-Phase','Soak','-PortableRoot',$script:PortableRoot,'-NoPause') -TimeoutMinutes 20)
     }
 }else{
-    [void](Add-OvernightSkippedStage -StageName $dietStageName -Reason ('DEADLINE_BUDGET: fewer than '+[string]$dietBlockEstimatedMinutes+' minutes for the complete Diet/post-Diet block plus the protected final-certification reserve. A Super Comprehensive PASS requires the Diet controller to execute.') -ClassificationReason 'DEADLINE_BUDGET')
+    [void](Add-OvernightSkippedStage -StageName $dietStageName -Reason ('DEADLINE_BUDGET: remaining window cannot fit Diet/post-Diet '+[string]$dietBlockEstimatedMinutes+'m plus protected first-soak '+[string](Get-OvernightFirstSoakBudgetMinutes)+'m and final-certification '+[string](Get-OvernightFinalReserveMinutes)+'m. A Super Comprehensive PASS requires real Diet and soak coverage.') -ClassificationReason 'DEADLINE_BUDGET')
     if($script:RequestedMode -in @('Regular','Both')){
         [void](Add-OvernightSkippedStage -StageName '09E-POST-DIET-RUNTIME-READINESS' -Reason 'BLOCKED_UPSTREAM: Diet block was not admitted without consuming protected final-certification time.' -ClassificationReason 'DEADLINE_BUDGET')
     }
@@ -1887,8 +1929,13 @@ if($dietBlockAdmitted){
 }
 
 
-# Deadline admission happens at the complete-cycle boundary. If the full due cycle cannot
-# fit beside the protected final reserve, that optional soak repetition is omitted rather than recorded as a certification SKIP.
+# Diet/post-Diet has ended. Protect a dedicated final window; every actual
+# soak child is capped against this absolute deadline by the shared launcher.
+$script:PhaseDeadline=$endTime.AddMinutes(-(Get-OvernightFinalReserveMinutes))
+
+# Deadline admission happens at the complete-cycle boundary. If a cycle cannot
+# fit its protected phase allocation, omit the optional repetition; the mandatory
+# first cycle remains required for clean certification.
 $minimumSoakCycleIntervalMinutes=10
 $nextCycleNotBefore=[datetime]::MinValue
 
@@ -1958,6 +2005,9 @@ while($endTime -gt [datetime]::Now){
     $nextCycleNotBefore=$cycleStart.AddMinutes($minimumSoakCycleIntervalMinutes)
 }
 
+# Final-phase children may use only the remaining requested window. This is
+# a real wall-clock cap; a timeout or omitted mandatory stage fails certification.
+$script:PhaseDeadline=$endTime
 if($script:RequestedMode -in @('Portable','Both')){
     $portableIdentityStage=Read-StageResult -Name '10Z-PORTABLE-IDENTITY-ADMISSION'
     if($null -ne $portableIdentityStage -and [string]$portableIdentityStage.status -in @('PASS','WARN')){

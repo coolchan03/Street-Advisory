@@ -1036,7 +1036,11 @@ function Test-StreetPortableDashboardReadyHandshake {
     if([int]$record.schemaVersion -ne 1){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: unsupported ready-record schema.'}
     if([string]$record.nonce -cne $Nonce){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: nonce mismatch; refusing stale dashboard readiness evidence.'}
     if([int]$record.processId -ne $ProcessId){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: PID mismatch; refusing readiness from another process.'}
-    if(-not[string]::IsNullOrWhiteSpace($ProcessStartUtc) -and [string]$record.processStartUtc -cne $ProcessStartUtc){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: process-start identity mismatch.'}
+    if(-not[string]::IsNullOrWhiteSpace($ProcessStartUtc)){
+        $expectedStart=[datetime]::MinValue;$actualStart=[datetime]::MinValue
+        if(-not[datetime]::TryParse($ProcessStartUtc,[ref]$expectedStart) -or -not[datetime]::TryParse([string]$record.processStartUtc,[ref]$actualStart)){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: process-start identity is not a valid timestamp.'}
+        if([math]::Abs(($actualStart.ToUniversalTime()-$expectedStart.ToUniversalTime()).TotalSeconds) -gt 2){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: process-start identity mismatch.'}
+    }
     $created=[datetime]::MinValue
     if(-not[datetime]::TryParse([string]$record.createdAtUtc,[ref]$created)){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: createdAtUtc is invalid.'}
     if(([datetime]::UtcNow-$created.ToUniversalTime()).TotalMinutes -gt 10){throw 'DASHBOARD_READY_HANDSHAKE_INVALID: ready record is stale.'}
