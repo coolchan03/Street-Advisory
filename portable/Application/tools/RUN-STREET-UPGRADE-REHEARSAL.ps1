@@ -234,6 +234,21 @@ function Get-CertJsonFile {
 
 function Test-OriginalDurableState {
     param([Parameter(Mandatory=$true)][string]$StageName)
+    if($SkipBaselineChecks){
+        # An intentionally absent baseline must never be compared to a fresh full inventory.
+        # Preserve the independent, bounded config-hash safety check in this reduced mode.
+        if(-not(Test-Path -LiteralPath $script:OriginalOpenClawConfig -PathType Leaf)){
+            Add-CertResult -Status FAIL -Name $StageName -Detail 'Original OpenClaw config disappeared in skipped-baseline mode.'|Out-Null
+            return $false
+        }
+        $configAfterHash=Get-UpgradeFileHash -Path $script:OriginalOpenClawConfig
+        if($configAfterHash -cne $script:OriginalOpenClawConfigHashBefore){
+            Add-CertResult -Status FAIL -Name $StageName -Detail ('Original OpenClaw config changed: before='+$script:OriginalOpenClawConfigHashBefore+' after='+$configAfterHash)|Out-Null
+            return $false
+        }
+        Add-CertResult -Status SKIP -Name $StageName -Detail 'Full durable inventory checks explicitly skipped by -SkipBaselineChecks; original OpenClaw config hash unchanged.'|Out-Null
+        return $true
+    }
     $afterStreet=Get-UpgradeDurableInventory -Root $script:OriginalStreetHome -Scope street
     $afterOpenClaw=Get-UpgradeDurableInventory -Root $script:OriginalOpenClawState -Scope openclaw
     $streetCompare=Compare-UpgradeInventory -Before $script:OriginalStreetBefore -After $afterStreet
