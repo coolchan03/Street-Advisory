@@ -1496,8 +1496,8 @@
                   },
                   {
                       "path":  "tests\\test_upgrade_rehearsal.py",
-                      "size":  6447,
-                      "sha256":  "d9c1745ab47bfcafb479f6b2fd926ef4b593f61e4127a9db6c713d8067a6d32b"
+                      "size":  7019,
+                      "sha256":  "9b02c50acf5039d9bda2ed2dd73f2bb84caaca7660f7550eadd2f441e09293f3"
                   },
                   {
                       "path":  "tests\\test_work_journal.py",
@@ -1691,8 +1691,8 @@
                   },
                   {
                       "path":  "tools\\RUN-STREET-UPGRADE-REHEARSAL.ps1",
-                      "size":  62332,
-                      "sha256":  "cef509ae0edc348e6fdc5ed2ba86fd5a2d5d38f872f51bd10245cfd956bddcee"
+                      "size":  62849,
+                      "sha256":  "f2dc0db7910a493516f914abf39307040aadea68ca66fb3c50d96bf0d1971e61"
                   },
                   {
                       "path":  "tools\\searxng_runner.py",

@@ -240,7 +240,7 @@ aec70275cd477758689c80f8dad639c8aab25fb29b41fda5e1172af3496faac3  2579  app\Stre
 d92afb0cc2ff2a8ab4925a8517f4253ffebdcbafd54e9af50cab8782baa3b233  4258  app\Street-Advisory-Core\lib\TestEvidence.ps1
 d577b3bd2921308a6beda88b76249c4a810f0eb483090ba58edcd72598e6acc6  12536  app\Street-Advisory-Core\lib\WATCH-STREET-HOST-REMOVAL.ps1
 0928c9ab88382714877b95928fe77b22aa508767fcf7db3153e25752966fa8a7  59043  app\Street-Advisory-Core\lib\WebSourceHistory.ps1
-6b599630153ad5a6406db29e0cd9fffe656b2513661695b37ff6626fd4a0e2bd  99773  app\Street-Advisory-Core\PACKAGE-MANIFEST.json
+edf99b18caa57f69ee4288b8d51f74fad82bf384afe8c21c8f428db67aa0416e  99773  app\Street-Advisory-Core\PACKAGE-MANIFEST.json
 8f99c61690edbac83a59554339b9fa2547b8909342b2faba7d9890963954a332  9955  app\Street-Advisory-Core\PREPARE-STREET-TEXTBOOKS.ps1
 9a22390506dc06ced33851cf9b70ef72c792c3795630195a5c49ebdb2701a560  40466  app\Street-Advisory-Core\README.md
 89b6aa2097ef7161aece971ff4f2865ff4f8fb0e91af79c321b9401ab74f1b26  1667  app\Street-Advisory-Core\REQUEST-STREET-STOP.ps1
@@ -272,7 +272,7 @@ f545e6631b645e65207d231282c755644666919ff677b538986e554b28ff0c37  282  app\Stree
 4b96c3173b232b421152890484020f1599ff1fb96eebe767310e60bfbab33c94  14543  app\Street-Advisory-Core\RUN-STREET-v21.0-CHANGES-RETEST.ps1
 b7ce1d99f7f62d2d38650f23b089ee9a1f9df58eda31996f865f7ef831535bec  312  app\Street-Advisory-Core\RUN-STREET-v21.0-CHANGES-RETEST.sh
 db6e9df1d13adaab7216cae7d1e14c981c88cdc6b55ff5bf581a1f59275690c7  121079  app\Street-Advisory-Core\RUN-STREET-WEB-RESEARCH.ps1
-67abb29dd29d7bca3344bbba7641038ed1bcc7bf411bde1ade1ee7aef46993c4  39803  app\Street-Advisory-Core\SHA256SUMS.txt
+92b47ae891059f0d4b7aba36529deb0164100594788afd73c6c71bc97b8a184f  39803  app\Street-Advisory-Core\SHA256SUMS.txt
 1fca210e12f56ad66d9ddab8d6f6a6cd2e7194401882ba716ec9a4c9b32c7646  2212  app\Street-Advisory-Core\START-STREET-ADVISORY.bat
 69fd589d56cc7b7bf761b7874efee383ec77c02550f8d519ca7825a7fe38fe96  292  app\Street-Advisory-Core\START-STREET-ADVISORY.sh
 67f1eea24d8532b76f359368c79238a8242f4df018790ac3a78ec6a22b91b66b  266  app\Street-Advisory-Core\START-STREET-EDGE-LITE.sh
@@ -300,7 +300,7 @@ f2e6f8662a38f81b9050e74c178adff5f98fb12fa418eda484c4cd2a25674020  341599  app\St
 a7cf3a745fc23f7d1f1ad1641a004c8e4f5b96eb77693092b56bc5f28ca97bce  183375  app\Street-Advisory-Core\tests\test_regression_runtime.py
 ae0c666d990b30763281ad7684e9e2f1e2b7227b730901712fd3dcc3fe08deae  6126  app\Street-Advisory-Core\tests\test_release_regressions.py
 1a62dff3750f271c10d2193a8dca4225340b285f8ffca2de771512bb6eb76cad  1588  app\Street-Advisory-Core\tests\test_synthetic_pricing_exam.py
-d9c1745ab47bfcafb479f6b2fd926ef4b593f61e4127a9db6c713d8067a6d32b  6447  app\Street-Advisory-Core\tests\test_upgrade_rehearsal.py
+9b02c50acf5039d9bda2ed2dd73f2bb84caaca7660f7550eadd2f441e09293f3  7019  app\Street-Advisory-Core\tests\test_upgrade_rehearsal.py
 cdf6b559b377472a2eb379e557c5aeb1b1119b8d12d3b9a3611818b095bee7fe  10395  app\Street-Advisory-Core\tests\test_work_journal.py
 7cfe233befae1532196a558c82bb134cf404b0ba0d462efea12707466d25be8b  2239  app\Street-Advisory-Core\tests\TEST-STREET-SEARXNG-INTEGRATION.ps1
 a5875cd8b81b309bb1fcb75a8b91505162f29aea5b4ee5198c911438edaa757d  1672  app\Street-Advisory-Core\tests\v20_1_static_regressions.py
@@ -339,7 +339,7 @@ c8c4b347cb986fb68d5ff2b26e3df0554e2128724ad752cf49b2a0c8a70c6df5  1821  app\Stre
 7f7ef06bea0aeb23fd75fc37494a66711c9f991fc2d7d73ba62bfb074ca0d2aa  32331  app\Street-Advisory-Core\tools\RUN-STREET-PORTABLE-DIAGNOSTIC.ps1
 29e626bba083a34d3f2fc9e5393c66c4f6ac8656ed71137c4f90f1be70d67465  559  app\Street-Advisory-Core\tools\RUN-STREET-PORTABLE-GATEWAY.ps1
 87bdced837b2a94df4c93757537e4dd75c1bb3c485bc9e9b9a16ee413b725c87  7085  app\Street-Advisory-Core\tools\RUN-STREET-PYTHON-REGRESSION-CHILD.ps1
-cef509ae0edc348e6fdc5ed2ba86fd5a2d5d38f872f51bd10245cfd956bddcee  62332  app\Street-Advisory-Core\tools\RUN-STREET-UPGRADE-REHEARSAL.ps1
+f2dc0db7910a493516f914abf39307040aadea68ca66fb3c50d96bf0d1971e61  62849  app\Street-Advisory-Core\tools\RUN-STREET-UPGRADE-REHEARSAL.ps1
 6892eaf1188d31393149d6281586b3fbb108be830d5755f17ab443b1bd3ad974  473  app\Street-Advisory-Core\tools\searxng_runner.py
 9d534330ebf659260e12f56e3be8ad373b25e8e1f847566a36eef82be359d1c2  9027  app\Street-Advisory-Core\tools\SETUP-STREET-OPENCLAW-PLUGINS.ps1
 8a8178b9ba9369415c0cfd7aac423a157f22ea99d9d3083674a0325a9add8aab  2122  app\Street-Advisory-Core\tools\START-STREET-EDGE-LITE.ps1
@@ -65496,8 +65496,8 @@ FILE: app/Street-Advisory-Core/PACKAGE-MANIFEST.json
                   },
                   {
                       "path":  "tests\\test_upgrade_rehearsal.py",
-                      "size":  6447,
-                      "sha256":  "d9c1745ab47bfcafb479f6b2fd926ef4b593f61e4127a9db6c713d8067a6d32b"
+                      "size":  7019,
+                      "sha256":  "9b02c50acf5039d9bda2ed2dd73f2bb84caaca7660f7550eadd2f441e09293f3"
                   },
                   {
                       "path":  "tests\\test_work_journal.py",
@@ -65691,8 +65691,8 @@ FILE: app/Street-Advisory-Core/PACKAGE-MANIFEST.json
                   },
                   {
                       "path":  "tools\\RUN-STREET-UPGRADE-REHEARSAL.ps1",
-                      "size":  62332,
-                      "sha256":  "cef509ae0edc348e6fdc5ed2ba86fd5a2d5d38f872f51bd10245cfd956bddcee"
+                      "size":  62849,
+                      "sha256":  "f2dc0db7910a493516f914abf39307040aadea68ca66fb3c50d96bf0d1971e61"
                   },
                   {
                       "path":  "tools\\searxng_runner.py",
@@ -80131,7 +80131,7 @@ f2e6f8662a38f81b9050e74c178adff5f98fb12fa418eda484c4cd2a25674020  tests\test_reg
 a7cf3a745fc23f7d1f1ad1641a004c8e4f5b96eb77693092b56bc5f28ca97bce  tests\test_regression_runtime.py
 ae0c666d990b30763281ad7684e9e2f1e2b7227b730901712fd3dcc3fe08deae  tests\test_release_regressions.py
 1a62dff3750f271c10d2193a8dca4225340b285f8ffca2de771512bb6eb76cad  tests\test_synthetic_pricing_exam.py
-d9c1745ab47bfcafb479f6b2fd926ef4b593f61e4127a9db6c713d8067a6d32b  tests\test_upgrade_rehearsal.py
+9b02c50acf5039d9bda2ed2dd73f2bb84caaca7660f7550eadd2f441e09293f3  tests\test_upgrade_rehearsal.py
 cdf6b559b377472a2eb379e557c5aeb1b1119b8d12d3b9a3611818b095bee7fe  tests\test_work_journal.py
 7cfe233befae1532196a558c82bb134cf404b0ba0d462efea12707466d25be8b  tests\TEST-STREET-SEARXNG-INTEGRATION.ps1
 a5875cd8b81b309bb1fcb75a8b91505162f29aea5b4ee5198c911438edaa757d  tests\v20_1_static_regressions.py
@@ -80170,7 +80170,7 @@ c8c4b347cb986fb68d5ff2b26e3df0554e2128724ad752cf49b2a0c8a70c6df5  tools\RESTORE-
 7f7ef06bea0aeb23fd75fc37494a66711c9f991fc2d7d73ba62bfb074ca0d2aa  tools\RUN-STREET-PORTABLE-DIAGNOSTIC.ps1
 29e626bba083a34d3f2fc9e5393c66c4f6ac8656ed71137c4f90f1be70d67465  tools\RUN-STREET-PORTABLE-GATEWAY.ps1
 87bdced837b2a94df4c93757537e4dd75c1bb3c485bc9e9b9a16ee413b725c87  tools\RUN-STREET-PYTHON-REGRESSION-CHILD.ps1
-cef509ae0edc348e6fdc5ed2ba86fd5a2d5d38f872f51bd10245cfd956bddcee  tools\RUN-STREET-UPGRADE-REHEARSAL.ps1
+f2dc0db7910a493516f914abf39307040aadea68ca66fb3c50d96bf0d1971e61  tools\RUN-STREET-UPGRADE-REHEARSAL.ps1
 6892eaf1188d31393149d6281586b3fbb108be830d5755f17ab443b1bd3ad974  tools\searxng_runner.py
 9d534330ebf659260e12f56e3be8ad373b25e8e1f847566a36eef82be359d1c2  tools\SETUP-STREET-OPENCLAW-PLUGINS.ps1
 8a8178b9ba9369415c0cfd7aac423a157f22ea99d9d3083674a0325a9add8aab  tools\START-STREET-EDGE-LITE.ps1
@@ -105670,6 +105670,15 @@ class UpgradeCertificationGuards(unittest.TestCase):
         self.assertIn('Certification refuses durable state containing a reparse point', self.text)
         self.assertIn('Get-UpgradeDurableTreeItems', self.text)
 
+    def test_fast_clone_keeps_independent_durable_files(self):
+        clone = self.text.split('function Clone-UpgradeDurableTree {', 1)[1].split('function Get-UpgradeAgentRecordJson', 1)[0]
+        self.assertIn('Get-UpgradeDurableTreeItems', clone)
+        self.assertIn('[IO.File]::Copy', clone)
+        self.assertIn('$false)', clone)  # fail if a clone unexpectedly already exists
+        self.assertNotIn('CreateHardLink', clone)
+        self.assertNotIn('Copy-Item -LiteralPath $file.FullName', clone)
+        self.assertIn('Upgrade certification cloned ', clone)
+
     def test_learner_and_model_rehearsal(self):
         for needle in ('New-StreetAdvisoryLearnerMigrationPlan','test-learner-v253-cert',
                        'Louis/Caine unchanged during learner replacement rehearsal',
@@ -111291,14 +111300,23 @@ function Compare-UpgradeInventory {
 function Clone-UpgradeDurableTree {
     param([Parameter(Mandatory=$true)][string]$Source,[Parameter(Mandatory=$true)][string]$Destination,[Parameter(Mandatory=$true)][ValidateSet('street','openclaw')][string]$Scope)
     $sourceFull=[System.IO.Path]::GetFullPath($Source).TrimEnd([char[]]@('\','/'))
-    New-Item -ItemType Directory -Path $Destination -Force|Out-Null
+    [void][IO.Directory]::CreateDirectory($Destination)
+    # Keep the complete independently writable clone; avoid a PowerShell provider
+    # round-trip for every one of the tens of thousands of durable small files.
+    # Hard links are intentionally forbidden: certification edits the clone.
+    $made=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $clock=[Diagnostics.Stopwatch]::StartNew()
+    $copied=0
     foreach($file in @(Get-UpgradeDurableTreeItems -Root $sourceFull -Scope $Scope)){
         $relative=$file.FullName.Substring($sourceFull.Length).TrimStart([char[]]@('\','/'))
         $target=Join-Path $Destination $relative
         $parent=Split-Path -Parent $target
-        if(-not(Test-Path -LiteralPath $parent -PathType Container)){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
-        Copy-Item -LiteralPath $file.FullName -Destination $target -Force -ErrorAction Stop
+        if($made.Add($parent)){[void][IO.Directory]::CreateDirectory($parent)}
+        [IO.File]::Copy([string]$file.FullName,$target,$false)
+        $copied++
     }
+    $clock.Stop()
+    Write-Host ('Upgrade certification cloned '+$copied+' durable '+$Scope+' file(s) in '+[math]::Round($clock.Elapsed.TotalSeconds,1)+'s; originals remain separate.')
 }
 
 function Get-UpgradeAgentRecordJson {

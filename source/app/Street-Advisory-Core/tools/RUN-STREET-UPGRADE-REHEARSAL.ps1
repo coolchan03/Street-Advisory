@@ -177,14 +177,23 @@ function Compare-UpgradeInventory {
 function Clone-UpgradeDurableTree {
     param([Parameter(Mandatory=$true)][string]$Source,[Parameter(Mandatory=$true)][string]$Destination,[Parameter(Mandatory=$true)][ValidateSet('street','openclaw')][string]$Scope)
     $sourceFull=[System.IO.Path]::GetFullPath($Source).TrimEnd([char[]]@('\','/'))
-    New-Item -ItemType Directory -Path $Destination -Force|Out-Null
+    [void][IO.Directory]::CreateDirectory($Destination)
+    # Keep the complete independently writable clone; avoid a PowerShell provider
+    # round-trip for every one of the tens of thousands of durable small files.
+    # Hard links are intentionally forbidden: certification edits the clone.
+    $made=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $clock=[Diagnostics.Stopwatch]::StartNew()
+    $copied=0
     foreach($file in @(Get-UpgradeDurableTreeItems -Root $sourceFull -Scope $Scope)){
         $relative=$file.FullName.Substring($sourceFull.Length).TrimStart([char[]]@('\','/'))
         $target=Join-Path $Destination $relative
         $parent=Split-Path -Parent $target
-        if(-not(Test-Path -LiteralPath $parent -PathType Container)){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
-        Copy-Item -LiteralPath $file.FullName -Destination $target -Force -ErrorAction Stop
+        if($made.Add($parent)){[void][IO.Directory]::CreateDirectory($parent)}
+        [IO.File]::Copy([string]$file.FullName,$target,$false)
+        $copied++
     }
+    $clock.Stop()
+    Write-Host ('Upgrade certification cloned '+$copied+' durable '+$Scope+' file(s) in '+[math]::Round($clock.Elapsed.TotalSeconds,1)+'s; originals remain separate.')
 }
 
 function Get-UpgradeAgentRecordJson {

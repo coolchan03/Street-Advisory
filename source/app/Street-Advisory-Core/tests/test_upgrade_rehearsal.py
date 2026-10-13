@@ -46,6 +46,15 @@ class UpgradeCertificationGuards(unittest.TestCase):
         self.assertIn('Certification refuses durable state containing a reparse point', self.text)
         self.assertIn('Get-UpgradeDurableTreeItems', self.text)
 
+    def test_fast_clone_keeps_independent_durable_files(self):
+        clone = self.text.split('function Clone-UpgradeDurableTree {', 1)[1].split('function Get-UpgradeAgentRecordJson', 1)[0]
+        self.assertIn('Get-UpgradeDurableTreeItems', clone)
+        self.assertIn('[IO.File]::Copy', clone)
+        self.assertIn('$false)', clone)  # fail if a clone unexpectedly already exists
+        self.assertNotIn('CreateHardLink', clone)
+        self.assertNotIn('Copy-Item -LiteralPath $file.FullName', clone)
+        self.assertIn('Upgrade certification cloned ', clone)
+
     def test_learner_and_model_rehearsal(self):
         for needle in ('New-StreetAdvisoryLearnerMigrationPlan','test-learner-v253-cert',
                        'Louis/Caine unchanged during learner replacement rehearsal',
