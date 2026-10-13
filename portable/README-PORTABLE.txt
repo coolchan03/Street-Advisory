@@ -1,5 +1,12 @@
-STREET ADVISORY - PORTABLE DRIVE (v25.9)
-========================================
+STREET ADVISORY - PORTABLE DRIVE (v25.9-F144 code build)
+============================================================
+
+F144 code retains the v25.9 runtime/data compatibility identity. Portable
+upgrade certification now blocks early if its temporary scratch disk has
+insufficient space; the 50K context diagnostic is read-only until an actual
+model stress test is explicitly run. Updating files requires re-sealing the
+portable drive, and an unhealthy exFAT drive must be repaired or recovered
+before any update or seal is attempted.
 
 Everything Street needs runs from this drive: its own Ollama, OpenClaw, Node and
 Python, the models, and all knowledge and settings. Nothing is installed on the PC.

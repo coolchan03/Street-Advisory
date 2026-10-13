@@ -2526,8 +2526,8 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                 'src, re.S | re.I)\n'
                                 "        self.assertIsNotNone(block, 'Rescue-budget helper is required')\n"
                                 "        body = block.group('body')\n"
-                                "        self.assertRegex(body, r'DistinctHostCount\\s*-le\\s*0[\\s\\S]*?return\\s+1')\n"
-                                "        self.assertRegex(body, r'DistinctHostCount\\s*-lt\\s*\\$MinimumSources[\\s\\S]*?return\\s+3')\n"
+                                "        self.assertRegex(body, r'DistinctHostCount\\s*-ge\\s*\\$MinimumSources[\\s\\S]*?return\\s+0')\n"
+                                "        self.assertRegex(body, r'return\\s+4')\n"
                                 '\n'
                                 '    def test_web_runner_uses_impairment_classifier_and_warns_on_minor_provider_failure(self):\n'
                                 "        src = text('RUN-STREET-WEB-RESEARCH.ps1')\n"

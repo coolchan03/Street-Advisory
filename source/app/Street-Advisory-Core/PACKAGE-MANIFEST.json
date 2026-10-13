@@ -4,8 +4,8 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "C_LOCAL_SOURCE_INVENTORY_REBUILT_20261012",
-    "payloadFileCount":  393,
+    "auditStatus":  "C_LOCAL_SOURCE_INVENTORY_REBUILT_F144_20261013",
+    "payloadFileCount":  394,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "files":  [
@@ -1121,8 +1121,8 @@
                   },
                   {
                       "path":  "lib\\ReleaseProfile.ps1",
-                      "size":  82478,
-                      "sha256":  "e2e4fd8ae4fbe2211fcd2d464d079246f7268ae3a7cdd3a1054e8d5b57a924a5"
+                      "size":  82721,
+                      "sha256":  "a24cdc52f12f285eb8d8467f114f2c1cdfe24f3c95e3a78b131cb8a085fc2c88"
                   },
                   {
                       "path":  "lib\\ReliabilityGuard.ps1",
@@ -1331,8 +1331,8 @@
                   },
                   {
                       "path":  "RUN-STREET-v19.0-R18-LONG-CONTEXT-RETEST.ps1",
-                      "size":  20239,
-                      "sha256":  "735adaf771869bff235eb68760bd529c7a9bca8a940ca2d57e4dea056a934339"
+                      "size":  23362,
+                      "sha256":  "9c1a6ef8cd70f4407763b13fd8b34805ce8011e652b34058cc138b2e4c29ff10"
                   },
                   {
                       "path":  "RUN-STREET-v19.0-R18-MODEL-PROFILE-RETEST.ps1",
@@ -1433,6 +1433,11 @@
                       "path":  "tests\\test_f143_exam_repair_regression.py",
                       "size":  3950,
                       "sha256":  "b0af4c0b3db4fc38caf0b9d015e251bf3daf2a791bebbd82887fd4b3f0b87ca1"
+                  },
+                  {
+                      "path":  "tests\\test_f144_capacity_preflights.py",
+                      "size":  2750,
+                      "sha256":  "355b3c3f03c378a0f20bef8151dce26cf198f19db83fd1f2c0d5942a3230ec60"
                   },
                   {
                       "path":  "tests\\test_knowledge_bridge.py",
@@ -1691,8 +1696,8 @@
                   },
                   {
                       "path":  "tools\\RUN-STREET-UPGRADE-REHEARSAL.ps1",
-                      "size":  62849,
-                      "sha256":  "f2dc0db7910a493516f914abf39307040aadea68ca66fb3c50d96bf0d1971e61"
+                      "size":  64592,
+                      "sha256":  "aa71d8f50c73c04842f30e477d779e2f6962ca6cf05d6e05a4168458b12d68bd"
                   },
                   {
                       "path":  "tools\\searxng_runner.py",

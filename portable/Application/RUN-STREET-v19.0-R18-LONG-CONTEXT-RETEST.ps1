@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$NoPause,[string]$JsonReportPath='',[switch]$IncludeNearLimitStress,[switch]$PracticalOnly)
+param([switch]$NoPause,[string]$JsonReportPath='',[switch]$IncludeNearLimitStress,[switch]$PracticalOnly,[switch]$ReadinessOnly)
 $ErrorActionPreference='Stop'
 $PackRoot=$PSScriptRoot
 $Pass=0;$Warn=0;$Fail=0
@@ -120,6 +120,55 @@ function Write-LongContextStructuredResult {
     $record=[pscustomobject]@{schemaVersion=2;releaseVersion=$script:StructuredReleaseVersion;resultType='focused-retest';testName='long-context-progressive';passCount=[int]$script:Pass;warnCount=[int]$script:Warn;failCount=[int]$script:Fail;resultCount=@($script:Results).Count;ActualPromptTokens=[int]$script:MaximumActualPromptTokens;PromptTokenSource=[string]$script:PromptTokenSource;practicalMinimumActualTokens=[int]$script:PracticalMinimumActualTokens;extendedPerformance=[string]$script:ExtendedPerformance;nearLimitRequested=[bool]$IncludeNearLimitStress;tiers=@($script:TierResults);results=@($script:Results)}
     if(Get-Command Write-StreetJsonAtomic -CommandType Function -ErrorAction SilentlyContinue){Write-StreetJsonAtomic -Path $JsonReportPath -Object $record -Depth 10}
     else{[System.IO.File]::WriteAllText($JsonReportPath,($record|ConvertTo-Json -Depth 10),(New-Object System.Text.UTF8Encoding($false)))}
+}
+
+# F144: read-only capacity/status probe. No Ollama generation, model unload,
+# context override, or long-term training state changes occur in this mode.
+# An active 50K runner still does NOT prove >=10K real prompt evaluation.
+if($ReadinessOnly){
+    $preflightPath=$JsonReportPath
+    try{
+        foreach($m in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\PathCompat.ps1','lib\DirectOllama.ps1')){
+            . (Join-Path $PackRoot $m)
+        }
+        $release=Get-StreetAdvisoryReleaseProfile
+        $script:StructuredReleaseVersion=[string]$release.Version
+        $configured=[int]$release.PreferredContextTokens
+        $model=[string]$release.OllamaRuntimeTag
+        $state=Get-StreetDirectOllamaProcessorState -Model $model
+        $activeContext=if($state.Active){[int]$state.ContextTokens}else{0}
+        $os=Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+        $freeRamGB=[math]::Round([double]$os.FreePhysicalMemory/1MB,2)
+        $capText=([string]$env:STREET_ADVISORY_HOST_CONTEXT_CAP).Trim()
+        $hostCap=0
+        if(-not[string]::IsNullOrWhiteSpace($capText)){
+            if(-not [int]::TryParse($capText,[ref]$hostCap)){throw 'Invalid STREET_ADVISORY_HOST_CONTEXT_CAP value'}
+        }
+        $configuredReady=($configured -ge 50000 -and ($hostCap -eq 0 -or $hostCap -ge 50000))
+        $runtimeState=if($activeContext -ge 50000){'ACTIVE_50K_RUNNER_NOT_STRESS_CERTIFIED'}else{'RUNNER_UNLOADED_OR_BELOW_50K'}
+        $status=if($configuredReady){'PENDING_LIVE_PROMPT_PROOF'}else{'PENDING_CONTEXT_CAPACITY'}
+        $report=[pscustomobject][ordered]@{
+            schemaVersion=1;kind='long-context-readiness-only'
+            status=$status;configuredContextTokens=$configured
+            activeContextTokens=$activeContext;activeModel=$model
+            hostContextCapTokens=$hostCap;availablePhysicalRamGB=$freeRamGB
+            actualPromptTokensVerified=0;practicalMinRequiredTokens=[int]$release.LongContextMinimumProvenTokens
+            full50KCertified=$false;runtimeState=$runtimeState
+            generatedAt=(Get-Date).ToString('o')
+            detail='Read-only host probe; substantial 10K+ prompt evaluation and 50K runtime performance require an independent live certification'
+        }
+        if(-not[string]::IsNullOrWhiteSpace($preflightPath)){
+            $parent=Split-Path -Parent $preflightPath
+            if(-not[string]::IsNullOrWhiteSpace($parent)){[IO.Directory]::CreateDirectory($parent)|Out-Null}
+            [IO.File]::WriteAllText($preflightPath,($report|ConvertTo-Json -Depth 6),(New-Object System.Text.UTF8Encoding($false)))
+        }
+        Write-Host ('[LONG CONTEXT PRECHECK] '+$status+' :: configured='+$configured+' active='+$activeContext+' freeRAM='+$freeRamGB+' GB; hostCap='+$hostCap+'; NO INFERENCE DONE') -ForegroundColor Yellow
+        if(-not[string]::IsNullOrWhiteSpace($preflightPath)){Write-Host ('Readiness report: '+$preflightPath)}
+        exit 2
+    }catch{
+        Write-Host ('[FAIL] Long-context readiness inspection failed: '+$_.Exception.Message) -ForegroundColor Red
+        exit 1
+    }
 }
 
 try{

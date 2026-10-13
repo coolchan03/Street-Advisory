@@ -1,4 +1,34 @@
-# Street Advisory AI v25.9 - F128 Low-Memory Startup Alignment
+# Street Advisory AI v25.9-F144 - Resource-Safe Certification
+
+F144 is the next maintenance build. It preserves the established v25.9 runtime,
+agent, model, portable-manifest, and durable-state compatibility identity.
+
+## New in F144
+
+- Adds an independent `BuildRevision=F144` and `DisplayVersion=v25.9-F144` to the release profile without rewriting historical v25.9 schemas or prior portable inventory identifiers.
+- Adds `-ReadinessOnly` to the v20.7-to-v25.9 upgrade rehearsal. It checks scratch disk capacity **before** creating temporary clones, writing models, or changing any state. Full runs use the same fail-fast disk gate (20 GB conservative default).
+- Adds `-ReadinessOnly` to the long-context retest. It inspects model/profile configuration, active runner context and available memory without generating a model response. Actual 50K runtime and 10K+ prompt-token processing remain **pending** until separately proven.
+- Retains the independently writable fast-clone optimization from F143/d999a83; hard links to original learning data are prohibited.
+- Preserves the verified source fixes, local SearXNG web search, three-agent chat authentication, and Judge truth parsing.
+
+The F144 readiness reports on the developer machine showed 15.86 GB free on C:
+(below the 20 GB full-upgrade gate), 50K context configured, and no active 50K
+runner at preflight. These are resource limitations, not successful portable or
+50K runtime certifications. The damaged P: exFAT drive must not be used as a
+scratch/export destination until its filesystem has been recovered and verified.
+
+## F144 non-destructive diagnostics
+
+Run these from the local source checkout; neither starts an overnight soak,
+creates another installation, or copies Ollama models:
+
+- `powershell.exe -NoProfile -File .\app\Street-Advisory-Core\tools\RUN-STREET-UPGRADE-REHEARSAL.ps1 -ReadinessOnly -NonInteractive -JsonReportPath $env:TEMP\Street-F144-upgrade-readiness.json`
+- `powershell.exe -NoProfile -File .\app\Street-Advisory-Core\RUN-STREET-v19.0-R18-LONG-CONTEXT-RETEST.ps1 -ReadinessOnly -NoPause -JsonReportPath $env:TEMP\Street-F144-long-context-readiness.json`
+
+Exit code 2 means certification is still pending. A clean preflight, including
+the presence of a 50K runner, never substitutes for actual live verification.
+
+## Previous F128 startup guidance
 
 ## Run this now
 

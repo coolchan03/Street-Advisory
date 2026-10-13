@@ -4,6 +4,8 @@ param(
     [switch]$SkipBaselineChecks,
     [switch]$SkipLiveChecks,
     [switch]$IncludePiPreview,
+    [switch]$ReadinessOnly,
+    [ValidateRange(8,2048)][int]$MinimumScratchFreeGB=20,
     [string]$JsonReportPath=''
 )
 
@@ -332,6 +334,34 @@ Write-Host 'This test treats your current shared Street/OpenClaw state as the v2
 Write-Host 'Offline migration, learner replacement, portable export, sync, and Pi-bridge tests run only on TEMP clones.'
 Write-Host 'The original durable state is hashed before/after. Live model tests are offered separately.'
 Write-Host ''
+
+# F144: block expensive full-state clones and exports before touching scratch.
+$scratchDrive=[IO.Path]::GetPathRoot($ShortScratchBase).TrimEnd([char[]]@('\',':','/'))
+$scratchVolume=Get-PSDrive -Name $scratchDrive -PSProvider FileSystem -ErrorAction Stop
+$freeScratchGB=[math]::Round([double]$scratchVolume.Free/1GB,2)
+$spaceReady=([double]$scratchVolume.Free -ge ([double]$MinimumScratchFreeGB*1GB))
+$capacityStatus=if($spaceReady){'READY_TO_ATTEMPT'}else{'PENDING_INSUFFICIENT_DISK'}
+$capacityMessage=('Scratch volume='+$scratchDrive+': free='+$freeScratchGB+' GB; conservative minimum='+$MinimumScratchFreeGB+' GB. This is a resource preflight, not a portable-export pass.')
+if($ReadinessOnly -or -not $spaceReady){
+    $capacityReport=[pscustomobject][ordered]@{
+        schemaVersion=1
+        kind='v25.9-F144-upgrade-capacity-preflight'
+        status=$capacityStatus
+        scratchDrive=$scratchDrive
+        freeScratchGB=$freeScratchGB
+        minimumScratchFreeGB=$MinimumScratchFreeGB
+        sourceOriginalStateUntouched=$true
+        scratchCreated=$false
+        fullUpgradeCertified=$false
+        checkedAt=(Get-Date).ToString('o')
+        detail=$capacityMessage
+    }
+    Write-CertJson -Path $JsonReportPath -Object $capacityReport -Depth 8
+    Write-Host ('[UPGRADE CAPACITY] '+$capacityStatus+' :: '+$capacityMessage) -ForegroundColor $(if($spaceReady){'Green'}else{'Yellow'})
+    Write-Host ('Readiness report: '+$JsonReportPath)
+    if(-not $spaceReady){exit 2}
+    if($ReadinessOnly){exit 0}
+}
 
 $ExitCode=1
 try{

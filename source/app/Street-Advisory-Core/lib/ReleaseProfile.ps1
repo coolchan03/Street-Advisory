@@ -81,6 +81,10 @@ function Get-StreetAdvisoryHomeRelativePath {
 function Get-StreetAdvisoryBaseReleaseProfile {
     return [pscustomobject]@{
         Version = $script:StreetAdvisoryReleaseVersion
+        # F144 is a patch build. Keep the v25.9 runtime/schema identity intact for
+        # existing portable manifests, migration histories, and older certification tests.
+        BuildRevision = 'F144'
+        DisplayVersion = 'v25.9-F144'
         CompatibilityRevision = 'AUTO-REMEDIATED-F83-PORTABLE'
         # OpenClaw addresses the model through alias deepseek / ollama/deepseek.
         # Ollama itself runs the locally retagged model as deepseek:latest.
