@@ -10736,9 +10736,9 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                   "    fn = src[src.index('function "
                                                   "Get-StreetPortableWebProviderPortfolio'):src.index('function "
                                                   "Get-StreetPortableWebFetchProviderPortfolio')]\n"
-                                                  '    assert fn.index("Id=\'parallel-free\'") < fn.index("Id=\'duckduckgo\'")\n'
-                                                  '    assert fn.index("Id=\'duckduckgo\'") < fn.index("PluginId \'firecrawl\'")\n'
-                                                  '    assert "Id=\'firecrawl-free\'" in fn\n'
+                                                  '    assert "Id=\'searxng-local\'" in fn\n'
+                                                  '    assert "PluginId \'firecrawl\'" not in fn\n'
+                                                  '    assert "Id=\'firecrawl-free\'" not in fn\n'
                                                   '\n'
                                                   '\n'
                                                   'def test_upgrade_rehearsal_uses_short_user_profile_scratch_root():\n'

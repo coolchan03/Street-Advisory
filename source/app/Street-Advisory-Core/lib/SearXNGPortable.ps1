@@ -22,7 +22,22 @@ function Get-StreetSearXNGOwnerToken {
 function Get-StreetSearXNGContext {
     $root=Get-StreetSearXNGPortableRoot
     $runtime=Join-Path $root 'Runtime\SearXNG'
-    $stateHome=([string]$env:STREET_ADVISORY_HOME).Trim();if([string]::IsNullOrWhiteSpace($stateHome)){$stateHome=Join-Path $root 'StreetAdvisoryData'}else{$stateHome=[IO.Path]::GetFullPath($stateHome)}
+    # A regular C: installation uses the existing recovery assets, not a second
+    # USB-style runtime under the Git checkout. Portable installs keep their own Runtime.
+    if(-not(Test-Path -LiteralPath (Join-Path $runtime 'searxng.commit') -PathType Leaf)){
+        $configured=([string]$env:STREET_ADVISORY_SEARXNG_RUNTIME_ROOT).Trim()
+        if(-not[string]::IsNullOrWhiteSpace($configured)){
+            $runtime=[IO.Path]::GetFullPath($configured)
+        }elseif(-not(Test-Path -LiteralPath (Join-Path $root 'portable-runtime.json') -PathType Leaf)){
+            $localAssets=[IO.Path]::GetFullPath((Join-Path $root '..\..\..\assets\Runtime\SearXNG'))
+            if(Test-Path -LiteralPath (Join-Path $localAssets 'searxng.commit') -PathType Leaf){$runtime=$localAssets}
+        }
+    }
+    $stateHome=([string]$env:STREET_ADVISORY_HOME).Trim()
+    if([string]::IsNullOrWhiteSpace($stateHome)){
+        if(Test-Path -LiteralPath (Join-Path $root 'portable-runtime.json') -PathType Leaf){$stateHome=Join-Path $root 'StreetAdvisoryData'}
+        else{$stateHome=Join-Path $env:LOCALAPPDATA 'StreetAdvisoryAI'}
+    }else{$stateHome=[IO.Path]::GetFullPath($stateHome)}
     $stateRoot=Join-Path $stateHome 'runtime\searxng'
     return [pscustomobject][ordered]@{
         PortableRoot=$root;RuntimeRoot=$runtime;StateRoot=$stateRoot;Python=(Join-Path $runtime 'python\python.exe');Pythonw=(Join-Path $runtime 'python\pythonw.exe')

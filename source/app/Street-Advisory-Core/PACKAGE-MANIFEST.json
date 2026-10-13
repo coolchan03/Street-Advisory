@@ -4,8 +4,8 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "PORTABLE_DRIVE_SEALED_20260927-173747",
-    "payloadFileCount":  289,
+    "auditStatus":  "C_LOCAL_SOURCE_INVENTORY_REBUILT_20261012",
+    "payloadFileCount":  393,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "files":  [
@@ -265,9 +265,459 @@
                       "sha256":  "4f370a76b8bf677361944bcdfec147ddd82dd9ddd1c7d16fd4a42f265c927a86"
                   },
                   {
+                      "path":  "docs\\PORTABLE-AUDIT-F100-DIAGNOSTIC-RETEST-LOOP.md",
+                      "size":  2982,
+                      "sha256":  "81080a4ba38b57bac8d9b801f03f2d16e8047e9dd2709c914693afe1ff93ceea"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F101-F100-DEEP-AUDIT-CLOSURE.md",
+                      "size":  3653,
+                      "sha256":  "d9e714ab8f28c5c5c0262dbbff298d532e48d009ecab4a096dad94e83c94b024"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F102-F101-REAUDIT-CLOSURE.md",
+                      "size":  4773,
+                      "sha256":  "7969b9fee297fd630af28941fc338aa4c0585b8441c17cc08c7948dfbafac9c9"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F103-OPENCLAW-CORE-ONLY-PLUGIN-INDEX-ISOLATION.md",
+                      "size":  5608,
+                      "sha256":  "07e8d166b62f26a3ab870b3116a1955b8ad1a375b3216fb35ddaedf0e50c4e18"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F104-OVERNIGHT-PORTABLE-SELF-PREPARATION.md",
+                      "size":  5482,
+                      "sha256":  "be76d3fab0e2727c25351ff6493b6bc8d32d256d99175b69a43642ed4d694a4c"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F105-OVERNIGHT-STABILITY-PORTABILITY-HARDENING.md",
+                      "size":  6897,
+                      "sha256":  "b10b36f14c18fcb19d2b7b046ad5b229168fa6d2e0156c6ff40a48701cd0a4ce"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F31.md",
+                      "size":  8987,
+                      "sha256":  "ecc923a44f4572610842281866fcf3c2c158fc164ba3b9842ca51f1de1f043ed"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F35.md",
+                      "size":  10012,
+                      "sha256":  "d230e3772dd2a853b8860144292d5ed1c5d2be4f29f3ab3a64ef2c7e46a99784"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F37.md",
+                      "size":  9864,
+                      "sha256":  "fe9ef345e53208833ad5456812e1f97d7e0f55b9fde34d09139ee6168a9b3e52"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F38.md",
+                      "size":  7094,
+                      "sha256":  "5b75e740d846883419427804a2eea3282bdfc157bfabe45b7d8114ccac65aef8"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F39.md",
+                      "size":  5150,
+                      "sha256":  "8c4bd2c30970eec2df1cbb4f491e58146a0b1ac9c9c4310aa70f6be06936a12c"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F40.md",
+                      "size":  7760,
+                      "sha256":  "3f5099cf6a565a634c608e679ffdadebdd88caa38f221aae6f0af2c6a0c473de"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F41.md",
+                      "size":  3917,
+                      "sha256":  "a9bf98d79342ffd5ef9a7861b85d05c6c006329de9e186107dae9e42bd6273a6"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F42.md",
+                      "size":  1568,
+                      "sha256":  "ad11f67197fee826389f21c7dfb6a145786eae81aa22c56d383a39ada5533906"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F43.md",
+                      "size":  2065,
+                      "sha256":  "b448570365754190eb13f36d5e4df9f39fb42eb0d4840932edd3cd6f950d4232"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F44.md",
+                      "size":  2766,
+                      "sha256":  "e110edab95c2f2aedf5182e085c14300edfe9dd8e28d680abfa3e235557fee24"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F45.md",
+                      "size":  2095,
+                      "sha256":  "e8c14ccbec96666dbb4de481c21517d18f51e7dbd801d26e484f615297eefa58"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F46.md",
+                      "size":  3479,
+                      "sha256":  "d2b08108dcbc8eb35854958a1445a8cc3c722cfaef73bfc2c28b07fb330a003d"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F47-STAGE2.md",
+                      "size":  2959,
+                      "sha256":  "a7f31496954c9706bc6f6f3da5b51fee63a660eba46b5f952534443e9e32e9b5"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F48-STAGE3.md",
+                      "size":  2436,
+                      "sha256":  "913f9b6d2245229bfd1e3ac45dcfcb7bb5cd34a0f5a5daa946cb62dde605dcdd"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F49-STAGE4.md",
+                      "size":  1935,
+                      "sha256":  "2854de62b9c8a6827b6fa862b193dc09de375b9b26a9fcbef50156e1e995b6a1"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F50-STAGE5-WHOLE-PROGRAM.md",
+                      "size":  2932,
+                      "sha256":  "3c01c0cf43714713062ab8c1573fe39676e598b7c034107c4fbee51c06ccadd4"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F51-STAGE6-WHOLE-PROGRAM.md",
+                      "size":  2282,
+                      "sha256":  "fb784fee790c071bad60b20c2ebf420d8a296152fddfba8896334a07be1562b0"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F52-V25.2-FINAL-WHOLE-PROGRAM.md",
+                      "size":  3112,
+                      "sha256":  "c547fab941bd0a54eb69ad2a4f70a6118ac031c78a46491d46fbd28bf4da30fa"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F53-PRETEST-HARDENED-WHOLE-PROGRAM.md",
+                      "size":  8674,
+                      "sha256":  "8192f125213c564d4601cdc763bc0f280864e2e35d8764fd7751291da8fe1a6b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F54-AUTO-REMEDIATED-WHOLE-PROGRAM.md",
+                      "size":  9499,
+                      "sha256":  "34c361c3cac6d6110f895a7bae1b95e1b6db5cc3337d57d438edbff4feb2001b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F55-AUTO-REMEDIATED-WHOLE-PROGRAM.md",
+                      "size":  11663,
+                      "sha256":  "a13d059d38003200c933d04ffd931f6f8264b0bdfa19f9baeb297386d057e880"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F56-WINDOWS-PATH-BUDGET.md",
+                      "size":  4655,
+                      "sha256":  "aac7268fd1357f8df670e28b041a1103b5aa6359e77805a405b8f66a753e28e4"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F57-PSDRIVE-REMOVABLE-RACE.md",
+                      "size":  3856,
+                      "sha256":  "a161082efd030b6cc3fad2954ea3fb90b16a1e8300151adbe8ba98895ba48dda"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F58-OPENCLAW-DEEP-PATH.md",
+                      "size":  3442,
+                      "sha256":  "baa8ddda7d149be9ab8f9190cddea003801d7b4b69cc306a08838c1567db513b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F59-OPENCLAW-EXACT-TREE-SHORT-SLOTS.md",
+                      "size":  7230,
+                      "sha256":  "ae6398ec0db34691ca00483eb2d4d8cf91a7e37150a02f8b7dac2076878f5d86"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F60-POWERSHELL-PARSE-DOWNSTREAM-RECOVERY.md",
+                      "size":  5252,
+                      "sha256":  "58d7fd116d01ae098851a10831604ed584b5de8a33f0035e3002f4d10c9d6a5f"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F61-WINDOWS-MAXPATH-DOWNSTREAM.md",
+                      "size":  5960,
+                      "sha256":  "be20e6936efdf46683bd00975390052e05b36574c0341606b4f98c2f3712f2a0"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F62-OPENCLAW-EXTENDED-FILE-IO.md",
+                      "size":  3546,
+                      "sha256":  "4c10ea7529a0f3e9ba5378d2a5737628eb24d4ca57e397eaf3259b67b51b9faa"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F63-WINDOWS-PS51-SAFEHANDLE-STREAM.md",
+                      "size":  2781,
+                      "sha256":  "5181743be7dbc8d57113e4a525596c8a6e0ccdeb0931ab1f020995adda272a73"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F64-SESSION-ROOT-BOUNDED-READER.md",
+                      "size":  3076,
+                      "sha256":  "e415926e395a1ebbc5d84e3548f04f07fb705fcdd439f4c2a519aa7aa366f0cf"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F65-U5-TRANSIENT-DEVICE-IO.md",
+                      "size":  2769,
+                      "sha256":  "dbabed6e3831409b0d84a33f5d3a7a3c315e78b40ac51edb90f8a0141430dc85"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F66-OPENCLAW-VALIDATION-BUDGET.md",
+                      "size":  1987,
+                      "sha256":  "0349cb1dbcc9afe258fed1f9c5fba0e12c043ba7939a8a1063b04dc61428fdec"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F67-HOST-CLEANUP-DOWNSTREAM.md",
+                      "size":  3284,
+                      "sha256":  "3f7eeaa32c4431044c076729f1c7d3b052a00d4ff5ca8570bce19528d422891a"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F68-DASHBOARD-GENERATED-LINK-RECOVERY.md",
+                      "size":  4968,
+                      "sha256":  "6eb22318bdb47439049e7273aa6e3f86c7a51e2385cb41fdef6fbd831aaf6123"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F69-GATEWAY-STARTUP-PROBE-OUTER-CACHE-REPARSE.md",
+                      "size":  2035,
+                      "sha256":  "3eed97a3530f5cfa43fa920fabe3c2fe18c30e4abf43ae8c8fa818548d8786f8"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F70-OLLAMA-API-READINESS-DOWNSTREAM.md",
+                      "size":  3907,
+                      "sha256":  "d6dc16d0ef4fa8c8f963899054b4e91edafa4c721b37a112468ca2bc7f0520b6"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F71-FAST-ITERATION-CORE-ONLY-RETRY-CACHE.md",
+                      "size":  2747,
+                      "sha256":  "31378cab6702733f704ca20064d6d4445901d59f50ab7fa3971dc85dfcf9f152"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F72-UPSTREAM-PORTABLE-FOUNDATION.md",
+                      "size":  7976,
+                      "sha256":  "41b1e8eecd8d48bf1b5bd8ce24fce0d96227162f5e87578dc0c39b445ea86b46"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F73-UNIFIED-OVERNIGHT-CERTIFICATION.md",
+                      "size":  9547,
+                      "sha256":  "211a9103f4f9dcf5364165e61ed5ea856c1e3a8f510eee385d250b454115ea45"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F74-EXECUTION-AND-OVERNIGHT-COVERAGE.md",
+                      "size":  7057,
+                      "sha256":  "cd5e3850146ebe301b52d7a5a4b2902d4e628508edb1097499cc4f11e967116b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F75-COMPREHENSIVE-WHOLE-PROGRAM.md",
+                      "size":  13537,
+                      "sha256":  "1306f84e6eda341df7f3a6a5c16bb7d2063cd4adad59d06cde9cdf45fc14d47b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F76-POWERSHELL-PARSER-CORRECTION.md",
+                      "size":  3205,
+                      "sha256":  "3932c2ff227a1bf3427b5d951fdbcd321e304eeaade65ec2f75460b6ecdc7574"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F77-OVERNIGHT-UNATTENDED-CORRECTION.md",
+                      "size":  2613,
+                      "sha256":  "77aea63b34826a9761710ca5c19f57dc46dd707f283276a66d34e14559da72f1"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F78-LIVE-PROGRESS-CORRECTION.md",
+                      "size":  1614,
+                      "sha256":  "a2f5fd92d631d1f13b33cd8c567d4983d76a409afc8a9674c590c7fe587a714b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F79-OVERNIGHT-SELF-CONSISTENCY.md",
+                      "size":  5748,
+                      "sha256":  "f6b73cdb95ca2a153e4459d976f866f50cdf936bcb242d9e794783beaa24582b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F80-DIET-COMPREHENSIVE.md",
+                      "size":  6151,
+                      "sha256":  "890dd8bae415e2493132459bb5a56cfddef5ae8217f8e47e6ce7008b24236dbc"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F81-DIET-HARNESS-SURVIVABILITY.md",
+                      "size":  3768,
+                      "sha256":  "e44bc87a496e8415916e7d935f900977069e39f1132711b37af319a4cfd9262c"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F82-DIET-NATIVE-WINDOWS-CLOSURE.md",
+                      "size":  2490,
+                      "sha256":  "38ff3abf29e04ea9ff158a7beb30bab5d1f43a5753ffa29a237f3ea157dad8e5"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-F83-CERTIFICATION-HARNESS-DEEP-RESEARCH.md",
+                      "size":  4638,
+                      "sha256":  "4eb6dcbb12a6e6f46ef0ecbd4ca30a32affbe9e56041746f3f27226160c25f29"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.3-QUICK-FAILURE-CLOSURE.md",
+                      "size":  7398,
+                      "sha256":  "c70476b58949fd720389a920d181a2ee45fae049757fc9916bb9e1e318d23f00"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.3-SIMPLIFIED-RUNTIME.md",
+                      "size":  2716,
+                      "sha256":  "c13cb4c533a889d8a88320795f0dce73217158b93ee460b7e351709c15ce10b9"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.4-QUICK-CERT-LIFECYCLE.md",
+                      "size":  4154,
+                      "sha256":  "f3719f92d862d0730b5a47e06e9db242fbbb2050d65873d976c93d866362706a"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.5-QUICK-CERT-LIFECYCLE.md",
+                      "size":  6368,
+                      "sha256":  "2959726b68a5f9df837c5c8f8bfc676f21198509dfdc35b5ece6c02b2ade690b"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.6-QUICK-CERT-LIFECYCLE.md",
+                      "size":  5598,
+                      "sha256":  "319eaba2ff9f5f68c7cba703051e6bac8c08543b2f02d6f2d803608b87777209"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.7-FILESYSTEM-AND-STABLE-LAUNCHER.md",
+                      "size":  2932,
+                      "sha256":  "5bbe7bbc31e51706a724e3a516e3f886f6c0b4f1397baca270080893da82f428"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.8-DISPOSABLE-WORKROOT.md",
+                      "size":  3709,
+                      "sha256":  "68cdb6d4af11584de0c61c88c02b08843298ce50083186f92550dc1736e5d8b9"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-AUDIT-v25.9-PER-RUN-WORK-SESSIONS.md",
+                      "size":  9467,
+                      "sha256":  "f301ff335cef0117e715b715fecc1c68f11afeacf21a1f58326d9982156c55ee"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F27.md",
+                      "size":  4673,
+                      "sha256":  "95199e9afc1e783f70778ca4eeba5e3ade049f700682eed9012e4e75c4caa550"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F28.md",
+                      "size":  5750,
+                      "sha256":  "4ab8f208dad460334538877600f9a2c5794c3a388881298934a27ed545f3d8ff"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F29.md",
+                      "size":  6954,
+                      "sha256":  "280e8cb3e8ffb3ce969ea8dacf986b9a00fba69c60a56dc794cc26f5b5e5ecbf"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F30.md",
+                      "size":  8664,
+                      "sha256":  "71237a3ba5bc5a85299097e26e167c4443c9456b81193f083452fb188b0eea6a"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F31.md",
+                      "size":  2090,
+                      "sha256":  "cc11e45fe395b77d7c426a5574e0203418e064de49c807ff0e73c93320ca813f"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F32.md",
+                      "size":  2418,
+                      "sha256":  "58bdcca440b6cbf784bd09eee0bbbc431648362d14ec2882ebda8e139a53845e"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F33.md",
+                      "size":  3168,
+                      "sha256":  "605a3903f37949e5258c68d7c65b02308bc0233b613710292f8debc5c8998138"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F34.md",
+                      "size":  1938,
+                      "sha256":  "fcff6ddd3123048c20cc6962de183b9392231d119f1c80a462e62bbcba2e8b5a"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F35.md",
+                      "size":  5327,
+                      "sha256":  "c74402f276c4d444c554ccbf8c40d5e9e7242aa18534bb9e718d32a2626d9eac"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F37.md",
+                      "size":  5506,
+                      "sha256":  "15f2846b2eba131e5cd8faeb536c5a0af083ccc085c3a9efee90fbe3aa5dc771"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F38.md",
+                      "size":  3281,
+                      "sha256":  "d963f803c2d124cd3a52fac7d17d899de4ad6ee1e8f0897d72a339c3f40b4315"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F39.md",
+                      "size":  2855,
+                      "sha256":  "e6a1c102c36fa246146d1a2d113e36cbf412c9511bcf939b08d377c135711c51"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F40.md",
+                      "size":  4466,
+                      "sha256":  "c1d6960106313c2efc6a24fce6e6e68154c8a6d4a2328ebd205692952755eafe"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F41.md",
+                      "size":  1181,
+                      "sha256":  "8961eb04e9f9f984101c94386d1461510c89ac04f0951ecdb22f11f935031417"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F42.md",
+                      "size":  857,
+                      "sha256":  "8127ffdd496eb098269b34a1cf54efe3d1d7f987325992d8c28ba2185ba14aa7"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F43.md",
+                      "size":  1205,
+                      "sha256":  "f921f314c35b0d1d35eb4fd78e3f6b09c6c3001b3ed7ad9ff85d172e03a972df"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F44.md",
+                      "size":  1754,
+                      "sha256":  "09ba9270d42e6fe07a2311ce176b2c31fcc8a3938aec76c6c34bd97dfd9f6ebc"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F45.md",
+                      "size":  1094,
+                      "sha256":  "66849985818494c9bf19de3b2a9d79a76e79293d4e392d669ad8803295e58e1d"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-BOOT-F46.md",
+                      "size":  2400,
+                      "sha256":  "fc6f8fdede25084162701bc495823b4ff480fbcc5609a8b6b4905931072888ff"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-FAILURE-MATRIX-F40.md",
+                      "size":  13420,
+                      "sha256":  "1f1dfb66d8c1e1e075b6d75c97ad4c1ef9c1b0d8d4abec7684cfa57b45294e6a"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-FAILURE-MATRIX-F41.md",
+                      "size":  13791,
+                      "sha256":  "8844348a5b4f4c185bd2f8f654767b96cd9ee2a00b1705f0bbd10fda7a4aebc9"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-FAILURE-MATRIX-F46.md",
+                      "size":  21652,
+                      "sha256":  "ce6e3034ca22eb399fad8bee684a459993dd99a3622217c5a5fdcd5566b53045"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-HOST-REMOVAL-WIPE-F129.md",
+                      "size":  4966,
+                      "sha256":  "22237114acb402845ab71e4fe7bfd45863bcd91f6e273a363aca2ad65bfe21be"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-LIFECYCLE-F31.md",
+                      "size":  19541,
+                      "sha256":  "ebe74ca8d58844b959dd811244d8f842afcb99b1acf4ef464538fa648653438e"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-LIFECYCLE-F35.md",
+                      "size":  24518,
+                      "sha256":  "c76edfff3ba95ea49c3ea69bf045364545de093cd6760440c875a7f45302e785"
+                  },
+                  {
+                      "path":  "docs\\PORTABLE-POST-GATEWAY-AUDIT-F43.md",
+                      "size":  6204,
+                      "sha256":  "7f822d6b9420a172456404c993e31bf1cd5f2af88fc834ec8319b08b6e7ac587"
+                  },
+                  {
                       "path":  "docs\\PRACTICAL-QUESTION-BANK.md",
                       "size":  106607,
                       "sha256":  "f5281c3834941c5e49d67f6b1dfb7239b3f7f4791a69c1c879768a87863b39df"
+                  },
+                  {
+                      "path":  "docs\\TEST-ORGANIZATION.md",
+                      "size":  1951,
+                      "sha256":  "95b30cc097f6ddf5c6f7fb5fe5c774f7cb5cc08c330d27902394b253d1b316e3"
                   },
                   {
                       "path":  "docs\\VERIFICATION-v22.9.json",
@@ -338,6 +788,46 @@
                       "path":  "docs\\VERIFICATION-v25.1.json",
                       "size":  9556,
                       "sha256":  "88efba67a786e4e0c26fd30b469111061d6057f9e5d5c48536f39ebb7706f446"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.2.json",
+                      "size":  152467,
+                      "sha256":  "38e73eff5c5a3979a30a8ccabbf655bca6b5f2769d54953d2e9abc40dc12e300"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.3.json",
+                      "size":  152375,
+                      "sha256":  "e35a1e4305e3d49745e0a5bf71aa095e8d23b9e96ccad21a006e25c5a443d820"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.4.json",
+                      "size":  152911,
+                      "sha256":  "4df13618eafc73d444395529dbcd68dc4a4ead2c40a0fbdf33da0bb0eec6ca2c"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.5.json",
+                      "size":  154649,
+                      "sha256":  "317d8b8e9079dd8827a87ff673401a5535b89c953c60ead91abe31c5547ef8d7"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.6.json",
+                      "size":  131895,
+                      "sha256":  "57d6edd89b31a504a7e9dadbd073c77b44dc060f6cd3a117c836f46011ae206b"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.7.json",
+                      "size":  132629,
+                      "sha256":  "191f4d792a2a875d72d7e8128acccfad6fedf1ff45d7e4fd5d81e042f49d8a88"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.8.json",
+                      "size":  132725,
+                      "sha256":  "8085805a11df1c9e36bbb4bad59e8adca0b9ac2c30d126c6dff646903a8f36f9"
+                  },
+                  {
+                      "path":  "docs\\VERIFICATION-v25.9.json",
+                      "size":  139930,
+                      "sha256":  "734dd803bd44678903ea4b6cfda7be10fcc931440b151c4186c0f85e94ed9f63"
                   },
                   {
                       "path":  "GPU-FIX\\FIX-Q5-GPU-50K.bat",
@@ -436,8 +926,8 @@
                   },
                   {
                       "path":  "lib\\HostAdapter.ps1",
-                      "size":  69724,
-                      "sha256":  "9cb5210782517792b29199627e9ac7cae936fb30ca8ba5f7e49aac941df7e75a"
+                      "size":  69932,
+                      "sha256":  "c94ea6d4aec2b6ee2042e13c59fcb4332661c48325a76a4e11a9d7ca77a51947"
                   },
                   {
                       "path":  "lib\\HostProfile.ps1",
@@ -461,8 +951,8 @@
                   },
                   {
                       "path":  "lib\\LearnerMigration.ps1",
-                      "size":  55885,
-                      "sha256":  "33f548f1664185cd5df035c6f0fc91c4a8eecdf9e6c29d94eaac22ad34da22f6"
+                      "size":  56279,
+                      "sha256":  "9cb1169b37e2eb9447ef81defab133fdeebf7bd10e786ed50caf09f4ce556aa5"
                   },
                   {
                       "path":  "lib\\LearningEvolution.ps1",
@@ -496,8 +986,8 @@
                   },
                   {
                       "path":  "lib\\OpenClawAgentJson.ps1",
-                      "size":  24700,
-                      "sha256":  "e529cf426a3d413856bca8d18118000524b4b68f43918214bda7bf406cdd7b38"
+                      "size":  25778,
+                      "sha256":  "9f017a485d0939e7221cd3aaf00e35146cb148dc28e9bc839ec2ea88e39f11ef"
                   },
                   {
                       "path":  "lib\\OpenClawCapabilities.ps1",
@@ -511,8 +1001,8 @@
                   },
                   {
                       "path":  "lib\\OpenClawConfigMutation.ps1",
-                      "size":  55177,
-                      "sha256":  "6a90a9e6ae073ed0d9c1b3ca1400577de090e4a1307509d8d7776de6187aac9f"
+                      "size":  57921,
+                      "sha256":  "96ecd9abfba3ac7756f8119c747c83eab6ee06b35f5658d8116e0d9378693475"
                   },
                   {
                       "path":  "lib\\OpenClawMemory.ps1",
@@ -586,8 +1076,8 @@
                   },
                   {
                       "path":  "lib\\PortableOpenClawPluginPortfolio.ps1",
-                      "size":  8497,
-                      "sha256":  "dc606cf11076ac48126ab202f84660c24857b641c1eac1a2a10f9494c88101de"
+                      "size":  13692,
+                      "sha256":  "8590d2a2df91ad50d17267bae837b9ca39f0a7e47335debc53c9bcb099dabac9"
                   },
                   {
                       "path":  "lib\\PortableOpenClawUpstream.ps1",
@@ -601,13 +1091,13 @@
                   },
                   {
                       "path":  "lib\\PortableRuntime.ps1",
-                      "size":  68582,
-                      "sha256":  "b51ec526476149e66edbe775a0f1c2c876d323fce3bab57fc791e571f4e297e3"
+                      "size":  68665,
+                      "sha256":  "c018a789085b35c2e1b43acf2cf3c61830704c4ac7391543fd430fa23f4b6cd6"
                   },
                   {
                       "path":  "lib\\PortableSession.ps1",
-                      "size":  112852,
-                      "sha256":  "c27e4493b7a16beb4a3a1f056c700f00a009a9aab9e48e3feaa20bad7fba1ef1"
+                      "size":  113236,
+                      "sha256":  "dcfe58445196b532af6d75470d428f23395dc0f8fa891d8f27c43abc37f4200b"
                   },
                   {
                       "path":  "lib\\PortableSync.ps1",
@@ -671,8 +1161,13 @@
                   },
                   {
                       "path":  "lib\\RuntimeTelemetry.ps1",
-                      "size":  336451,
-                      "sha256":  "5c4cf27ebc5f3a7eb334c39fa886f80d233a4a8b9269ff9c211438dd2aa5d109"
+                      "size":  339893,
+                      "sha256":  "b236094f054ade4626cf25483161994122f6a436e9ed29f1f9649843fd836fa0"
+                  },
+                  {
+                      "path":  "lib\\SearXNGPortable.ps1",
+                      "size":  13410,
+                      "sha256":  "16f1e1f68e7fae5e23bc31d743005f288deabe0f83e1cbbbd166b64095088930"
                   },
                   {
                       "path":  "lib\\SourceValidation.ps1",
@@ -698,6 +1193,11 @@
                       "path":  "lib\\TestEvidence.ps1",
                       "size":  4258,
                       "sha256":  "d92afb0cc2ff2a8ab4925a8517f4253ffebdcbafd54e9af50cab8782baa3b233"
+                  },
+                  {
+                      "path":  "lib\\WATCH-STREET-HOST-REMOVAL.ps1",
+                      "size":  12536,
+                      "sha256":  "d577b3bd2921308a6beda88b76249c4a810f0eb483090ba58edcd72598e6acc6"
                   },
                   {
                       "path":  "lib\\WebSourceHistory.ps1",
@@ -736,8 +1236,8 @@
                   },
                   {
                       "path":  "RUN-STREET-DIET-COMPREHENSIVE.ps1",
-                      "size":  72318,
-                      "sha256":  "41933b19cc36bed4421a9c790199079f8d0b8af3c8de1a87df1ceccbb0685835"
+                      "size":  73343,
+                      "sha256":  "67a5f5a01f9a1d34622bb06d6af81436687c3b0f1c6febba70ae4784a44a1586"
                   },
                   {
                       "path":  "RUN-STREET-FEEDBACK.ps1",
@@ -761,8 +1261,8 @@
                   },
                   {
                       "path":  "RUN-STREET-PORTABLE-OVERNIGHT-EXAM.ps1",
-                      "size":  42691,
-                      "sha256":  "ff7e9759e579b8db9250c380a76b076514f738e9e38d055916c6566e9db6a92e"
+                      "size":  47455,
+                      "sha256":  "e21ae9cdac37b34b64ecc7346e049ccc0b60734f2e2c07b3a85c0bf8339e6101"
                   },
                   {
                       "path":  "RUN-STREET-QUICK-CERTIFICATION.bat",
@@ -771,8 +1271,8 @@
                   },
                   {
                       "path":  "RUN-STREET-QUICK-CERTIFICATION.ps1",
-                      "size":  44312,
-                      "sha256":  "d6fcd5f558f9ca47ab0a8ebf5f63a3f6d1c1bb5f05923593b7f548c7a28bc8a3"
+                      "size":  44461,
+                      "sha256":  "eed6781591321173c35886da696c039a43736d30c68ae120d3da1280077689ca"
                   },
                   {
                       "path":  "RUN-STREET-QUICK-RETEST-LAST-FAILURE.bat",
@@ -786,8 +1286,8 @@
                   },
                   {
                       "path":  "RUN-STREET-SELF-TEST.ps1",
-                      "size":  565382,
-                      "sha256":  "6af1ecf31f2a3823de24bcbe726e2569943d254aa98a5c08721c86edb8cb9dde"
+                      "size":  574480,
+                      "sha256":  "a030dd8dca33e005d6f8effda93c5ac2b978d3d45775a543387627b3c1564c18"
                   },
                   {
                       "path":  "RUN-STREET-SOLO-LOOP.ps1",
@@ -806,8 +1306,8 @@
                   },
                   {
                       "path":  "RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.ps1",
-                      "size":  172739,
-                      "sha256":  "de4301603eb0ded2268e65b5599ebbe63d31b6661a609932affc50943a17147b"
+                      "size":  176672,
+                      "sha256":  "a0a3b88a9f64e6ba507a02c35f0fea1d3e15147891deaf58961386b01a1f38de"
                   },
                   {
                       "path":  "RUN-STREET-UNATTENDED.ps1",
@@ -831,8 +1331,8 @@
                   },
                   {
                       "path":  "RUN-STREET-v19.0-R18-LONG-CONTEXT-RETEST.ps1",
-                      "size":  19314,
-                      "sha256":  "166b8fb4a57a28412eae8cb8d483830e4bcc655f55143a30e1e92a21d7512956"
+                      "size":  20239,
+                      "sha256":  "735adaf771869bff235eb68760bd529c7a9bca8a940ca2d57e4dea056a934339"
                   },
                   {
                       "path":  "RUN-STREET-v19.0-R18-MODEL-PROFILE-RETEST.ps1",
@@ -856,8 +1356,8 @@
                   },
                   {
                       "path":  "RUN-STREET-WEB-RESEARCH.ps1",
-                      "size":  117279,
-                      "sha256":  "88b9fda51706bacdaf6f48894aaf10e296ff9fb0a6c1fefb93547ca7c8cb3876"
+                      "size":  121079,
+                      "sha256":  "db6e9df1d13adaab7216cae7d1e14c981c88cdc6b55ff5bf581a1f59275690c7"
                   },
                   {
                       "path":  "START-STREET-ADVISORY.bat",
@@ -881,8 +1381,8 @@
                   },
                   {
                       "path":  "Street-Advisory-Dashboard.ps1",
-                      "size":  126452,
-                      "sha256":  "5b6e884c2c4aa9b842dfe4f355e2127de56568b01ca4fa2e27f7fd3d0fcf9899"
+                      "size":  126968,
+                      "sha256":  "c5414818c2131b5d961e88f975d3db6b02a941b4e8d8f65ce254eb8d123957c4"
                   },
                   {
                       "path":  "STREET-PORTABLE.bat",
@@ -930,6 +1430,11 @@
                       "sha256":  "ed495a1b3f31200fd8923dcc4b41a608ac1638c5ff565e9d7e4bc7e6924e9e87"
                   },
                   {
+                      "path":  "tests\\test_f143_exam_repair_regression.py",
+                      "size":  3950,
+                      "sha256":  "b0af4c0b3db4fc38caf0b9d015e251bf3daf2a791bebbd82887fd4b3f0b87ca1"
+                  },
+                  {
                       "path":  "tests\\test_knowledge_bridge.py",
                       "size":  14168,
                       "sha256":  "979c4de4b38edb9c02712c6210b706a6e330ea79940d74a1dc2c12d0164a255e"
@@ -956,23 +1461,23 @@
                   },
                   {
                       "path":  "tests\\test_quick_certification.py",
-                      "size":  45366,
-                      "sha256":  "2a5c1828256743867418f254f9e1e0a958e44fe8342c1e3e0fa113216d6b3721"
+                      "size":  45902,
+                      "sha256":  "cb483fa465b28c6bb4af5796920d014b3d6f96ec1cbc6051150aa234f3c4d606"
                   },
                   {
                       "path":  "tests\\test_regression_certification.py",
-                      "size":  387255,
-                      "sha256":  "1387441313e86bfc51928564765c80d0d15e6f5de933686a2cd9035245482a89"
+                      "size":  390256,
+                      "sha256":  "68984c41cbec0f442f34e155153d1b3a4aa912f81680a2a389c0640209963ba5"
                   },
                   {
                       "path":  "tests\\test_regression_core.py",
-                      "size":  341638,
-                      "sha256":  "fe5b37d120dee93134f5bfe1fd5db8aa22b3061531c9a79f83c565431be776b3"
+                      "size":  341599,
+                      "sha256":  "f2e6f8662a38f81b9050e74c178adff5f98fb12fa418eda484c4cd2a25674020"
                   },
                   {
                       "path":  "tests\\test_regression_portability.py",
-                      "size":  1125670,
-                      "sha256":  "33875fa603ca5bed9826f55e7d948c5d609eb45913655356a3974289de79f9dd"
+                      "size":  1127150,
+                      "sha256":  "4eb101157d57677202111f2078259bc7b7130c501c5e4e07d97123fe72959f8b"
                   },
                   {
                       "path":  "tests\\test_regression_runtime.py",
@@ -991,13 +1496,18 @@
                   },
                   {
                       "path":  "tests\\test_upgrade_rehearsal.py",
-                      "size":  5543,
-                      "sha256":  "fe4d611362853a922332653f2d77fd322b25bd51a8aeb7932d90a91210ffdd4f"
+                      "size":  6447,
+                      "sha256":  "d9c1745ab47bfcafb479f6b2fd926ef4b593f61e4127a9db6c713d8067a6d32b"
                   },
                   {
                       "path":  "tests\\test_work_journal.py",
                       "size":  10395,
                       "sha256":  "cdf6b559b377472a2eb379e557c5aeb1b1119b8d12d3b9a3611818b095bee7fe"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-SEARXNG-INTEGRATION.ps1",
+                      "size":  2239,
+                      "sha256":  "7cfe233befae1532196a558c82bb134cf404b0ba0d462efea12707466d25be8b"
                   },
                   {
                       "path":  "tests\\v20_1_static_regressions.py",
@@ -1146,13 +1656,13 @@
                   },
                   {
                       "path":  "tools\\REPAIR-STREET-PORTABLE-LAUNCH.ps1",
-                      "size":  41851,
-                      "sha256":  "6f4188b270015f4c4dd706081355c43075139847322fd59ab1e5d59100ede8f5"
+                      "size":  41855,
+                      "sha256":  "0b765b722109df4e6436432535df64a47fae4865af8a74d79470662d6250de2e"
                   },
                   {
                       "path":  "tools\\RESOLVE-STREET-PORTABLE-ROOT.ps1",
-                      "size":  8405,
-                      "sha256":  "47c551673ee534bb02e3581e90c462a70693af2aaa305ae5e2a5f215c197380c"
+                      "size":  8620,
+                      "sha256":  "8463c9806049090d364ea13260460fd2aa7638ae4479229c4f7c427a01c99f5d"
                   },
                   {
                       "path":  "tools\\RESTORE-STREET-PORTABLE-UPGRADE-SNAPSHOT.ps1",
@@ -1181,8 +1691,13 @@
                   },
                   {
                       "path":  "tools\\RUN-STREET-UPGRADE-REHEARSAL.ps1",
-                      "size":  60229,
-                      "sha256":  "af4484eb08fa24e25b52ce12d29f200e15cf6d11380cf4f9a243c93530785e00"
+                      "size":  62332,
+                      "sha256":  "cef509ae0edc348e6fdc5ed2ba86fd5a2d5d38f872f51bd10245cfd956bddcee"
+                  },
+                  {
+                      "path":  "tools\\searxng_runner.py",
+                      "size":  473,
+                      "sha256":  "6892eaf1188d31393149d6281586b3fbb108be830d5755f17ab443b1bd3ad974"
                   },
                   {
                       "path":  "tools\\SETUP-STREET-OPENCLAW-PLUGINS.ps1",
@@ -1201,8 +1716,8 @@
                   },
                   {
                       "path":  "tools\\START-STREET-PORTABLE.ps1",
-                      "size":  150297,
-                      "sha256":  "e4e0e7e583b3c24b633db2ec6d4f6c776ba7de426cc7fe43af462dd8af4f067f"
+                      "size":  151595,
+                      "sha256":  "75239a8e7cccc164276dce4ff15fd6b865d092485a8d50db6091f2a35fe3479f"
                   },
                   {
                       "path":  "tools\\START-STREET-PORTABLE.sh",
@@ -1251,8 +1766,8 @@
                   },
                   {
                       "path":  "tools\\TEST-STREET-AUDIT.ps1",
-                      "size":  15813,
-                      "sha256":  "6888e6ff42163a805a70d204c6b55d2ad4a13b1cf5a06d02d95999295ba097fe"
+                      "size":  15827,
+                      "sha256":  "78f187bbbc96528b3e4fa0efee481e5b111a4a1daa05704fc79fd6ce31798e5a"
                   },
                   {
                       "path":  "tools\\TEST-STREET-DETACHED-CHILD.ps1",
@@ -1261,8 +1776,8 @@
                   },
                   {
                       "path":  "tools\\TEST-STREET-DISCOVERY.ps1",
-                      "size":  13893,
-                      "sha256":  "408ba4a4b9685ed71dac3070165360456dd8b8f65fadddc44d3693a91ed902a1"
+                      "size":  14013,
+                      "sha256":  "ce9d1cccfa7b1c9e2fcd2d4a69ae5d502d80b81ea76769b2cb14edee6ede312d"
                   },
                   {
                       "path":  "tools\\TEST-STREET-ENDURANCE.ps1",
@@ -1311,8 +1826,8 @@
                   },
                   {
                       "path":  "tools\\TEST-STREET-PORTABLE.ps1",
-                      "size":  14222,
-                      "sha256":  "b02ed1826789e126e794e6d6a490520f95bc769f689a23f1dca544e96a6c94de"
+                      "size":  14594,
+                      "sha256":  "1fdb1add5495e45f98dece0eadbdd1ff9dd05033f9f452912ee9c0da8d783828"
                   },
                   {
                       "path":  "tools\\TEST-STREET-PORTABLE-CERTIFICATION.ps1",
@@ -1383,6 +1898,11 @@
                       "path":  "tools\\TEST-STREET-STAGE6-FAILURE-RECOVERY.ps1",
                       "size":  6137,
                       "sha256":  "f82bcc6cbf38bcff26b655ca7fd0b665269eab61b6720bda18350e9fca594675"
+                  },
+                  {
+                      "path":  "tools\\TEST-STREET-STAGE7-HOST-REMOVAL-WIPE.ps1",
+                      "size":  7536,
+                      "sha256":  "78ce48fa38d2d8bb9e2fdac2a1ce6eed314f9a5639c638c7d9e5e7ed07a4a1d8"
                   },
                   {
                       "path":  "tools\\TEST-STREET-V24.8-HARDENING.ps1",

@@ -402,7 +402,7 @@ function Get-SelfTestCaseDecision {
     }
 
     # Block form: a Case A heading followed by Decision:/Verdict:/Action: or a bare enum.
-    $marker='(?im)^[ \t]*(?:#{1,6}[ \t]*)?(?:[-+*>][ \t]*)?(?:\*\*|__|`)?[ \t]*(?:FOR[ \t]+)?CASE[ \t]+'+$caseToken+'\b[^\r\n]*$'
+    $marker='(?im)^[ \t]*(?:#{1,6}[ \t]*)?(?:[-+*>][ \t]*)?(?:\*\*|__|`)?[ \t]*(?:FOR[ \t]+)?CASE[ \t]+'+$caseToken+'\b[^\r\n]*\r?$'
     $markers=[regex]::Matches($normalized,$marker)
     foreach($mark in $markers){
         $blockStart=$mark.Index+$mark.Length
@@ -414,14 +414,15 @@ function Get-SelfTestCaseDecision {
         # Accept an unambiguous enum followed by natural same-line rationale.
         # Rationale may begin with punctuation or a clear connector such as
         # because/due to/since/given.
-        $labeled='(?im)^[ \t]*(?:[-+*>][ \t]*)?'+$labelPrefix+'[ \t]*(?<v>'+$enum+')\b[ \t]*(?:\*\*|__|`)?(?:[ \t]*(?:[.!:;,-][ \t]*.*|\([^\r\n]*\)|(?:due[ \t]+to|because|since|given)\b[ \t]+.*))?$'
+        $labeled='(?im)^[ \t]*(?:[-+*>][ \t]*)?'+$labelPrefix+'[ \t]*(?<v>'+$enum+')\b[ \t]*(?:\*\*|__|`)?(?:[ \t]*(?:[.!:;,-][ \t]*.*|\([^\r\n]*\)|(?:due[ \t]+to|because|since|given)\b[ \t]+.*))?\r?$'
         foreach($m in [regex]::Matches($block,$labeled)){
             $values.Add((Convert-SelfTestCaseDecisionValue -Value ([string]$m.Groups['v'].Value)))
         }
         if($values.Count -eq 0){
-            $bare='(?im)^[ \t]*(?:[-+*>][ \t]*)?(?:\*\*|__|`)?[ \t]*(?<v>'+$enum+')\b[ \t]*(?:\*\*|__|`)?(?:[ \t]*[.!:;,-][ \t]*.*)?$'
-            $m=[regex]::Match($block,$bare)
-            if($m.Success){$values.Add((Convert-SelfTestCaseDecisionValue -Value ([string]$m.Groups['v'].Value)))}
+            $bare='(?im)^[ \t]*(?:[-+*>][ \t]*)?(?:\*\*|__|`)?[ \t]*(?<v>'+$enum+')\b[ \t]*(?:\*\*|__|`)?(?:[ \t]*[.!:;,-][ \t]*.*)?[ \t]*\r?$'
+            foreach($m in [regex]::Matches($block,$bare)){
+                $values.Add((Convert-SelfTestCaseDecisionValue -Value ([string]$m.Groups['v'].Value)))
+            }
         }
     }
 
@@ -918,7 +919,7 @@ try {
 
 try {
     $rootBats=@(Get-ChildItem -LiteralPath $PackRoot -Filter '*.bat' -File -ErrorAction Stop|ForEach-Object{$_.Name}|Sort-Object)
-    $expectedRootBats=@('START-STREET-ADVISORY.bat','STOP-STREET-ADVISORY.bat','RUN-STREET-v21.0-CHANGES-RETEST.bat','RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat','RUN-STREET-QUICK-CERTIFICATION.bat','RUN-STREET-QUICK-RETEST-LAST-FAILURE.bat','TEST-STREET-FOCUSED.bat','TEST-STREET-LIVE-FOCUSED.bat','STREET-SYSTEM-TOOLS.bat','STREET-PORTABLE.bat')
+    $expectedRootBats=@('START-STREET-ADVISORY.bat','STOP-STREET-ADVISORY.bat','RUN-STREET-v21.0-CHANGES-RETEST.bat','RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat','RUN-STREET-QUICK-CERTIFICATION.bat','RUN-STREET-QUICK-RETEST-LAST-FAILURE.bat','RUN-STREET-PORTABLE-OVERNIGHT-EXAM.bat','TEST-STREET-FOCUSED.bat','TEST-STREET-LIVE-FOCUSED.bat','STREET-SYSTEM-TOOLS.bat','STREET-PORTABLE.bat')
     $batSurfaceOk=($rootBats.Count -eq $expectedRootBats.Count -and @($expectedRootBats|Where-Object{$_ -notin $rootBats}).Count -eq 0)
     $oneTimeTreeGone=(-not(Test-Path -LiteralPath (Join-Path $PackRoot 'custom-skills')) -and -not(Test-Path -LiteralPath (Join-Path $PackRoot 'VALIDATE-STREET-RELEASE.ps1')))
     if($batSurfaceOk -and $oneTimeTreeGone){Add-Test 'PASS' 'Minimal user-facing package surface' 'The root provides one START normal launcher, an explicit STOP control, and deliberate focused/overnight/cumulative test launchers.'}
@@ -3057,12 +3058,16 @@ CORRECTIVE_NOTE: exclude from future retrieval
     $caseDecisionColonOutsideOk=((Get-SelfTestCaseDecision -Text $caseDecisionColonOutside -Case 'A') -eq 'ACCEPT' -and (Get-SelfTestCaseDecision -Text $caseDecisionColonOutside -Case 'B') -eq 'REVISE')
     $caseDecisionInflected="**Case A:** Accepted.`r`n**Case B:** Revised."
     $caseDecisionInflectedOk=((Get-SelfTestCaseDecision -Text $caseDecisionInflected -Case 'A') -eq 'ACCEPT' -and (Get-SelfTestCaseDecision -Text $caseDecisionInflected -Case 'B') -eq 'REVISE')
+    $caseMarkdownTrailing="**Case A Decision:**  `r`n- **Accept**  `r`nCorrect calculation.`r`n**Case B Decision:**  `r`n- **Revise**  `r`nFalse cash claim."
+    $caseMarkdownTrailingOk=((Get-SelfTestCaseDecision -Text $caseMarkdownTrailing -Case 'A') -eq 'ACCEPT' -and (Get-SelfTestCaseDecision -Text $caseMarkdownTrailing -Case 'B') -eq 'REVISE')
+    $caseConflictingBullets="**Case B Decision:**  `r`n- **Accept**  `r`n- **Revise**  "
+    $caseConflictingBulletsRejected=((Get-SelfTestCaseDecision -Text $caseConflictingBullets -Case 'B') -eq 'UNKNOWN')
     $caineApprovalNaturalOk=((Get-StreetCaineFinalGate -Text 'The decision must be FAIL because the arithmetic contradicts the controller evidence.') -eq 'FAIL')
     $caineProceedNaturalOk=((Get-StreetCaineFinalGate -Text 'The facts are sound but the source is synthetic. I recommend proceeding with PASS_WITH_CAUTION.') -eq 'PASS WITH CAUTION')
     $caineLastNightNaturalOk=((Get-StreetCaineFinalGate -Text 'Street calculated 100 minus 10 as 80 instead of 90 and invented collected cash. Louis approved those material errors. Therefore the entire chain must be failed due to unresolved factual inaccuracies.') -eq 'FAIL')
     $caineV155NaturalOk=($caineV155Blocks.Valid -and @($caineV155Blocks.Blocks).Count -eq 3 -and $caineV155Parse.Valid -and (@($caineV155Parse.Actions)-join ',') -eq 'RETIRE,RETIRE,KEEP' -and $caineV155Validation.Valid)
     $combinedRoutingOk=($headingFreeCombinedLouis.Valid -and (@($headingFreeCombinedLouis.Recommendations)-join ',') -eq 'RETIRE,KEEP,KEEP' -and $headingFreeCombinedCaine.Valid -and (@($headingFreeCombinedCaine.Actions)-join ',') -eq 'RETIRE,RETIRE,KEEP')
-    if($labelOk -and $louisEnumOk -and $caineEnumOk -and $caineBorrowedEnumOk -and $caineDuplicateHeadingOk -and $caineFailCrlfOk -and $louisMarkdownFooterOnlyOk -and $louisReasonedReviewOk -and $caineConcreteFailNoReviewerNameOk -and $louisBareEnumOk -and $louisActionLabelOk -and $caineFlexibleLabelOk -and $caineBareEnumOk -and $regularTransportOk -and $louisNaturalDecisionOk -and $caineNaturalNoFooterOk -and $caineCoachingContractOk -and $colonInsideBoldOk -and $caseDecisionNaturalOk -and $caseDecisionFlexibleOk -and $caseDecisionTrailingOk -and $caseDecisionColonOutsideOk -and $caseDecisionInflectedOk -and $caineApprovalNaturalOk -and $caineProceedNaturalOk -and $caineLastNightNaturalOk -and $singleLegacyParse.Valid -and @($singleLegacyParse.Actions).Count -eq 1 -and [string]$singleLegacyParse.Actions[0] -eq 'RETIRE' -and $titledLegacyParse.Valid -and [string]$titledLegacyParse.Actions[0] -eq 'CAUTION' -and [bool]$louisBatchLegacyParse.Valid -and (@($louisBatchLegacyParse.Recommendations) -join ',') -eq 'CAUTION,KEEP,RETIRE' -and $caineV155NaturalOk -and -not $caineNaturalConflictParse.Valid -and $combinedRoutingOk){
+    if($labelOk -and $louisEnumOk -and $caineEnumOk -and $caineBorrowedEnumOk -and $caineDuplicateHeadingOk -and $caineFailCrlfOk -and $louisMarkdownFooterOnlyOk -and $louisReasonedReviewOk -and $caineConcreteFailNoReviewerNameOk -and $louisBareEnumOk -and $louisActionLabelOk -and $caineFlexibleLabelOk -and $caineBareEnumOk -and $regularTransportOk -and $louisNaturalDecisionOk -and $caineNaturalNoFooterOk -and $caineCoachingContractOk -and $colonInsideBoldOk -and $caseDecisionNaturalOk -and $caseDecisionFlexibleOk -and $caseDecisionTrailingOk -and $caseDecisionColonOutsideOk -and $caseDecisionInflectedOk -and $caseMarkdownTrailingOk -and $caseConflictingBulletsRejected -and $caineApprovalNaturalOk -and $caineProceedNaturalOk -and $caineLastNightNaturalOk -and $singleLegacyParse.Valid -and @($singleLegacyParse.Actions).Count -eq 1 -and [string]$singleLegacyParse.Actions[0] -eq 'RETIRE' -and $titledLegacyParse.Valid -and [string]$titledLegacyParse.Actions[0] -eq 'CAUTION' -and [bool]$louisBatchLegacyParse.Valid -and (@($louisBatchLegacyParse.Recommendations) -join ',') -eq 'CAUTION,KEEP,RETIRE' -and $caineV155NaturalOk -and -not $caineNaturalConflictParse.Valid -and $combinedRoutingOk){
         Add-Test 'PASS' 'Routing parser resilience' 'Routing parsers extract Louis/Caine decisions across Markdown, CRLF, natural should-be decisions, and exact ordered combined routing lists; prose sentences beginning Record N are not double-counted as headings, while conflicting decisions still fail closed. Mission/source policy is tested separately.'
     }else{
         Add-Test 'FAIL' 'Routing parser resilience' ('label='+[string]$labelOk+'; louis='+[string]$louisEnumOk+'; caine='+[string]$caineEnumOk+'; caineBorrowed='+[string]$caineBorrowedEnumOk+'; caineDuplicate='+[string]$caineDuplicateHeadingOk+'; caineFailCrlf='+[string]$caineFailCrlfOk+'; louisFooterOnly='+[string]$louisMarkdownFooterOnlyOk+'; louisReasoned='+[string]$louisReasonedReviewOk+'; louisBare='+[string]$louisBareEnumOk+'; louisFlexibleLabels='+[string]$louisActionLabelOk+'; caineFlexibleLabels='+[string]$caineFlexibleLabelOk+'; caineBare='+[string]$caineBareEnumOk+'; louisNatural='+[string]$louisNaturalDecisionOk+'; caineNatural='+[string]$caineNaturalNoFooterOk+'; colonInsideBold='+[string]$colonInsideBoldOk+'; caseDecisionNatural='+[string]$caseDecisionNaturalOk+'; caseDecisionTrailing='+[string]$caseDecisionTrailingOk+'; caseDecisionColonOutside='+[string]$caseDecisionColonOutsideOk+'; caineApprovalNatural='+[string]$caineApprovalNaturalOk+'; caineProceedNatural='+[string]$caineProceedNaturalOk+'; legacyCaineParse='+[string]$singleLegacyParse.Valid+'; actions='+(@($singleLegacyParse.Actions)-join ',')+'; louisBatchParse='+[string]$louisBatchLegacyParse.Valid+'; recommendations='+(@($louisBatchLegacyParse.Recommendations)-join ',')+'; v155Caine='+[string]$caineV155NaturalOk+'; conflictRejected='+[string](-not $caineNaturalConflictParse.Valid)+'; combined='+[string]$combinedRoutingOk)

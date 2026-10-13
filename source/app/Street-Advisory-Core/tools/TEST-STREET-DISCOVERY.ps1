@@ -126,7 +126,7 @@ try{
     }
     Test-DiscoveryCase 'Three-source, URL-once and model/review safeguards remain present' {
         $release=Get-StreetAdvisoryReleaseProfile
-        Assert-Discovery ($release.WebEvidenceSourceMinimum -eq 3) 'Evidence minimum changed.'
+        Assert-Discovery ($release.WebEvidenceSourceMinimum -eq 2 -and $release.WebEvidenceSourceTarget -eq 3 -and $release.WebEvidenceSourceMaximum -eq 3) 'Two-source floor / three-source target contract changed.'
         Assert-Discovery ($release.AdaptiveStandardContextTokens -eq 32000 -and $release.AdaptiveExtendedContextTokens -eq 50000) 'Context tiers changed.'
         $web=[IO.File]::ReadAllText((Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1'),[Text.Encoding]::UTF8)
         Assert-Discovery ($web.Contains('$currentSourceBlockMap.ContainsKey($canonicalUrl)') -and $web.Contains('Test-StreetWebRetirementIndexed')) 'Current hot-history + durable retirement-index URL guards are missing.'
