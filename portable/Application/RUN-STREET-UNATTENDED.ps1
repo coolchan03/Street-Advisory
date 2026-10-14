@@ -250,6 +250,11 @@ try{
     }
     Write-RunLine PASS ('Controller lock acquired at PID '+$PID+'.')
     $hostRecoveryAttempt=0
+    # Long-run survival: after the strict failure streak, unclassified/transient failures back off (bounded, escalating) instead of ending a 24h+ run.
+    $failureCooldownRound=0
+    $cooldownBaseSeconds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningFailureCooldownBaseSeconds']){[int]$ReleaseProfile.LearningFailureCooldownBaseSeconds}else{300};if($cooldownBaseSeconds -lt 30){$cooldownBaseSeconds=30}
+    $cooldownMaxSeconds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningFailureCooldownMaxSeconds']){[int]$ReleaseProfile.LearningFailureCooldownMaxSeconds}else{3600};if($cooldownMaxSeconds -lt $cooldownBaseSeconds){$cooldownMaxSeconds=$cooldownBaseSeconds}
+    $maxFailureCooldownRounds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningMaxFailureCooldownRounds']){[int]$ReleaseProfile.LearningMaxFailureCooldownRounds}else{24};if($maxFailureCooldownRounds -lt 0){$maxFailureCooldownRounds=0}
 
     do{
         if(Test-Path -LiteralPath $Paths.StopFile -PathType Leaf){Write-RunLine INFO 'Stop file detected; ending after the last committed cycle.';Remove-Item -LiteralPath $Paths.StopFile -Force -ErrorAction SilentlyContinue;break}
@@ -284,6 +289,7 @@ try{
                 Write-RunLine INFO ($noReportMessage+' webCycles='+[string]$State.webCycleCount+'; source history and evidence rules preserved.')
                 if($Compact){[void](Write-StreetConsoleBestEffort -Text $noReportMessage -ForegroundColor 'Yellow')}
             }else{
+                $failureCooldownRound=0
                 Write-RunLine PASS ('Committed cycle: '+$result+'. documentSections='+[string]$State.documentSectionCount+'; webCycles='+[string]$State.webCycleCount+'; managerReviews='+[string]$State.managerReviewCount+'.')
                 if($Compact){[void](Write-StreetConsoleBestEffort -Text ((Get-Date).ToString('HH:mm:ss')+'  Completed: '+$result+' | PDF sections '+[string]$State.documentSectionCount+' | web '+[string]$State.webCycleCount+' | Manager '+[string]$State.managerReviewCount) -ForegroundColor 'Green')}
             }
@@ -389,6 +395,17 @@ try{
             if($Once){throw}
             if($failureClass -eq 'DETERMINISTIC_CONFIGURATION'){throw ('Deterministic runtime/configuration failure. Stopping immediately; retry sleep is not useful. '+$failureMessage+' Inspect '+$LatestPath)}
             if($failureClass -eq 'TERMINAL_SEMANTIC'){throw ('Periodic Manager semantic result is terminal for this cycle after its bounded internal safeguards. The controller stopped immediately instead of burning three identical cycle retries. Inspect '+$LatestPath)}
+            if($limitReached -and -not $CertificationMode -and $failureClass -in @('UNKNOWN_BOUNDED','TRANSIENT_INFRASTRUCTURE') -and $failureCooldownRound -lt $maxFailureCooldownRounds){
+                $failureCooldownRound++
+                $cooldownSeconds=[int][Math]::Min([double]$cooldownMaxSeconds,[double]$cooldownBaseSeconds*[Math]::Pow(2,[Math]::Min(10,$failureCooldownRound-1)))
+                [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'failure-cooldown' -Health 'DEGRADED')
+                Write-RunLine WARN ('FAILURE_COOLDOWN round='+[string]$failureCooldownRound+'/'+[string]$maxFailureCooldownRounds+': '+[string]$MaxConsecutiveFailures+' consecutive '+$failureClass+' failures; pending work preserved; staying alive and retrying after '+[string]$cooldownSeconds+' seconds. A successful committed cycle resets this escalation.')
+                $State.consecutiveFailureCount=0
+                Save-StreetLearningState -Paths $Paths -State $State -ReleaseVersion ([string]$ReleaseProfile.Version)
+                $cooldownCompleted=Wait-StreetControllerResponsive -Seconds $cooldownSeconds -StopFile $Paths.StopFile -HeartbeatIntervalSeconds 30
+                if(-not $cooldownCompleted){if(Test-Path -LiteralPath $Paths.StopFile -PathType Leaf){Remove-Item -LiteralPath $Paths.StopFile -Force -ErrorAction SilentlyContinue};Write-RunLine INFO 'Stop request detected during failure cooldown; ending with pending work preserved.';break}
+                continue
+            }
             if($limitReached){throw ('Maximum consecutive cycle failures reached ('+$MaxConsecutiveFailures+'). The controller stopped rather than retrying indefinitely. Inspect '+$LatestPath)}
             Write-RunLine WARN ('Cycle failed safely; state was preserved. failureClass='+$failureClass+' | nextAction=RETRY_BOUNDED | retryInSeconds='+[string]$IdleSeconds+'.')
         }

@@ -174,6 +174,10 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         RegularLouisBatchesPerCaine = 3
         LearningIdleSeconds = 20
         LearningMaxConsecutiveFailures = 3
+        # Long-run (24h+) survival: a streak of unclassified/transient failures enters an escalating cooldown instead of ending the controller.
+        LearningFailureCooldownBaseSeconds = 300
+        LearningFailureCooldownMaxSeconds = 3600
+        LearningMaxFailureCooldownRounds = 24
         RuntimeHeartbeatSeconds = 10
         ReliabilityDiskLowBytes = 2147483648
         ReliabilityDiskCriticalBytes = 536870912
