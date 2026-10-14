@@ -22,7 +22,7 @@ if($CertificationMode){
     $env:STREET_ADVISORY_HOME=$CertificationHome
 }
 $PackRoot=$PSScriptRoot
-foreach($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\LogRetention.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\ReviewCalibration.ps1')){
+foreach($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\LogRetention.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\RunHealth.ps1','lib\ReviewCalibration.ps1')){
     $path=Join-Path $PackRoot $relative
     if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Missing unattended-learning component: '+$relative)}
     . $path
@@ -251,6 +251,10 @@ try{
     Write-RunLine PASS ('Controller lock acquired at PID '+$PID+'.')
     $hostRecoveryAttempt=0
     # Long-run survival: after the strict failure streak, unclassified/transient failures back off (bounded, escalating) instead of ending a 24h+ run.
+    $script:LastRunHealthAt=(Get-Date).AddDays(-1)
+    $runHealthInterval=if($null -ne $ReleaseProfile.PSObject.Properties['RunHealthIntervalSeconds']){[int]$ReleaseProfile.RunHealthIntervalSeconds}else{3600};if($runHealthInterval -lt 60){$runHealthInterval=60}
+    $artifactRetentionDays=if($null -ne $ReleaseProfile.PSObject.Properties['ArtifactRetentionDays']){[int]$ReleaseProfile.ArtifactRetentionDays}else{30}
+    $artifactRetentionKeep=if($null -ne $ReleaseProfile.PSObject.Properties['ArtifactRetentionKeepNewest']){[int]$ReleaseProfile.ArtifactRetentionKeepNewest}else{300}
     $failureCooldownRound=0
     $cooldownBaseSeconds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningFailureCooldownBaseSeconds']){[int]$ReleaseProfile.LearningFailureCooldownBaseSeconds}else{300};if($cooldownBaseSeconds -lt 30){$cooldownBaseSeconds=30}
     $cooldownMaxSeconds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningFailureCooldownMaxSeconds']){[int]$ReleaseProfile.LearningFailureCooldownMaxSeconds}else{3600};if($cooldownMaxSeconds -lt $cooldownBaseSeconds){$cooldownMaxSeconds=$cooldownBaseSeconds}
@@ -277,6 +281,14 @@ try{
             if([string]$result -eq 'source-limited-no-fresh-evidence'){$State.sourceLimitedStreak=[int]$State.sourceLimitedStreak+1}elseif([string]$result -eq 'web'){$State.sourceLimitedStreak=0}
             Save-StreetLearningState -Paths $Paths -State $State -ReleaseVersion ([string]$ReleaseProfile.Version)
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'cycle-complete' -Health 'ACTIVE')
+            # Hourly observability + housekeeping; both are best-effort and cannot affect the cycle result.
+            if(((Get-Date)-$script:LastRunHealthAt).TotalSeconds -ge $runHealthInterval){
+                $script:LastRunHealthAt=Get-Date
+                $healthSnap=Write-StreetRunHealthReport -Paths $Paths -State $State -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version)
+                if($null -ne $healthSnap){Write-RunLine $(if([string]$healthSnap.health -eq 'HEALTHY'){'INFO'}else{'WARN'}) ('RUN_HEALTH '+[string]$healthSnap.health+' | cycles total='+[string]$healthSnap.cycles.total+' last1h='+[string]$healthSnap.cycles.last1h+' last6h='+[string]$healthSnap.cycles.last6h+$(if($healthSnap.flags.Count -gt 0){' | '+(@($healthSnap.flags) -join '; ')}else{''}))}
+                $retentionRemoved=Invoke-StreetArtifactRetention -Paths $Paths -RetentionDays $artifactRetentionDays -KeepNewest $artifactRetentionKeep
+                if([int]$retentionRemoved -gt 0){Write-RunLine INFO ('Retention removed '+[string]$retentionRemoved+' raw web-research run folder(s) older than '+[string]$artifactRetentionDays+' days.')}
+            }
             if([string]$result -in @('source-limited-no-fresh-evidence','review-rejected-no-acceptance','semantic-rejected-no-acceptance','transient-infrastructure-retry','transient-infrastructure-rotated','provider-cooldown-wait')){
                 $noReportMessage=switch([string]$result){
                     'source-limited-no-fresh-evidence' {'No report produced; topic rotation saved.'}

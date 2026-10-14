@@ -55,3 +55,26 @@ def test_edited_powershell_braces_balance():
                 "lib/RuntimeTelemetry.ps1", "lib/KnowledgeLifecycle.ps1", "lib/AtomicFiles.ps1", "lib/ReliabilityGuard.ps1"):
         t = text(rel)
         assert t.count("{") == t.count("}"), rel
+
+
+def test_run_health_and_retention_are_wired_and_best_effort():
+    h = text("lib/RunHealth.ps1")
+    for name in ("function Get-StreetRunHealthSnapshot", "function Write-StreetRunHealthReport", "function Invoke-StreetArtifactRetention",
+                 "NO_PROGRESS_6H", "LOW_TOPIC_DIVERSITY", "SOURCE_LIMITED_STREAK"):
+        assert name in h
+    assert h.count("{") == h.count("}")
+    u = text("RUN-STREET-UNATTENDED.ps1")
+    assert "lib\\RunHealth.ps1" in u and "Write-StreetRunHealthReport" in u and "Invoke-StreetArtifactRetention" in u
+    # retention may only ever delete raw per-run folders
+    assert "Web-Research-*" in h and "Remove-Item" in h and h.count("Remove-Item") == 1
+
+
+def test_every_dot_sourced_library_exists():
+    import re
+    for rel in ("RUN-STREET-UNATTENDED.ps1", "RUN-STREET-SOLO-LOOP.ps1", "RUN-STREET-REGULAR-CYCLE.ps1", "RUN-STREET-SUPERVISED.ps1"):
+        for lib in re.findall(r"'(lib\\[A-Za-z0-9_.-]+\.ps1)'", text(rel)):
+            assert (ROOT / lib.replace("\\", "/")).is_file(), (rel, lib)
+
+
+def test_open_question_ledger_open_rows_are_capped():
+    assert "-gt 400" in text("lib/LearningLoop.ps1") and "'abandoned'" in text("lib/LearningLoop.ps1")

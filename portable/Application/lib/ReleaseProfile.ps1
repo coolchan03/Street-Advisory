@@ -182,6 +182,9 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         LearningNativeToolTimeoutSeconds = 900
         LearningWebChildTimeoutSeconds = 7200
         InferenceSlotMaxWaitSeconds = 1800
+        RunHealthIntervalSeconds = 3600
+        ArtifactRetentionDays = 30
+        ArtifactRetentionKeepNewest = 300
         RuntimeHeartbeatSeconds = 10
         ReliabilityDiskLowBytes = 2147483648
         ReliabilityDiskCriticalBytes = 536870912

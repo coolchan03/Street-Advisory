@@ -2933,6 +2933,12 @@ function Read-StreetOpenQuestionLedger {
 function Save-StreetOpenQuestionLedger {
     param([Parameter(Mandatory=$true)]$Paths,[Parameter(Mandatory=$true)]$Ledger)
     $open=@($Ledger.items|Where-Object{[string]$_.status -eq 'open'})
+    # Cap open rows (oldest become 'abandoned') so a long run cannot grow the ledger past its read limit and lose every open question.
+    if($open.Count -gt 400){
+        $overflowCount=$open.Count-400
+        foreach($row in @($open|Sort-Object {[string]$_.lastAttempt}|Select-Object -First $overflowCount)){$row.status='abandoned'}
+        $open=@($Ledger.items|Where-Object{[string]$_.status -eq 'open'})
+    }
     $closed=@($Ledger.items|Where-Object{[string]$_.status -ne 'open'}|Sort-Object {[string]$_.lastAttempt}|Select-Object -Last 200)
     $all=New-Object 'System.Collections.Generic.List[object]'
     foreach($row in $open){$all.Add($row)};foreach($row in $closed){$all.Add($row)}
