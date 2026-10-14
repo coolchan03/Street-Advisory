@@ -422,9 +422,12 @@ try{
         if([bool]$discontinuity.Detected){
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'wake-revalidation' -Health 'RECOVERING')
             Write-RunLine WARN ('WAKE_REVALIDATION: detected '+[string]$discontinuity.Reason+' gapSeconds='+[string]$discontinuity.GapSeconds+'; revalidating disk, memory, transport, and model route before continuing.')
-            [void](Invoke-StreetReliabilityPreflight -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode)
-            $transport=Test-StreetEvolutionTransport -TimeoutSeconds 20
-            foreach($agentId in @($StreetAgentId,$LouisAgentId,$ManagerAgentId)){if([string](Get-StreetDirectOllamaModelForAgent -AgentId $agentId) -ine $ExpectedModel){throw ('DETERMINISTIC_CONFIGURATION: model route changed during wake recovery for '+$agentId+'.')}}
+            # After sleep/wake Python, AV and the OpenClaw gateway are often cold; a failure here must not end the run. The next cycle re-validates the runtime fingerprint and model route at its own boundary.
+            try{
+                [void](Invoke-StreetReliabilityPreflight -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode)
+                $transport=Test-StreetEvolutionTransport -TimeoutSeconds 20
+                foreach($agentId in @($StreetAgentId,$LouisAgentId,$ManagerAgentId)){if([string](Get-StreetDirectOllamaModelForAgent -AgentId $agentId) -ine $ExpectedModel){throw ('DETERMINISTIC_CONFIGURATION: model route changed during wake recovery for '+$agentId+'.')}}
+            }catch{Write-RunLine WARN ('WAKE_REVALIDATION deferred (will be re-checked at the next cycle boundary): '+[string]$_.Exception.Message)}
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'recovered' -Health 'ACTIVE')
         }
     }while($true)

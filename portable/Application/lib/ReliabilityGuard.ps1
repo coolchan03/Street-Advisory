@@ -91,7 +91,16 @@ function Read-StreetRecoverableJson {
         param([string]$Candidate)
         if(-not(Test-Path -LiteralPath $Candidate -PathType Leaf)){return [pscustomobject]@{Exists=$false;Valid=$false;Value=$null;Error='missing';Unsupported=$false}}
         try{
-            $value=Read-StreetReliabilityJsonBounded -Path $Candidate -MaximumBytes 33554432 -Description $Description
+            $value=$null;$readAttempt=0
+            while($true){
+                $readAttempt++
+                try{$value=Read-StreetReliabilityJsonBounded -Path $Candidate -MaximumBytes 33554432 -Description $Description;break}
+                catch{
+                    # Retry only transient sharing/permission contention (AV, indexer, dashboard); a stable parse failure still falls through as invalid.
+                    if($readAttempt -ge 4 -or $_.Exception.Message -notmatch '(?i)being used by another process|sharing violation|access to the path|Access is denied|UnauthorizedAccess'){throw}
+                    Start-Sleep -Milliseconds (150*$readAttempt)
+                }
+            }
             if($null -ne $Validator){
                 try{$valid=[bool](& $Validator $value)}catch{
                     $message=[string]$_.Exception.Message
@@ -353,7 +362,7 @@ function Wait-StreetModelResourceAdmission {
             }
 
             if($started.Elapsed.TotalSeconds -ge $MaxWaitSeconds){
-                if($diskClass -eq 'LOW'){
+                if($diskClass -eq 'LOW' -or $sawPressure){
                     throw ('RESOURCE_PRESSURE_DISK_DEFERRED: model admission remained below the disk reliability resume threshold for '+[string][int][Math]::Ceiling($started.Elapsed.TotalSeconds)+' seconds; availableBytes='+[string]$lastStorage.AvailableBytes+'; lowBytes='+[string]$lastStorage.LowBytes+'; no DeepSeek request was started.')
                 }
             }
@@ -377,7 +386,8 @@ function Write-StreetControllerHeartbeat {
         schemaVersion=1;release=$Release;pid=$PID;processStartUtc=$processStart;sessionId=$SessionId;mode=$Mode;phase=$Phase;workId=$WorkId
         heartbeatUtc=$UtcNow.ToString('o');monotonicSeconds=(Get-StreetMonotonicSeconds);health=$Health
     }
-    Write-StreetJsonAtomic -Path $paths.Heartbeat -Object $record -Depth 8
+    # Diagnostic only: a transient AV/dashboard lock on the heartbeat file must never terminate a 24h controller.
+    try{Write-StreetJsonAtomic -Path $paths.Heartbeat -Object $record -Depth 8}catch{}
     return $record
 }
 
