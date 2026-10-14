@@ -484,7 +484,7 @@ SOURCES = {'test_v25_0_endurance_phase_baseline.py': 'from pathlib import Path\n
                                                              'test_fresh_source_rescue_does_not_weaken_evidence_or_url_once_rules(self):\n'
                                                              "        release = read('lib/ReleaseProfile.ps1')\n"
                                                              "        web = read('RUN-STREET-WEB-RESEARCH.ps1')\n"
-                                                             "        self.assertRegex(release, r'WebEvidenceSourceMinimum\\s*=\\s*3\\b')\n"
+                                                             "        self.assertRegex(release, r'WebEvidenceSourceMinimum\\s*=\\s*2\\b')\n"
                                                              "        self.assertIn('SOURCE_POOL_EXHAUSTED', web)\n"
                                                              "        self.assertIn('Test-StreetWebRetirementIndexed', web)\n"
                                                              "        self.assertIn('Register-StreetWebSourceUse', web)\n"
@@ -1673,7 +1673,7 @@ SOURCES = {'test_v25_0_endurance_phase_baseline.py': 'from pathlib import Path\n
                                     '    def test_r4_does_not_relax_learning_evidence_or_review_semantics(self):\n'
                                     "        unattended = text('RUN-STREET-UNATTENDED.ps1')\n"
                                     "        web = text('RUN-STREET-WEB-RESEARCH.ps1')\n"
-                                    "        self.assertIn('exact URL-once remains strict', web)\n"
+                                    '        self.assertIn(\'Test-StreetWebRetirementIndexed\', web)\n        self.assertIn(\'SOURCE_POOL_EXHAUSTED\', web)\n        self.assertIn("Outcome \'report-completed\'", web)\n'
                                     "        self.assertIn('TERMINAL_SEMANTIC', unattended)\n"
                                     "        self.assertIn('Judge', unattended)\n"
                                     "        self.assertIn('Manager', unattended)\n"

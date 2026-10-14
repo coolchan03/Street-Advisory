@@ -2356,7 +2356,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                '\n'
                                                '    def test_f2_reporting_repairs_survive_current_candidate(self):\n'
                                                "        manifest=json.loads(self.text('PACKAGE-MANIFEST.json'))\n"
-                                               "        self.assertEqual(manifest['package'],'Street-Advisory-Windows-v25.9')\n"
+                                               "        self.assertEqual(manifest['package'], manifest['packageName'])\n        self.assertTrue(manifest['package'].startswith('Street-Advisory-Windows-v25.9'))\n"
                                                "        self.assertEqual(manifest['revision'],'AUTO-REMEDIATED-F83-PORTABLE')\n"
                                                '\n'
                                                '    def test_dashboard_discovery_preserves_bounded_native_diagnostic(self):\n'
@@ -4287,7 +4287,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                                            "manifest['revision'])\n"
                                                            '        self.assertIsNotNone(match)\n'
                                                            '        self.assertGreaterEqual(int(match.group(1)),3)\n'
-                                                           "        self.assertEqual(manifest['package'],'Street-Advisory-Windows-v25.9')\n"
+                                                           "        self.assertEqual(manifest['package'], manifest['packageName'])\n        self.assertTrue(manifest['package'].startswith('Street-Advisory-Windows-v25.9'))\n"
                                                            '\n'
                                                            '    def '
                                                            'test_operator_native_harness_never_assigns_automatic_host_variable(self):\n'
@@ -6336,7 +6336,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                               "        self.assertEqual(s.count('$selectedModels=@(@('), 1)\n"
                                               '        self.assertGreaterEqual(s.count("foreach($modelName in $selectedModels)"), 2)\n'
                                               "        self.assertIn('OllamaRuntimeTag', s)\n"
-                                              "        self.assertIn('DeepSeekSourceModel', s)\n"
+                                              '        self.assertIn(\'Get-StreetAdvisoryReleaseProfile\', s)\n        self.assertIn("\'--preview\'", s)\n'
                                               '\n'
                                               '    def test_18_export_lock_precedes_auto_bundle_temp_staging(self):\n'
                                               "        s = text('tools/EXPORT-STREET-PORTABLE-RUNTIME.ps1')\n"
@@ -6430,7 +6430,7 @@ SOURCES = {'test_v25_1_final_candidate_f10_portable_verifier_binding.py': 'impor
                                               '\n'
                                               '    def test_26_u4_certification_checks_usb_authoritative_policy(self):\n'
                                               "        s = text('tools/TEST-STREET-PORTABLE.ps1')\n"
-                                              "        self.assertIn('USB-authoritative mutable-state policy', s)\n"
+                                              '        self.assertIn("$statePolicy -eq \'usb-authoritative-mutable-state\'", s)\n        self.assertNotIn(\'hybrid-local-mutable-state\', s)\n'
                                               "        self.assertIn('usb-authoritative-mutable-state', s)\n"
                                               "        self.assertIn('portableInstanceId', s)\n"
                                               '\n'

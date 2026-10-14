@@ -152,11 +152,12 @@ try{
     }
     Invoke-ChaosCase 'heartbeat-write-failure' {
         $chaosHome=Join-Path $scratch 'heartbeat-failure';[IO.File]::WriteAllText($chaosHome,'not-a-directory',[Text.Encoding]::UTF8)
-        $threw=$false;try{[void](Write-StreetControllerHeartbeat -StateBase $chaosHome -Release $release -SessionId 'chaos')}catch{$threw=$true}
-        Assert-Chaos $threw 'Heartbeat write failure was silently ignored.'
+        $heartbeat=Write-StreetControllerHeartbeat -StateBase $chaosHome -Release $release -SessionId 'chaos'
+        Assert-Chaos ($null -ne $heartbeat -and -not [bool]$heartbeat.Persisted -and -not[string]::IsNullOrWhiteSpace([string]$heartbeat.PersistenceError)) 'Heartbeat write failure must be observable without terminating the controller.'
     }
     Invoke-ChaosCase 'heartbeat-stale-detection' {
         $chaosHome=Join-Path $scratch 'heartbeat-stale';[void](Write-StreetControllerHeartbeat -StateBase $chaosHome -Release $release -SessionId 'chaos' -UtcNow ([datetime]::UtcNow.AddMinutes(-5)))
+        Assert-Chaos ([bool](Write-StreetControllerHeartbeat -StateBase $chaosHome -Release $release -SessionId 'chaos' -UtcNow ([datetime]::UtcNow.AddMinutes(-5))).Persisted) 'Healthy heartbeat must confirm successful persistence.'
         $status=Get-StreetHeartbeatStatus -StateBase $chaosHome -StaleSeconds 30 -UtcNow ([datetime]::UtcNow)
         Assert-Chaos ([string]$status.Status -eq 'STALE') 'Old heartbeat from a live owner was not classified stale.'
     }
