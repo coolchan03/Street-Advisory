@@ -2986,6 +2986,8 @@ function Invoke-StreetWebLearningCycle {
     $pointerRoot=Join-Path $Paths.LearningRoot 'web-child-results'
     if(-not(Test-Path -LiteralPath $pointerRoot)){[void](Assert-StreetNoReparsePointPath -Root ([string]$Paths.LearningRoot) -Path $pointerRoot -AllowMissingLeaf -Description 'web-child result root');New-Item -ItemType Directory -Path $pointerRoot -Force|Out-Null}
     [void](Assert-StreetNoReparsePointPath -Root ([string]$Paths.LearningRoot) -Path $pointerRoot -Description 'web-child result root')
+    # Single-use result pointers are never read after their cycle commits; prune day-old ones so a 24h+ run does not accumulate thousands of files.
+    try{$pointerCutoff=(Get-Date).AddHours(-24);foreach($staleFile in @(Get-ChildItem -LiteralPath $pointerRoot -Filter 'web-child-*.json' -File -ErrorAction SilentlyContinue)){if($staleFile.LastWriteTime -lt $pointerCutoff){Remove-Item -LiteralPath $staleFile.FullName -Force -ErrorAction SilentlyContinue}}}catch{}
     $releaseProfile=if(Get-Command Get-StreetAdvisoryReleaseProfile -CommandType Function -ErrorAction SilentlyContinue){Get-StreetAdvisoryReleaseProfile}else{$null}
     $maxSourceExhaustionSkips=if($null -ne $releaseProfile -and $null -ne $releaseProfile.PSObject.Properties['WebSourceExhaustionTopicSkips']){[int]$releaseProfile.WebSourceExhaustionTopicSkips}else{2}
     if($maxSourceExhaustionSkips -lt 1){$maxSourceExhaustionSkips=1}
