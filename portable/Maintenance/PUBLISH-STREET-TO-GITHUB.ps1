@@ -81,6 +81,8 @@ $gitignore=@'
 OllamaModels/
 Runtime/
 OpenClawState/
+OpenClawManual/
+Shortcuts/
 OpenClawBackup/
 OpenClawPortable/
 HostArchive/
