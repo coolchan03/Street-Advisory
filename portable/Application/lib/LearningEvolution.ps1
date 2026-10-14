@@ -75,7 +75,7 @@ function Invoke-StreetEvolutionRequest {
         return $response.result
     }finally{
         if($null -ne $process){try{if(-not $process.HasExited){$process.Kill();[void]$process.WaitForExit(5000)}}finally{$process.Dispose()}}
-        if(Test-Path -LiteralPath $temp -PathType Container){Remove-StreetEvolutionOwnedTempTree -Path $temp -Kind request}
+        if(Test-Path -LiteralPath $temp -PathType Container){try{Remove-StreetEvolutionOwnedTempTree -Path $temp -Kind request}catch{try{Start-Sleep -Milliseconds 500;Remove-StreetEvolutionOwnedTempTree -Path $temp -Kind request}catch{}}}
     }
 }
 

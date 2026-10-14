@@ -174,6 +174,17 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         RegularLouisBatchesPerCaine = 3
         LearningIdleSeconds = 20
         LearningMaxConsecutiveFailures = 3
+        # Long-run (24h+) survival: a streak of unclassified/transient failures enters an escalating cooldown instead of ending the controller.
+        LearningFailureCooldownBaseSeconds = 300
+        LearningFailureCooldownMaxSeconds = 3600
+        LearningMaxFailureCooldownRounds = 24
+        # Wall-clock ceilings for native children so a hung PDF tool or web child cannot block a 24h run forever (0 disables).
+        LearningNativeToolTimeoutSeconds = 900
+        LearningWebChildTimeoutSeconds = 7200
+        InferenceSlotMaxWaitSeconds = 1800
+        RunHealthIntervalSeconds = 3600
+        ArtifactRetentionDays = 30
+        ArtifactRetentionKeepNewest = 300
         RuntimeHeartbeatSeconds = 10
         ReliabilityDiskLowBytes = 2147483648
         ReliabilityDiskCriticalBytes = 536870912

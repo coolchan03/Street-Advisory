@@ -376,7 +376,8 @@ function Invoke-StreetLearningNative {
         [Parameter(Mandatory=$true)][string]$Executable,
         [Parameter(Mandatory=$true)][string[]]$Arguments,
         [switch]$Quiet,
-        [switch]$DirectConsole
+        [switch]$DirectConsole,
+        [int]$TimeoutSeconds=-1
     )
 
     $lines=New-Object 'System.Collections.Generic.List[string]'
@@ -391,6 +392,17 @@ function Invoke-StreetLearningNative {
     $child=$null
     $childStartUtc=''
     $ErrorActionPreference='Continue'
+    if($TimeoutSeconds -lt 0){
+        $TimeoutSeconds=0
+        try{
+            $timeoutProfile=if(Get-Command Get-StreetAdvisoryReleaseProfile -CommandType Function -ErrorAction SilentlyContinue){Get-StreetAdvisoryReleaseProfile}else{$null}
+            if($null -ne $timeoutProfile){
+                if($DirectConsole -and $null -ne $timeoutProfile.PSObject.Properties['LearningWebChildTimeoutSeconds']){$TimeoutSeconds=[int]$timeoutProfile.LearningWebChildTimeoutSeconds}
+                elseif($isPython -and $null -ne $timeoutProfile.PSObject.Properties['LearningNativeToolTimeoutSeconds']){$TimeoutSeconds=[int]$timeoutProfile.LearningNativeToolTimeoutSeconds}
+            }
+        }catch{$TimeoutSeconds=0}
+    }
+    $nativeWatch=[System.Diagnostics.Stopwatch]::StartNew()
 
     try{
         try{
@@ -438,6 +450,7 @@ function Invoke-StreetLearningNative {
                             }
                         }
                     }
+                    if($TimeoutSeconds -gt 0 -and $nativeWatch.Elapsed.TotalSeconds -ge $TimeoutSeconds){throw ('TIMEOUT: native learning child timed out after '+[string]$TimeoutSeconds+' seconds and was stopped.')}
                     Start-Sleep -Milliseconds 100
                     try{$child.Refresh()}catch{Write-Verbose ('Child refresh failed: '+$_.Exception.Message)}
                 }
@@ -448,6 +461,34 @@ function Invoke-StreetLearningNative {
                     if($null -eq $rawExitCode){throw 'Process returned no exit code.'}
                     $exitCode=[int]$rawExitCode
                 }catch{throw ('EXIT_CODE_UNAVAILABLE: direct-console child completed but its numeric exit code could not be read. '+$_.Exception.Message)}
+            }elseif($isPython -and $TimeoutSeconds -gt 0){
+                # Bounded path: redirected output read asynchronously so a hung tool can be killed at the deadline.
+                $argumentBuilder=New-Object 'System.Collections.Generic.List[string]'
+                foreach($argument in $Arguments){$argumentBuilder.Add((ConvertTo-StreetLearningWindowsArgument -Value ([string]$argument)))}
+                $psi=New-Object System.Diagnostics.ProcessStartInfo
+                $psi.FileName=[string]$Executable
+                $psi.Arguments=($argumentBuilder.ToArray() -join ' ')
+                $psi.UseShellExecute=$false
+                $psi.CreateNoWindow=$true
+                $psi.RedirectStandardOutput=$true
+                $psi.RedirectStandardError=$true
+                $psi.StandardOutputEncoding=(New-Object System.Text.UTF8Encoding($false))
+                $psi.StandardErrorEncoding=(New-Object System.Text.UTF8Encoding($false))
+                $child=New-Object System.Diagnostics.Process
+                $child.StartInfo=$psi
+                if(-not $child.Start()){throw 'Native learning child process did not start.'}
+                try{$childStartUtc=$child.StartTime.ToUniversalTime().ToString('o')}catch{$childStartUtc=''}
+                $stdoutTask=$child.StandardOutput.ReadToEndAsync()
+                $stderrTask=$child.StandardError.ReadToEndAsync()
+                while(-not $child.WaitForExit(250)){
+                    if($nativeWatch.Elapsed.TotalSeconds -ge $TimeoutSeconds){throw ('TIMEOUT: native learning child timed out after '+[string]$TimeoutSeconds+' seconds and was stopped.')}
+                }
+                $child.WaitForExit()
+                [void]$stdoutTask.Wait(10000);[void]$stderrTask.Wait(10000)
+                foreach($captured in @($(if($stdoutTask.IsCompleted){[string]$stdoutTask.Result}else{''}),$(if($stderrTask.IsCompleted){[string]$stderrTask.Result}else{''}))){
+                    foreach($capturedLine in ($captured -split "`r?`n")){if($capturedLine.Length -gt 0){$lines.Add($capturedLine);if(-not $Quiet){Write-Host $capturedLine}}}
+                }
+                try{$rawExitCode=$child.ExitCode;if($null -eq $rawExitCode){throw 'Process returned no exit code.'};$exitCode=[int]$rawExitCode}catch{throw ('EXIT_CODE_UNAVAILABLE: native learning child completed but its numeric exit code could not be read. '+$_.Exception.Message)}
             }else{
                 $LASTEXITCODE=$null
                 & $Executable @Arguments 2>&1 | ForEach-Object {
@@ -2892,6 +2933,12 @@ function Read-StreetOpenQuestionLedger {
 function Save-StreetOpenQuestionLedger {
     param([Parameter(Mandatory=$true)]$Paths,[Parameter(Mandatory=$true)]$Ledger)
     $open=@($Ledger.items|Where-Object{[string]$_.status -eq 'open'})
+    # Cap open rows (oldest become 'abandoned') so a long run cannot grow the ledger past its read limit and lose every open question.
+    if($open.Count -gt 400){
+        $overflowCount=$open.Count-400
+        foreach($row in @($open|Sort-Object {[string]$_.lastAttempt}|Select-Object -First $overflowCount)){$row.status='abandoned'}
+        $open=@($Ledger.items|Where-Object{[string]$_.status -eq 'open'})
+    }
     $closed=@($Ledger.items|Where-Object{[string]$_.status -ne 'open'}|Sort-Object {[string]$_.lastAttempt}|Select-Object -Last 200)
     $all=New-Object 'System.Collections.Generic.List[object]'
     foreach($row in $open){$all.Add($row)};foreach($row in $closed){$all.Add($row)}
@@ -2986,6 +3033,8 @@ function Invoke-StreetWebLearningCycle {
     $pointerRoot=Join-Path $Paths.LearningRoot 'web-child-results'
     if(-not(Test-Path -LiteralPath $pointerRoot)){[void](Assert-StreetNoReparsePointPath -Root ([string]$Paths.LearningRoot) -Path $pointerRoot -AllowMissingLeaf -Description 'web-child result root');New-Item -ItemType Directory -Path $pointerRoot -Force|Out-Null}
     [void](Assert-StreetNoReparsePointPath -Root ([string]$Paths.LearningRoot) -Path $pointerRoot -Description 'web-child result root')
+    # Single-use result pointers are never read after their cycle commits; prune day-old ones so a 24h+ run does not accumulate thousands of files.
+    try{$pointerCutoff=(Get-Date).AddHours(-24);foreach($staleFile in @(Get-ChildItem -LiteralPath $pointerRoot -Filter 'web-child-*.json' -File -ErrorAction SilentlyContinue)){if($staleFile.LastWriteTime -lt $pointerCutoff){Remove-Item -LiteralPath $staleFile.FullName -Force -ErrorAction SilentlyContinue}}}catch{}
     $releaseProfile=if(Get-Command Get-StreetAdvisoryReleaseProfile -CommandType Function -ErrorAction SilentlyContinue){Get-StreetAdvisoryReleaseProfile}else{$null}
     $maxSourceExhaustionSkips=if($null -ne $releaseProfile -and $null -ne $releaseProfile.PSObject.Properties['WebSourceExhaustionTopicSkips']){[int]$releaseProfile.WebSourceExhaustionTopicSkips}else{2}
     if($maxSourceExhaustionSkips -lt 1){$maxSourceExhaustionSkips=1}

@@ -82,7 +82,7 @@ function Get-StreetPortableImmutableFiles {
         foreach($item in @(Get-ChildItem -LiteralPath $pending.Pop() -Force -ErrorAction Stop)){
             $relative=Get-StreetPortableRelativePath -Root $rootFull -Path $item.FullName
             if($relative -match '(?i)(^|/)\.sa-(?:(?:tmp|fix)-[^/]*\.tmp|rb-[^/]*\.bak|rollback-[^/]*\.tmp|failed-destination-[^/]*\.bak)$'){continue}
-            if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports|HostArchive|\.portable-runtime)(?:/|$)'){continue}
+            if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports|HostArchive|Shortcuts|OpenClawManual|\.portable-runtime)(?:/|$)'){continue}
             if(Test-StreetPortableAtomicTransactionDebris -RelativePath $relative){continue}
             if($relative -in @('sync-baseline.json','portable-integrity.sha256','portable-integrity.json','EXPORT-COMPLETE.txt')){continue}
             if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Immutable payload contains a reparse point: '+$relative)}
@@ -153,7 +153,7 @@ function New-StreetPortableIntegrityInventory {
         if($full.Equals($outputFull,(Get-StreetPathComparison))){continue}
         $relative=Get-StreetPortableRelativePath -Root $rootFull -Path $full
         if($relative -match '^(?i)\.portable-runtime/'){continue}
-        if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports|HostArchive)/'){continue}
+        if($relative -match '^(?i)(?:StreetAdvisoryData|OpenClawState|PortableDiagnostics|SyncConflicts|sync-reports|HostArchive|Shortcuts|OpenClawManual)/'){continue}
         if($relative -ieq 'sync-baseline.json'){continue}
         if($relative -ieq 'portable-integrity.sha256'){continue}
         $length=[int64]$file.Length

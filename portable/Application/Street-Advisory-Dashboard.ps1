@@ -1082,7 +1082,7 @@ function Show-Menu {
     Write-DashboardGridRow -Label '' -Local '[3] Current knowledge maintenance' -Web '[QB] Question bank | [H] URL history'
     Write-DashboardGridDivider
     Write-DashboardGridRow -Label 'TOOLS' -Local '[T] System tools' -Web '[X] Portable / transfer' -Color Magenta
-    Write-DashboardGridRow -Label '' -Local '[OX] Overnight exam' -Web ''
+    Write-DashboardGridRow -Label '' -Local '[OX] Overnight exam' -Web '[SV] Supervised learning (auto-restart)'
     Write-DashboardGridDivider
     Write-DashboardGridRow -Label 'CONTROL' -Local '[P] Pause | [R] Restart task' -Web '[Z] Dashboard | [Q] Quit' -Color Magenta
     Write-Host 'Progress bars estimate time, not tokens; visible ETA uses average duration only.' -ForegroundColor DarkGray
@@ -1128,6 +1128,7 @@ while($true){
             '3'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-KNOWLEDGE-MAINTENANCE.ps1' -Arguments @('-Mode','Combined','-Compact','-NoPause'))}
             '4'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-REGULAR-CYCLE.ps1' -Arguments @('-Compact','-NoPause'))}
             '5'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-UNATTENDED.ps1' -Arguments @('-Mode','ManagedAll','-Compact','-NoPause'))}
+            'SV'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-SUPERVISED.ps1' -Arguments @('-Mode','ManagedAll','-Compact','-NoPause') -AllowNonZeroExit)}
             '6'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-UNATTENDED.ps1' -Arguments @('-Mode','ManagedAll','-Once','-Compact','-NoPause'))}
             '7'{[void](Invoke-LocalPowerShellFile -ScriptName 'PREPARE-STREET-TEXTBOOKS.ps1' -Arguments @('-NoPause'))}
             'SC'{Assert-StreetExpectedModelRoute;$schoolResult=Invoke-StreetSchoolPracticeCycle -PackRoot $PackRoot -StreetAgentId $StreetAgentId -LouisAgentId $LouisAgentId -ManagerAgentId $ManagerAgentId -TimeoutSeconds ([int]$ReleaseProfile.AgentTimeoutSeconds);Write-Host ($LearnerDisplayName+' School complete: grades='+(@($schoolResult.Grades)-join ', ')+' | tags='+$(if(@($schoolResult.ErrorTags).Count -gt 0){@($schoolResult.ErrorTags)-join ', '}else{'none'})+' | '+[string]$schoolResult.RunPath) -ForegroundColor Green}
