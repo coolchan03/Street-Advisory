@@ -178,6 +178,10 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         LearningFailureCooldownBaseSeconds = 300
         LearningFailureCooldownMaxSeconds = 3600
         LearningMaxFailureCooldownRounds = 24
+        # Wall-clock ceilings for native children so a hung PDF tool or web child cannot block a 24h run forever (0 disables).
+        LearningNativeToolTimeoutSeconds = 900
+        LearningWebChildTimeoutSeconds = 7200
+        InferenceSlotMaxWaitSeconds = 1800
         RuntimeHeartbeatSeconds = 10
         ReliabilityDiskLowBytes = 2147483648
         ReliabilityDiskCriticalBytes = 536870912

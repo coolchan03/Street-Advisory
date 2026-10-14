@@ -408,7 +408,8 @@ function Get-StreetHeartbeatStatus {
     if([string]$record.health -match 'RECOVER|SUSPEND'){return [pscustomobject]@{Status='SUSPENDED/RECOVERING';AgeSeconds=$age;Record=$record;Detail='Controller reports recovery state.'}}
     if([string]$record.health -eq 'BUSY'){
         $agentTimeout=[int](Get-StreetReliabilityProfileValue -Name 'AgentTimeoutSeconds' -Default 600)
-        $busyCeiling=[Math]::Max($StaleSeconds,($agentTimeout+120))
+        # AgentTimeoutSeconds is 0 (unbounded turns) in this release, so also allow a full web/review cycle (30 min) before a BUSY heartbeat looks stale.
+        $busyCeiling=[Math]::Max([Math]::Max($StaleSeconds,($agentTimeout+120)),1800)
         if($age -le $busyCeiling){return [pscustomobject]@{Status='SLOW/BUSY';AgeSeconds=$age;Record=$record;Detail='Controller is inside a bounded long-running model/review cycle.'}}
     }
     if($age -le [Math]::Max(20,[int]($StaleSeconds/3))){$status='ACTIVE'}elseif($age -le $StaleSeconds){$status='SLOW/BUSY'}else{$status='STALE'}

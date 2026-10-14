@@ -2934,6 +2934,8 @@ function Invoke-StreetDirectOllamaControllerCaptureMonitored {
             return [pscustomobject]@{Success=$false;ExitCode=126;Output=$msg;Response=$null;WatchdogAborted=$false;WatchdogReason=$msg;Cancelled=$false;ControlAction='';DiagnosticPath='';OllamaRecoveryAttempted=$false;OllamaRecovered=$false;InferenceBusy=$true;DirectController=$true;RunId=[string]$operation.RunId}
         }
 
+        $slotWaitWatch=[System.Diagnostics.Stopwatch]::StartNew()
+        $slotWaitLimit=if($null -ne $releaseProfile -and $null -ne $releaseProfile.PSObject.Properties['InferenceSlotMaxWaitSeconds']){[int]$releaseProfile.InferenceSlotMaxWaitSeconds}else{1800}
         while($null -eq $slot -or -not [bool]$slot.Acquired){
             $slotAction=Read-StreetRuntimeControlHotkey -Record $operation.Record
             $inferenceSystem=Get-StreetInferenceSystemStatus
@@ -2958,6 +2960,11 @@ function Invoke-StreetDirectOllamaControllerCaptureMonitored {
                 }
                 Update-StreetRuntimeOperation -Operation $operation -OpenClawState 'WAITING_SLOT' -Phase 'Waiting for the single local-model inference slot' -Progress
                 Start-Sleep -Seconds $slotPoll
+                if($slotWaitLimit -gt 0 -and $slotWaitWatch.Elapsed.TotalSeconds -ge $slotWaitLimit){
+                    $slotTimeoutMsg='TIMEOUT: the single local-model inference slot stayed busy for '+[string]$slotWaitLimit+' seconds (possible orphaned or hung owner); this turn timed out without starting a request.'
+                    Complete-StreetRuntimeOperation -Operation $operation -Status FAIL -Detail $slotTimeoutMsg
+                    return [pscustomobject]@{Success=$false;ExitCode=124;Output=$slotTimeoutMsg;Response=$null;WatchdogAborted=$false;WatchdogReason=$slotTimeoutMsg;Cancelled=$false;ControlAction='';DiagnosticPath='';OllamaRecoveryAttempted=$false;OllamaRecovered=$false;InferenceBusy=$true;DirectController=$true;RunId=[string]$operation.RunId}
+                }
             }
         }
 
@@ -3167,6 +3174,8 @@ function Invoke-StreetOpenClawCaptureMonitored {
             }
         }
 
+        $slotWaitWatch=[System.Diagnostics.Stopwatch]::StartNew()
+        $slotWaitLimit=if($null -ne $releaseProfile -and $null -ne $releaseProfile.PSObject.Properties['InferenceSlotMaxWaitSeconds']){[int]$releaseProfile.InferenceSlotMaxWaitSeconds}else{1800}
         while($null -eq $slot -or -not [bool]$slot.Acquired){
             $slotAction=Read-StreetRuntimeControlHotkey -Record $operation.Record
             if($slotAction -in @('DASHBOARD','QUIT','PAUSE')){
@@ -3198,6 +3207,11 @@ function Invoke-StreetOpenClawCaptureMonitored {
             }
             Update-StreetRuntimeOperation -Operation $operation -OpenClawState 'WAITING_SLOT' -Phase ('Waiting for '+$ownerText+' to release the single DeepSeek slot') -Detail 'No second local-model request is being started.' -Progress
             Start-Sleep -Seconds $slotPoll
+            if($slotWaitLimit -gt 0 -and $slotWaitWatch.Elapsed.TotalSeconds -ge $slotWaitLimit){
+                $slotTimeoutMsg='TIMEOUT: the single local-model inference slot stayed busy for '+[string]$slotWaitLimit+' seconds (possible orphaned or hung owner); this turn timed out without starting a request.'
+                Complete-StreetRuntimeOperation -Operation $operation -Status FAIL -Detail $slotTimeoutMsg
+                return [pscustomobject]@{Success=$false;ExitCode=124;Output=$slotTimeoutMsg;WatchdogAborted=$false;WatchdogReason=$slotTimeoutMsg;OllamaRecoveryAttempted=$false;OllamaRecovered=$false;Cancelled=$false;TeardownForced=$false;InferenceBusy=$true}
+            }
         }
 
         Update-StreetRuntimeOperation -Operation $operation -OpenClawState 'STARTING' -Phase 'Checking Ollama before starting the OpenClaw turn' -Progress
@@ -3838,9 +3852,28 @@ function Get-StreetLegacyControllerProcessRows {
     })
 }
 
+function Remove-StreetStaleWorkflowTempDirectories {
+    # Abnormal exits (Z/Q, crash, AV-locked cleanup) leave per-turn temp trees behind; sweep only Street's own well-named,
+    # non-reparse directories that are hours old so a live turn is never touched. Best-effort and never throws.
+    param([int]$MinimumAgeHours=2)
+    $removed=0
+    try{
+        $tempRoot=[System.IO.Path]::GetTempPath()
+        $cutoff=(Get-Date).AddHours(-[Math]::Max(1,$MinimumAgeHours))
+        foreach($dir in @(Get-ChildItem -LiteralPath $tempRoot -Directory -ErrorAction SilentlyContinue)){
+            if($dir.Name -cnotmatch '^(?:SA-(?:Role|Mon|Util)-[0-9a-fA-F]{8}|StreetEvolution[A-Za-z]*-[0-9a-fA-F]{8,32})$'){continue}
+            if(([int]$dir.Attributes -band [int][System.IO.FileAttributes]::ReparsePoint) -ne 0){continue}
+            if($dir.LastWriteTime -ge $cutoff){continue}
+            try{Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction Stop;$removed++}catch{}
+        }
+    }catch{}
+    return $removed
+}
+
 function Initialize-StreetWorkflowRuntime {
     $utilityCleaned=@(Clear-StreetOrphanedOpenClawUtilities)
     $modelCleaned=@(Clear-StreetOrphanedMonitoredRunners)
+    [void](Remove-StreetStaleWorkflowTempDirectories)
     # v10.0 and older had no global workflow lock. Refuse to overlap a still-running
     # legacy controller after an upgrade rather than launching a second web/PDF/O loop.
     $legacyControllers=@()
