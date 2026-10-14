@@ -37,7 +37,7 @@ function Write-SupervisorLog([string]$Level,[string]$Text){
     try{Write-Host $line -ForegroundColor $color}catch{}
 }
 
-$nonRestartable='(?i)^(?:DETERMINISTIC_CONFIGURATION|STATE_CORRUPTION|STATE_UNRECOVERABLE|RETIREMENT_LEDGER_LOSS|PYTHON_PREREQUISITE|GOVERNED_LEARNING_TRANSPORT):|Deterministic runtime/configuration failure|Python 3\.10 or newer was not found|Stop requested|STREET_CONTROL_|An older/unlocked Street Advisory workflow|is already owned by another live controller'
+$nonRestartable='(?im)(?:^|\[FAIL\]\s+)(?:DETERMINISTIC_CONFIGURATION|STATE_CORRUPTION|STATE_UNRECOVERABLE|RETIREMENT_LEDGER_LOSS|PYTHON_PREREQUISITE|GOVERNED_LEARNING_TRANSPORT):|Deterministic runtime/configuration failure|Python 3\.10 or newer was not found|Stop requested|STREET_CONTROL_|An older/unlocked Street Advisory workflow|is already owned by another live controller'
 $restartTimes=New-Object 'System.Collections.Generic.List[datetime]'
 $consecutive=0
 $exitCode=0
@@ -53,8 +53,11 @@ while($true){
     $childArgs=@('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$unattended+'"'),'-Mode',$Mode,'-NoPause')
     if($Compact){$childArgs+='-Compact'}
     Write-SupervisorLog INFO 'Launching unattended controller.'
-    $proc=Start-Process -FilePath $powerShell -ArgumentList $childArgs -NoNewWindow -PassThru -Wait
-    $exitCode=[int]$proc.ExitCode
+    # Wait on the controller process only (-Wait would also wait for surviving descendants such as the gateway); touch Handle so ExitCode is populated.
+    $proc=Start-Process -FilePath $powerShell -ArgumentList $childArgs -NoNewWindow -PassThru
+    $null=$proc.Handle
+    $proc.WaitForExit()
+    $exitCode=if($null -eq $proc.ExitCode){1}else{[int]$proc.ExitCode}
     $ranSeconds=[int]((Get-Date)-$startedAt).TotalSeconds
     if($exitCode -eq 0){Write-SupervisorLog INFO ('Controller exited cleanly after '+$ranSeconds+'s; supervision ends.');break}
 

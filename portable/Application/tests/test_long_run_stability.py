@@ -78,3 +78,14 @@ def test_every_dot_sourced_library_exists():
 
 def test_open_question_ledger_open_rows_are_capped():
     assert "-gt 400" in text("lib/LearningLoop.ps1") and "'abandoned'" in text("lib/LearningLoop.ps1")
+
+
+def test_supervisor_fail_closed_pattern_matches_timestamped_fatal_text():
+    import re
+    sup = text("RUN-STREET-SUPERVISED.ps1")
+    pattern = re.search(r"\$nonRestartable='([^']+)'", sup).group(1)
+    py = pattern.replace("(?im)", "", 1)
+    sample = "2026-10-14T01:02:03.0000000+00:00 [FAIL] STATE_CORRUPTION: ledger\nScriptStackTrace: x\n"
+    assert re.search(py, sample, re.I | re.M)
+    assert not re.search(py, "2026-10-14T01:02:03 [FAIL] Street web report failed with exit code 1.\n", re.I | re.M)
+    assert "-Wait" not in sup.split("Start-Process", 1)[1].split("\n", 1)[0] and "$proc.WaitForExit()" in sup
