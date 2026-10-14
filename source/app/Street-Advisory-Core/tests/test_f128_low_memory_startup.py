@@ -38,10 +38,10 @@ def test_f128_control_identity_is_consistent():
     quick = read('RUN-STREET-QUICK-CERTIFICATION.ps1')
     ephemeral = read('lib/PortableEphemeralOpenClaw.ps1')
     prod = read('tools/TEST-STREET-PORTABLE-PRODUCTION-STARTUP.ps1')
-    assert "v25.9-F128" in start
-    assert "v25.9-F128" in quick
-    assert "return 'v25.9-F128'" in ephemeral
-    assert "PORTABLE_CONTROL_BUILD: v25.9-F128" in prod
+    assert "v25.9-F130" in start
+    assert "-F130" in quick
+    assert "return 'v25.9-F130'" in ephemeral
+    assert "PORTABLE_CONTROL_BUILD: v25.9-F130" in prod
 
 
 def test_private_ollama_child_uses_the_enforced_portable_context_and_single_model_limits():

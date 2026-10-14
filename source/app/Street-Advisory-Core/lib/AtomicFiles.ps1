@@ -287,7 +287,7 @@ function Replace-StreetFileAtomically {
     param(
         [Parameter(Mandatory=$true)][string]$SourceTempPath,
         [Parameter(Mandatory=$true)][string]$DestinationPath,
-        [int]$Attempts=4
+        [int]$Attempts=8
     )
     if($Attempts -lt 1){$Attempts=1}
     if(-not(Test-Path -LiteralPath $SourceTempPath -PathType Leaf)){
@@ -349,7 +349,7 @@ function Replace-StreetFileAtomically {
             # A created rollback file makes the result ambiguous; preserve it and fail closed instead of retrying over evidence.
             if($null -ne $replaceBackup -and (Test-Path -LiteralPath $replaceBackup -PathType Leaf)){throw ('ATOMIC_REPLACE_AMBIGUOUS: replacement failed after rollback material was created; retained at '+$replaceBackup+'. '+$_.Exception.Message)}
             if($attempt -ge $Attempts){throw}
-            Start-Sleep -Milliseconds ([Math]::Min(250,[int](40*[Math]::Pow(2,($attempt-1)))))
+            Start-Sleep -Milliseconds ([Math]::Min(1000,[int](40*[Math]::Pow(2,($attempt-1)))))
         }catch [System.IO.IOException]{
             if($null -ne $replaceBackup -and (Test-Path -LiteralPath $replaceBackup -PathType Leaf)){
                 # If the replacement actually committed but the API surfaced an I/O error, SHA verification can resolve it safely.
@@ -357,7 +357,14 @@ function Replace-StreetFileAtomically {
                 throw ('ATOMIC_REPLACE_AMBIGUOUS: replacement failed with recovery backup retained at '+$replaceBackup+'. '+$_.Exception.Message)
             }
             if($attempt -ge $Attempts){throw}
-            Start-Sleep -Milliseconds ([Math]::Min(250,[int](40*[Math]::Pow(2,($attempt-1)))))
+            Start-Sleep -Milliseconds ([Math]::Min(1000,[int](40*[Math]::Pow(2,($attempt-1)))))
+        }catch [System.UnauthorizedAccessException]{
+            # Windows reports a delete-pending or AV/indexer-held target as access denied; it is transient, so retry like a sharing violation unless rollback material exists.
+            if($null -ne $replaceBackup -and (Test-Path -LiteralPath $replaceBackup -PathType Leaf)){
+                throw ('ATOMIC_REPLACE_FAILED_RECOVERY_RETAINED: '+$replaceBackup+' | '+$_.Exception.Message)
+            }
+            if($attempt -ge $Attempts){throw}
+            Start-Sleep -Milliseconds ([Math]::Min(1000,[int](40*[Math]::Pow(2,($attempt-1)))))
         }catch{
             if($null -ne $replaceBackup -and (Test-Path -LiteralPath $replaceBackup -PathType Leaf)){
                 throw ('ATOMIC_REPLACE_FAILED_RECOVERY_RETAINED: '+$replaceBackup+' | '+$_.Exception.Message)

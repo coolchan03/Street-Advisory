@@ -128,6 +128,14 @@ function Sync-StreetSoloContextWithRecovery {
     }
 }
 
+function Remove-StaleSoloResultPointers{
+    # Per-report web-result-*.json pointers are single-use; prune old ones so a 24h+ run does not accumulate thousands of files.
+    try{$cutoff=(Get-Date).AddHours(-6);foreach($f in @(Get-ChildItem -LiteralPath $root -Filter 'web-result-*.json' -File -ErrorAction SilentlyContinue)){if($f.LastWriteTime -lt $cutoff){Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue}}}catch{}
+}
+$soloCooldownBase=if($null -ne $releaseProfile.PSObject.Properties['LearningFailureCooldownBaseSeconds']){[int]$releaseProfile.LearningFailureCooldownBaseSeconds}else{300};if($soloCooldownBase -lt 30){$soloCooldownBase=30}
+$soloCooldownMax=if($null -ne $releaseProfile.PSObject.Properties['LearningFailureCooldownMaxSeconds']){[int]$releaseProfile.LearningFailureCooldownMaxSeconds}else{3600};if($soloCooldownMax -lt $soloCooldownBase){$soloCooldownMax=$soloCooldownBase}
+$soloMaxCooldownRounds=if($null -ne $releaseProfile.PSObject.Properties['LearningMaxFailureCooldownRounds']){[int]$releaseProfile.LearningMaxFailureCooldownRounds}else{24};if($soloMaxCooldownRounds -lt 0){$soloMaxCooldownRounds=0}
+$soloCooldownRound=0
 $lockRecord=$null;$state=$null;$failed=$false
 
 if($Mode -eq 'Pdf'){
@@ -220,6 +228,7 @@ try{
             $sourceExhaustionSkips=0;$sourceLimitedNoFresh=$false;$semanticRejectedNoAcceptance=$false;$providerCooldownNoReport=$false;$maxSourceExhaustionSkips=if($null -ne $releaseProfile.PSObject.Properties['WebSourceExhaustionTopicSkips']){[int]$releaseProfile.WebSourceExhaustionTopicSkips}else{2};if($maxSourceExhaustionSkips -lt 1){$maxSourceExhaustionSkips=1}
             while($true){
                 $question=[string]$state.nextResearchQuestion;Log INFO ($learnerName+' report '+[string]([int]$state.reportCount+1)+' | '+$question)
+                Remove-StaleSoloResultPointers
                 $pointerPath=Join-Path $root ('web-result-'+[Guid]::NewGuid().ToString('N').Substring(0,10)+'.json')
                 $childArgs=@('-PackageRoot',$PackRoot,'-StreetAgentId',$StreetAgentId,'-ResearchQuestion',$question,'-SearchQuery',$question,'-ResultPointerPath',$pointerPath,'-ChildWorkflow','-QueueForReviewBacklog','-NoPause')
                 if($Compact){$childArgs+='-Compact'}
@@ -264,7 +273,7 @@ try{
             if($sourceLimitedNoFresh){$failures=0;$webHostRecoveryAttempt=0;Save-State $state;if($Once){break};Log INFO ('Source-limited cooldown complete path armed; next search in '+[string]$RetrySeconds+' seconds. Press Z for dashboard or Q to quit.');$ticks=[Math]::Max(1,$RetrySeconds*4);for($i=0;$i -lt $ticks;$i++){$action=Read-StreetConsoleControlHotkey;if($action -in @('DASHBOARD','QUIT','PAUSE')){throw (New-StreetControlException -Action $action -Message ('STREET_CONTROL_'+$action+': operator interrupted source-limited cooldown.'))};Start-Sleep -Milliseconds 250};continue}
             if($semanticRejectedNoAcceptance){$failures=0;$webHostRecoveryAttempt=0;Save-State $state;if($Once){break};Start-Sleep -Seconds $RetrySeconds;continue}
             $state.nextResearchQuestion=Advance-SoloQuestion $state $question
-            $state.reportCount=[int]$state.reportCount+1;Save-State $state;$failures=0;$webHostRecoveryAttempt=0
+            $state.reportCount=[int]$state.reportCount+1;Save-State $state;$failures=0;$webHostRecoveryAttempt=0;$soloCooldownRound=0
             Log PASS ('Learner-only report '+[string]$state.reportCount+' committed. Next controller topic: '+[string]$state.nextResearchQuestion)
             if($Once){break}
         }catch{
@@ -292,7 +301,19 @@ try{
             }
             $webHostRecoveryAttempt=0
             $failures++;Log FAIL ($_.Exception.Message+' | consecutiveFailures='+[string]$failures+'/'+[string]$MaxConsecutiveFailures)
-            if($Once -or $failures -ge $MaxConsecutiveFailures){throw}
+            if($Once){throw}
+            if($failures -ge $MaxConsecutiveFailures){
+                if($soloCooldownRound -ge $soloMaxCooldownRounds){throw}
+                $soloCooldownRound++;$cooldownSeconds=[int][Math]::Min([double]$soloCooldownMax,[double]$soloCooldownBase*[Math]::Pow(2,[Math]::Min(10,$soloCooldownRound-1)));$failures=0
+                Log WARN ('FAILURE_COOLDOWN round='+[string]$soloCooldownRound+'/'+[string]$soloMaxCooldownRounds+': '+[string]$MaxConsecutiveFailures+' consecutive failures; state preserved; staying alive and retrying after '+[string]$cooldownSeconds+' seconds. A committed report resets this escalation.')
+                $cooldownStopped=$false;$ticks=[Math]::Max(1,$cooldownSeconds*4);for($i=0;$i -lt $ticks;$i++){
+                    $action=Read-StreetConsoleControlHotkey;if($action -in @('DASHBOARD','QUIT','PAUSE')){$cooldownStopped=$true;break}
+                    if(Test-Path -LiteralPath $stopPath -PathType Leaf){Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue;$cooldownStopped=$true;break}
+                    Start-Sleep -Milliseconds 250
+                }
+                if($cooldownStopped){Log INFO 'Operator stop received during failure cooldown; Street-only state is preserved.';break}
+                continue
+            }
             Log WARN ('Street-only report failed safely; preserved state will retry after '+[string]$RetrySeconds+' seconds unless stopped.');Start-Sleep -Seconds $RetrySeconds
         }
     }while($true)

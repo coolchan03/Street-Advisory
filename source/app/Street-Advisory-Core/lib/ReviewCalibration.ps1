@@ -402,6 +402,14 @@ function Invoke-StreetReviewCalibrationIfDue {
     if(Get-Command Sync-StreetKnowledgeLifecycleIndex -CommandType Function -ErrorAction SilentlyContinue){
         try{$sync=Sync-StreetKnowledgeLifecycleIndex;if([int]$sync.Added -gt 0){$details.Add('Knowledge lifecycle index backfilled '+[string]$sync.Added+' pre-lifecycle accepted capsule(s) without rewriting capsule content.')}}catch{$details.Add('Knowledge lifecycle backfill failed safely; immutable capsules were left untouched. '+$_.Exception.Message)}
     }
+    # The candidate scan reads and scores every hot report (cost grows with the knowledge base), so skip it entirely on the common path where no audit is due or forced.
+    $earlyLouisDue=Test-StreetReviewAuditDue -LastAt ([string]$state.lastLouisDeepAuditAt) -LastAttemptAt ([string]$state.lastLouisDeepAuditAttemptAt) -EveryHours $louisHours -FailureRetryHours $failureRetryHours
+    $earlyCaineDue=Test-StreetReviewAuditDue -LastAt ([string]$state.lastCaineDeepAuditAt) -LastAttemptAt ([string]$state.lastCaineDeepAuditAttemptAt) -EveryHours $caineHours -FailureRetryHours $failureRetryHours
+    if(-not [bool]$ForceLouis -and -not [bool]$ForceCaine -and -not [bool]$earlyLouisDue.Due -and -not [bool]$earlyCaineDue.Due){
+        $state.louisAuditOpportunityCount=[int]$state.louisAuditOpportunityCount+1;$state.caineAuditOpportunityCount=[int]$state.caineAuditOpportunityCount+1
+        Save-StreetReviewCalibrationState -Paths $paths -State $state
+        return [pscustomobject]@{LouisRan=$false;CaineRan=$false;LouisDue=$false;CaineDue=$false;LouisForced=$false;CaineForced=$false;CurrentKnowledgeOnly=[bool]$CurrentKnowledgeOnly;CandidateCount=0;LouisEveryHours=$louisHours;CaineEveryHours=$caineHours;LouisNextDueAt=[string]$earlyLouisDue.NextDueAt;CaineNextDueAt=[string]$earlyCaineDue.NextDueAt;Details=@($details|ForEach-Object{$_})}
+    }
     $candidates=@(Get-StreetReviewAuditCandidates -MaximumCandidates $maxCandidates -CurrentKnowledgeOnly:$CurrentKnowledgeOnly)
     if($candidates.Count -eq 0){Save-StreetReviewCalibrationState -Paths $paths -State $state;$details.Add('No eligible accepted current-knowledge work is available for calibration audits.');return [pscustomobject]@{LouisRan=$false;CaineRan=$false;LouisDue=$false;CaineDue=$false;LouisForced=[bool]$ForceLouis;CaineForced=[bool]$ForceCaine;CurrentKnowledgeOnly=[bool]$CurrentKnowledgeOnly;CandidateCount=0;Details=@($details|ForEach-Object{$_})}}
 
