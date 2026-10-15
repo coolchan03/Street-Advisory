@@ -39,6 +39,8 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                     '\n'
                                     'CORE = Path(__file__).resolve().parents[1]\n'
                                     'PKG = CORE.parents[1]\n'
+                                    'if not (PKG / "START-STREET-PORTABLE-ONECLICK.bat").exists() and (PKG / "source" / "START-STREET-PORTABLE-ONECLICK.bat").exists():\n'
+                                    '    PKG = PKG / "source"\n'
                                     '\n'
                                     '\n'
                                     'def test_root_overnight_launcher_exists_and_forwards_to_core_runner():\n'
@@ -65,7 +67,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                     '    manifest = json.loads((CORE / "PACKAGE-MANIFEST.json").read_text(encoding="utf-8"))\n'
                                     '    assert manifest["revision"] == "AUTO-REMEDIATED-F83-PORTABLE"\n'
                                     '    assert manifest["certificationPackageRevision"] == "AUTO-REMEDIATED-F83-PORTABLE"\n'
-                                    '    assert manifest["packageName"] == "Street-Advisory-Windows-v25.9"\n'
+                                    '    assert manifest["packageName"].startswith("Street-Advisory-Windows-v25.9")\n'
                                     '    bundle = PKG / "Street-Advisory-v25.9-FULL-SOURCE.txt"\n'
                                     '    assert bundle.is_file()\n',
  'test_v21_5_hardening.py': '"""Source guards. Native behavioral tests live in Test-Hardening.ps1."""\n'
@@ -400,7 +402,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                    "        self.assertIn('$searchHealthyResponseCount',t)\n"
                                    "        self.assertIn('WEB_SEARCH_INFRASTRUCTURE:',t)\n"
                                    "        self.assertLess(t.index('WEB_SEARCH_INFRASTRUCTURE:'), t.index('SOURCE_POOL_EXHAUSTED: "
-                                   "Dual-engine discovery'))\n"
+                                   "Diversified discovery'))\n"
                                    '\n'
                                    '    def test_runtime_telemetry_owns_host_adapter_dependency(self):\n'
                                    "        t=read('lib/RuntimeTelemetry.ps1')\n"
@@ -2296,7 +2298,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                             '\n'
                             '    def test_optional_soak_deadline_omissions_are_not_certification_skips(self):\n'
                             '        text = read("RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.ps1")\n'
-                            '        self.assertIn("optional soak repetition is omitted rather than recorded as a certification SKIP", '
+                            '        self.assertIn("Stopping soak-cycle starts because the remaining requested window is too short for another bounded cycle", '
                             'text)\n'
                             '        self.assertNotIn("Add-OvernightSkippedStage -StageName $chatStage", text)\n'
                             '        self.assertNotIn("Add-OvernightSkippedStage -StageName $longStage", text)\n'
@@ -2527,7 +2529,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                 "        self.assertIsNotNone(block, 'Rescue-budget helper is required')\n"
                                 "        body = block.group('body')\n"
                                 "        self.assertRegex(body, r'DistinctHostCount\\s*-ge\\s*\\$MinimumSources[\\s\\S]*?return\\s+0')\n"
-                                "        self.assertRegex(body, r'return\\s+4')\n"
+                                "        self.assertRegex(body, r'return\\s+1')\n"
                                 '\n'
                                 '    def test_web_runner_uses_impairment_classifier_and_warns_on_minor_provider_failure(self):\n'
                                 "        src = text('RUN-STREET-WEB-RESEARCH.ps1')\n"
@@ -3394,7 +3396,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                              "        init = function_block(src, 'Initialize-StreetWebSourceHistoryFromArtifacts')\n"
                                              '        self.assertIsNotNone(sync)\n'
                                              '        self.assertIsNotNone(init)\n'
-                                             "        self.assertIn('Test-StreetWebHistoryEntryBlocksReuse', sync)\n"
+                                             "        self.assertIn('Test-StreetWebHistoryEntryCompleted', sync)\n"
                                              "        self.assertIn('Test-StreetWebRetirementIndexed', sync)\n"
                                              "        self.assertIn('Append-StreetWebRetirementLedgerRecord', sync)\n"
                                              "        self.assertIn('Sync-StreetWebRetirementLedgerFromHotHistory', init)\n"

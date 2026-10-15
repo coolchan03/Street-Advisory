@@ -435,6 +435,7 @@ function Invoke-StreetAdvisoryAgentTurn {
             return $last
         }
     }finally{
-        if(Test-Path -LiteralPath $root -PathType Container){Remove-StreetRoleRunnerOwnedTempTree -Path $root}
+        # Best-effort: an AV/indexer lock on the temp tree must not discard a completed model turn or count as a learning failure.
+        if(Test-Path -LiteralPath $root -PathType Container){try{Remove-StreetRoleRunnerOwnedTempTree -Path $root}catch{try{Start-Sleep -Milliseconds 500;Remove-StreetRoleRunnerOwnedTempTree -Path $root}catch{}}}
     }
 }

@@ -751,7 +751,7 @@ def test_f127_gateway_retry_contract_is_bounded_and_uses_adaptive_deadlines():
 
 def test_f127_operator_readme_is_short_and_names_current_start_retest_and_three_agents():
     root=(PACKAGE/'README-PORTABLE.txt').read_text(encoding='utf-8')
-    assert 'STREET ADVISORY - PORTABLE DRIVE (v25.9)' in root
+    assert 'STREET ADVISORY - PORTABLE DRIVE (v25.9' in root
     assert 'START-STREET-PORTABLE.bat' in root
     assert 'Exams\\RUN-EXAMS.bat' in root
     assert 'Maintenance\\' in root

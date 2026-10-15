@@ -162,7 +162,8 @@ function Enter-StreetControllerLock {
 
         # The kernel mutex is authoritative for v24.8+. Metadata remains for status,
         # mixed-version safety, and diagnostics only. A dead owner abandons the mutex.
-        $existing=Get-StreetControllerLockOwner -LockPath $LockPath
+        # Holding the mutex proves no live v24.8+ owner, so torn/old-schema metadata (power loss, moved drive) is overwritten rather than wedging startup.
+        try{$existing=Get-StreetControllerLockOwner -LockPath $LockPath}catch{$existing=$null;Write-Warning ('Ignoring unreadable controller lock metadata while holding the kernel mutex: '+$_.Exception.Message)}
         if($null -ne $existing -and -not(Test-StreetControllerOwnerDefinitelyStale -OwnerRecord $existing)){
             throw ($ControllerName+' metadata identifies a still-live pre-existing owner. Refusing duplicate or mixed-version overlap. PID='+[string]$existing.pid)
         }
@@ -255,7 +256,7 @@ function Exit-StreetWorkflowLock {
 
 function Get-StreetWorkflowLockOwner {
     $path=Get-StreetWorkflowLockPath
-    $owner=Get-StreetControllerLockOwner -LockPath $path
+    try{$owner=Get-StreetControllerLockOwner -LockPath $path}catch{$owner=$null}
 
     if($null -ne $owner -and -not (Test-StreetControllerOwnerDefinitelyStale -OwnerRecord $owner)){
         if($null -eq $owner.PSObject.Properties['OwnershipSource']){

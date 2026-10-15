@@ -186,13 +186,34 @@ function Get-StreetKnowledgeLifecycleEntry {
     if($row.Count -eq 0){return $null};return $row[0]
 }
 
+$script:StreetKnowledgeProvenanceCache=@{}
+function Find-StreetKnowledgeCapsuleByProvenance {
+    # Incremental provenance index: each capsule file is parsed once per process (capsule files are content-addressed),
+    # so repeated lookups cost a directory listing instead of N JSON parses.
+    param([Parameter(Mandatory=$true)][string]$RecordsRoot,[Parameter(Mandatory=$true)][ValidateSet('normalizedRecordPath','rawArtifactPath')][string]$Field,[AllowEmptyString()][string]$PortableReference)
+    $cacheKey=$RecordsRoot.ToLowerInvariant()
+    if(-not $script:StreetKnowledgeProvenanceCache.ContainsKey($cacheKey)){$script:StreetKnowledgeProvenanceCache[$cacheKey]=@{}}
+    $known=$script:StreetKnowledgeProvenanceCache[$cacheKey]
+    $present=New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach($file in @(Get-ChildItem -LiteralPath $RecordsRoot -File -Filter '*.json' -ErrorAction SilentlyContinue)){
+        [void]$present.Add($file.FullName)
+        if($known.ContainsKey($file.FullName)){continue}
+        try{$capsule=Read-StreetKnowledgeCapsule -Path $file.FullName}catch{continue}
+        $known[$file.FullName]=@{normalizedRecordPath=[string]$capsule.provenance.normalizedRecordPath;rawArtifactPath=[string]$capsule.provenance.rawArtifactPath}
+    }
+    foreach($cachedPath in @($known.Keys)){if(-not $present.Contains([string]$cachedPath)){$known.Remove($cachedPath)}}
+    foreach($cachedPath in @($known.Keys)){if([string]$known[$cachedPath][$Field] -eq $PortableReference){return [string]$cachedPath}}
+    return ''
+}
+
 function Get-StreetKnowledgeLifecycleForRecordPath {
     param([Parameter(Mandatory=$true)][string]$RecordPath,$Paths=$null,[AllowEmptyString()][string]$StateRoot='',$LearnerProfile=$null)
     $context=Get-StreetKnowledgeLifecyclePathContext -Paths $Paths -StateRoot $StateRoot -LearnerProfile $LearnerProfile
     if(-not(Test-Path -LiteralPath $context.RecordsRoot -PathType Container)){return $null}
     $homeRootValue=if(Get-Command Get-StreetAdvisoryHome -CommandType Function -ErrorAction SilentlyContinue){Get-StreetAdvisoryHome}else{$context.StateRoot}
     $portable=if(Get-Command ConvertTo-StreetKnowledgePortableReference -CommandType Function -ErrorAction SilentlyContinue){ConvertTo-StreetKnowledgePortableReference -Reference $RecordPath -HomeRoot $homeRootValue}else{''}
-    foreach($file in @(Get-ChildItem -LiteralPath $context.RecordsRoot -File -Filter '*.json' -ErrorAction SilentlyContinue)){
+    $matchedPath=Find-StreetKnowledgeCapsuleByProvenance -RecordsRoot ([string]$context.RecordsRoot) -Field normalizedRecordPath -PortableReference ([string]$portable)
+    foreach($file in @($(if(-not [string]::IsNullOrWhiteSpace($matchedPath)){Get-Item -LiteralPath $matchedPath -ErrorAction SilentlyContinue}))){
         try{$capsule=Read-StreetKnowledgeCapsule -Path $file.FullName}catch{continue}
         if([string]$capsule.provenance.normalizedRecordPath -ne [string]$portable){continue}
         $entry=Get-StreetKnowledgeLifecycleEntry -CapsuleId ([string]$capsule.capsuleId) -Paths $Paths -StateRoot $StateRoot -LearnerProfile $LearnerProfile
@@ -207,7 +228,8 @@ function Get-StreetKnowledgeLifecycleAuditContext {
     if(-not(Test-Path -LiteralPath $context.RecordsRoot -PathType Container)){return $null}
     $homeRootValue=if(Get-Command Get-StreetAdvisoryHome -CommandType Function -ErrorAction SilentlyContinue){Get-StreetAdvisoryHome}else{$context.StateRoot}
     $portable=if(Get-Command ConvertTo-StreetKnowledgePortableReference -CommandType Function -ErrorAction SilentlyContinue){ConvertTo-StreetKnowledgePortableReference -Reference $RawArtifactPath -HomeRoot $homeRootValue}else{''}
-    foreach($file in @(Get-ChildItem -LiteralPath $context.RecordsRoot -File -Filter '*.json' -ErrorAction SilentlyContinue)){
+    $matchedPath=Find-StreetKnowledgeCapsuleByProvenance -RecordsRoot ([string]$context.RecordsRoot) -Field rawArtifactPath -PortableReference ([string]$portable)
+    foreach($file in @($(if(-not [string]::IsNullOrWhiteSpace($matchedPath)){Get-Item -LiteralPath $matchedPath -ErrorAction SilentlyContinue}))){
         try{$capsule=Read-StreetKnowledgeCapsule -Path $file.FullName}catch{continue}
         if([string]$capsule.provenance.rawArtifactPath -ne [string]$portable){continue}
         $registered=Register-StreetKnowledgeLifecycleCapsule -Capsule $capsule -Paths $Paths -StateRoot $StateRoot -LearnerProfile $LearnerProfile

@@ -608,14 +608,17 @@ try{
     if(-not [string]::IsNullOrWhiteSpace($StartingQuestion)){if(-not(Test-StreetMissionResearchQuestion -Question $StartingQuestion)){throw ('StartingQuestion does not satisfy the active objective pack: '+[string]$objectivePack.DisplayName+'.')};$state.nextResearchQuestion=$StartingQuestion.Trim();Save-RegularState $state}
     $pendingReportCount=if($null -eq $state.pendingBatch){0}else{@($state.pendingBatch.reportPaths).Count}
     Log INFO ('Progress: Street '+[string]$state.streetReportCount+' | Louis batches '+[string]$state.louisBatchCount+' | Caine '+[string]$state.caineReviewCount+' | pending '+[string]$pendingReportCount)
-    $consecutiveFailures=0
+    $consecutiveFailures=0;$cooldownRound=0
+    $cooldownBase=if($null -ne $releaseProfile.PSObject.Properties['LearningFailureCooldownBaseSeconds']){[int]$releaseProfile.LearningFailureCooldownBaseSeconds}else{300};if($cooldownBase -lt 30){$cooldownBase=30}
+    $cooldownMax=if($null -ne $releaseProfile.PSObject.Properties['LearningFailureCooldownMaxSeconds']){[int]$releaseProfile.LearningFailureCooldownMaxSeconds}else{3600};if($cooldownMax -lt $cooldownBase){$cooldownMax=$cooldownBase}
+    $maxCooldownRounds=if($null -ne $releaseProfile.PSObject.Properties['LearningMaxFailureCooldownRounds']){[int]$releaseProfile.LearningMaxFailureCooldownRounds}else{24};if($maxCooldownRounds -lt 0){$maxCooldownRounds=0}
     do{
         if(Test-Path -LiteralPath $stopPath -PathType Leaf){Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue;Log INFO 'Stop request found. Ending before the next safe unit.';break}
         try{
             $result=if(@($state.batchesSinceCaine).Count -ge 3){Invoke-RegularCaineGate -State $state}else{Invoke-RegularStreetLouisBatch -State $state}
             if($result -eq 'stop'){Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue;Log INFO 'Stop request found. Preserved pending work will resume next time.';break}
             if($result -eq 'source-limited-no-fresh-evidence'){Log INFO 'SOURCE_LIMITED_NO_FRESH_EVIDENCE: fresh-source rotation yielded no safe report this unit; this is not counted as a cycle failure.'}
-            $consecutiveFailures=0;Log INFO ('Progress: Street reports='+[string]$state.streetReportCount+' | Louis batches='+[string]$state.louisBatchCount+' | Caine reviews='+[string]$state.caineReviewCount+' | queued-for-Caine='+[string]@($state.batchesSinceCaine).Count)
+            $consecutiveFailures=0;$cooldownRound=0;Log INFO ('Progress: Street reports='+[string]$state.streetReportCount+' | Louis batches='+[string]$state.louisBatchCount+' | Caine reviews='+[string]$state.caineReviewCount+' | queued-for-Caine='+[string]@($state.batchesSinceCaine).Count)
             try{
                 $audit=Invoke-StreetReviewCalibrationIfDue -LouisAgentId $LouisAgentId -ManagerAgentId $ManagerAgentId -TimeoutSeconds ([int]$releaseProfile.AgentTimeoutSeconds) -ReleaseProfile $releaseProfile -Compact:$Compact
                 if([bool]$audit.LouisRan -or [bool]$audit.CaineRan){foreach($detail in @($audit.Details)){Log INFO ('Calibration audit: '+[string]$detail)}}
@@ -629,7 +632,20 @@ try{
             $controlAction=Get-StreetControlActionFromException -Exception $_.Exception
             if($controlAction -in @('DASHBOARD','QUIT','PAUSE')){Log INFO ('User requested '+$controlAction+'. Preserved pending work will resume next time.');break}
             $consecutiveFailures++;$limitReached=($consecutiveFailures -ge $MaxConsecutiveFailures);$streakDetail='failureStreak='+[string]$consecutiveFailures+' | stopLimit='+[string]$MaxConsecutiveFailures+' | limitReached='+$(if($limitReached){'YES'}else{'NO'});Log FAIL ($_.Exception.Message+' | '+$streakDetail)
-            if($Once -or $limitReached){throw}
+            if($Once){throw}
+            if($limitReached){
+                $nonRetryable=([string]$_.Exception.Message -match '^(?:PYTHON_PREREQUISITE|GOVERNED_LEARNING_TRANSPORT|DETERMINISTIC_CONFIGURATION|STATE_CORRUPTION|STATE_UNRECOVERABLE):|Python 3\.10 or newer was not found')
+                if($nonRetryable -or $cooldownRound -ge $maxCooldownRounds){throw}
+                $cooldownRound++;$cooldownSeconds=[int][Math]::Min([double]$cooldownMax,[double]$cooldownBase*[Math]::Pow(2,[Math]::Min(10,$cooldownRound-1)));$consecutiveFailures=0
+                Log WARN ('FAILURE_COOLDOWN round='+[string]$cooldownRound+'/'+[string]$maxCooldownRounds+': '+[string]$MaxConsecutiveFailures+' consecutive unit failures; state preserved; staying alive and retrying after '+[string]$cooldownSeconds+' seconds. A completed unit resets this escalation.')
+                $cooldownStopped=$false;$ticks=[Math]::Max(1,$cooldownSeconds*4);for($i=0;$i -lt $ticks;$i++){
+                    $action=Read-StreetConsoleControlHotkey;if($action -in @('DASHBOARD','QUIT','PAUSE')){$cooldownStopped=$true;break}
+                    if(Test-Path -LiteralPath $stopPath -PathType Leaf){Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue;$cooldownStopped=$true;break}
+                    Start-Sleep -Milliseconds 250
+                }
+                if($cooldownStopped){Log INFO 'Operator stop received during failure cooldown. Preserved pending work will resume next time.';break}
+                continue
+            }
             Log WARN ('Regular-cycle unit failed safely; state is preserved. Retrying in '+[string]$RetrySeconds+' seconds unless stopped.');Start-Sleep -Seconds $RetrySeconds
         }
     }while($true)

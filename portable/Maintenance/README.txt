@@ -25,6 +25,13 @@ GET-STREET-MODEL-TIERS.bat / SET-STREET-MODEL-TIER.bat
   Install the smaller backup models (T2/T3/T4), or force which tier this PC uses.
   Downloads restart by themselves if they stall, and the drive is re-sealed afterwards.
 
+CREATE-STREET-SHORTCUTS.bat
+  Creates normal Windows shortcuts (.lnk) in the drive's Shortcuts folder for Street, the exams, and any tools found
+  on the drive (OpenClaw, Python, Node, Whisper). Add -Desktop to also copy them to your Desktop. Tool consoles use an
+  isolated OpenClawManual state, never Street's live state, and refuse to open OpenClaw while Street is running.
+  Shortcuts can only store a fixed drive letter: if the letter changes, re-run this tool (or use the .bat files in
+  Shortcuts\Launchers, which find the drive themselves). Extra entries: Shortcuts\custom-shortcuts.json.
+
 SYNC-STREET-PORTABLE-PREVIEW.bat / SYNC-STREET-PORTABLE.bat
   Preview, or perform, the governed knowledge-only merge between this PC and the drive.
 

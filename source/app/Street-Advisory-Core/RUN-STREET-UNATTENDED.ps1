@@ -22,7 +22,7 @@ if($CertificationMode){
     $env:STREET_ADVISORY_HOME=$CertificationHome
 }
 $PackRoot=$PSScriptRoot
-foreach($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\LogRetention.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\ReviewCalibration.ps1')){
+foreach($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\LogRetention.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\RunHealth.ps1','lib\ReviewCalibration.ps1')){
     $path=Join-Path $PackRoot $relative
     if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Missing unattended-learning component: '+$relative)}
     . $path
@@ -250,6 +250,15 @@ try{
     }
     Write-RunLine PASS ('Controller lock acquired at PID '+$PID+'.')
     $hostRecoveryAttempt=0
+    # Long-run survival: after the strict failure streak, unclassified/transient failures back off (bounded, escalating) instead of ending a 24h+ run.
+    $script:LastRunHealthAt=(Get-Date).AddDays(-1)
+    $runHealthInterval=if($null -ne $ReleaseProfile.PSObject.Properties['RunHealthIntervalSeconds']){[int]$ReleaseProfile.RunHealthIntervalSeconds}else{3600};if($runHealthInterval -lt 60){$runHealthInterval=60}
+    $artifactRetentionDays=if($null -ne $ReleaseProfile.PSObject.Properties['ArtifactRetentionDays']){[int]$ReleaseProfile.ArtifactRetentionDays}else{30}
+    $artifactRetentionKeep=if($null -ne $ReleaseProfile.PSObject.Properties['ArtifactRetentionKeepNewest']){[int]$ReleaseProfile.ArtifactRetentionKeepNewest}else{300}
+    $failureCooldownRound=0
+    $cooldownBaseSeconds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningFailureCooldownBaseSeconds']){[int]$ReleaseProfile.LearningFailureCooldownBaseSeconds}else{300};if($cooldownBaseSeconds -lt 30){$cooldownBaseSeconds=30}
+    $cooldownMaxSeconds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningFailureCooldownMaxSeconds']){[int]$ReleaseProfile.LearningFailureCooldownMaxSeconds}else{3600};if($cooldownMaxSeconds -lt $cooldownBaseSeconds){$cooldownMaxSeconds=$cooldownBaseSeconds}
+    $maxFailureCooldownRounds=if($null -ne $ReleaseProfile.PSObject.Properties['LearningMaxFailureCooldownRounds']){[int]$ReleaseProfile.LearningMaxFailureCooldownRounds}else{24};if($maxFailureCooldownRounds -lt 0){$maxFailureCooldownRounds=0}
 
     do{
         if(Test-Path -LiteralPath $Paths.StopFile -PathType Leaf){Write-RunLine INFO 'Stop file detected; ending after the last committed cycle.';Remove-Item -LiteralPath $Paths.StopFile -Force -ErrorAction SilentlyContinue;break}
@@ -272,6 +281,14 @@ try{
             if([string]$result -eq 'source-limited-no-fresh-evidence'){$State.sourceLimitedStreak=[int]$State.sourceLimitedStreak+1}elseif([string]$result -eq 'web'){$State.sourceLimitedStreak=0}
             Save-StreetLearningState -Paths $Paths -State $State -ReleaseVersion ([string]$ReleaseProfile.Version)
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'cycle-complete' -Health 'ACTIVE')
+            # Hourly observability + housekeeping; both are best-effort and cannot affect the cycle result.
+            if(((Get-Date)-$script:LastRunHealthAt).TotalSeconds -ge $runHealthInterval){
+                $script:LastRunHealthAt=Get-Date
+                $healthSnap=Write-StreetRunHealthReport -Paths $Paths -State $State -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version)
+                if($null -ne $healthSnap){Write-RunLine $(if([string]$healthSnap.health -eq 'HEALTHY'){'INFO'}else{'WARN'}) ('RUN_HEALTH '+[string]$healthSnap.health+' | cycles total='+[string]$healthSnap.cycles.total+' last1h='+[string]$healthSnap.cycles.last1h+' last6h='+[string]$healthSnap.cycles.last6h+$(if($healthSnap.flags.Count -gt 0){' | '+(@($healthSnap.flags) -join '; ')}else{''}))}
+                $retentionRemoved=Invoke-StreetArtifactRetention -Paths $Paths -RetentionDays $artifactRetentionDays -KeepNewest $artifactRetentionKeep
+                if([int]$retentionRemoved -gt 0){Write-RunLine INFO ('Retention removed '+[string]$retentionRemoved+' raw web-research run folder(s) older than '+[string]$artifactRetentionDays+' days.')}
+            }
             if([string]$result -in @('source-limited-no-fresh-evidence','review-rejected-no-acceptance','semantic-rejected-no-acceptance','transient-infrastructure-retry','transient-infrastructure-rotated','provider-cooldown-wait')){
                 $noReportMessage=switch([string]$result){
                     'source-limited-no-fresh-evidence' {'No report produced; topic rotation saved.'}
@@ -284,6 +301,7 @@ try{
                 Write-RunLine INFO ($noReportMessage+' webCycles='+[string]$State.webCycleCount+'; source history and evidence rules preserved.')
                 if($Compact){[void](Write-StreetConsoleBestEffort -Text $noReportMessage -ForegroundColor 'Yellow')}
             }else{
+                $failureCooldownRound=0
                 Write-RunLine PASS ('Committed cycle: '+$result+'. documentSections='+[string]$State.documentSectionCount+'; webCycles='+[string]$State.webCycleCount+'; managerReviews='+[string]$State.managerReviewCount+'.')
                 if($Compact){[void](Write-StreetConsoleBestEffort -Text ((Get-Date).ToString('HH:mm:ss')+'  Completed: '+$result+' | PDF sections '+[string]$State.documentSectionCount+' | web '+[string]$State.webCycleCount+' | Manager '+[string]$State.managerReviewCount) -ForegroundColor 'Green')}
             }
@@ -389,6 +407,17 @@ try{
             if($Once){throw}
             if($failureClass -eq 'DETERMINISTIC_CONFIGURATION'){throw ('Deterministic runtime/configuration failure. Stopping immediately; retry sleep is not useful. '+$failureMessage+' Inspect '+$LatestPath)}
             if($failureClass -eq 'TERMINAL_SEMANTIC'){throw ('Periodic Manager semantic result is terminal for this cycle after its bounded internal safeguards. The controller stopped immediately instead of burning three identical cycle retries. Inspect '+$LatestPath)}
+            if($limitReached -and -not $CertificationMode -and $failureClass -in @('UNKNOWN_BOUNDED','TRANSIENT_INFRASTRUCTURE') -and $failureCooldownRound -lt $maxFailureCooldownRounds){
+                $failureCooldownRound++
+                $cooldownSeconds=[int][Math]::Min([double]$cooldownMaxSeconds,[double]$cooldownBaseSeconds*[Math]::Pow(2,[Math]::Min(10,$failureCooldownRound-1)))
+                [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'failure-cooldown' -Health 'DEGRADED')
+                Write-RunLine WARN ('FAILURE_COOLDOWN round='+[string]$failureCooldownRound+'/'+[string]$maxFailureCooldownRounds+': '+[string]$MaxConsecutiveFailures+' consecutive '+$failureClass+' failures; pending work preserved; staying alive and retrying after '+[string]$cooldownSeconds+' seconds. A successful committed cycle resets this escalation.')
+                $State.consecutiveFailureCount=0
+                Save-StreetLearningState -Paths $Paths -State $State -ReleaseVersion ([string]$ReleaseProfile.Version)
+                $cooldownCompleted=Wait-StreetControllerResponsive -Seconds $cooldownSeconds -StopFile $Paths.StopFile -HeartbeatIntervalSeconds 30
+                if(-not $cooldownCompleted){if(Test-Path -LiteralPath $Paths.StopFile -PathType Leaf){Remove-Item -LiteralPath $Paths.StopFile -Force -ErrorAction SilentlyContinue};Write-RunLine INFO 'Stop request detected during failure cooldown; ending with pending work preserved.';break}
+                continue
+            }
             if($limitReached){throw ('Maximum consecutive cycle failures reached ('+$MaxConsecutiveFailures+'). The controller stopped rather than retrying indefinitely. Inspect '+$LatestPath)}
             Write-RunLine WARN ('Cycle failed safely; state was preserved. failureClass='+$failureClass+' | nextAction=RETRY_BOUNDED | retryInSeconds='+[string]$IdleSeconds+'.')
         }
@@ -405,9 +434,12 @@ try{
         if([bool]$discontinuity.Detected){
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'wake-revalidation' -Health 'RECOVERING')
             Write-RunLine WARN ('WAKE_REVALIDATION: detected '+[string]$discontinuity.Reason+' gapSeconds='+[string]$discontinuity.GapSeconds+'; revalidating disk, memory, transport, and model route before continuing.')
-            [void](Invoke-StreetReliabilityPreflight -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode)
-            $transport=Test-StreetEvolutionTransport -TimeoutSeconds 20
-            foreach($agentId in @($StreetAgentId,$LouisAgentId,$ManagerAgentId)){if([string](Get-StreetDirectOllamaModelForAgent -AgentId $agentId) -ine $ExpectedModel){throw ('DETERMINISTIC_CONFIGURATION: model route changed during wake recovery for '+$agentId+'.')}}
+            # After sleep/wake Python, AV and the OpenClaw gateway are often cold; a failure here must not end the run. The next cycle re-validates the runtime fingerprint and model route at its own boundary.
+            try{
+                [void](Invoke-StreetReliabilityPreflight -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode)
+                $transport=Test-StreetEvolutionTransport -TimeoutSeconds 20
+                foreach($agentId in @($StreetAgentId,$LouisAgentId,$ManagerAgentId)){if([string](Get-StreetDirectOllamaModelForAgent -AgentId $agentId) -ine $ExpectedModel){throw ('DETERMINISTIC_CONFIGURATION: model route changed during wake recovery for '+$agentId+'.')}}
+            }catch{Write-RunLine WARN ('WAKE_REVALIDATION deferred (will be re-checked at the next cycle boundary): '+[string]$_.Exception.Message)}
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'recovered' -Health 'ACTIVE')
         }
     }while($true)

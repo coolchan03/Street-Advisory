@@ -85,7 +85,7 @@ using System.Collections.Generic;
 public static class StreetSealTraversal {
     private static readonly HashSet<string> SkipTop = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
         "StreetAdvisoryData","OpenClawState","PortableDiagnostics","SyncConflicts",
-        "sync-reports","HostArchive",".portable-runtime"
+        "sync-reports","HostArchive",".portable-runtime","Shortcuts","OpenClawManual"
     };
     private static readonly HashSet<string> SkipExact = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
         "sync-baseline.json","portable-integrity.sha256","portable-integrity.json","EXPORT-COMPLETE.txt",

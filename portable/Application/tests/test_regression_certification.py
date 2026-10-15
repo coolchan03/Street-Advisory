@@ -4171,8 +4171,8 @@ def test_f116_overnight_repeats_exact_portable_production_startup_during_soak_an
     assert "$cycle -eq 1 -or ($cycle % 3) -eq 0" in src
     assert "89A-PORTABLE-PRODUCTION-STARTUP-FINAL" in src
     assert "Get-OvernightFinalReserveMinutes" in src
-    assert "return 210" in src and "return 120" in src and "return 90" in src
-    assert "Portable finalization can consume up to 60+45" in src
+    assert "return 90" in src and "return 75" in src and "return 60" in src
+    assert "dedicated wall-clock allocations" in src
     assert "89A-PORTABLE-PRODUCTION-STARTUP-FINAL" in handoff
     assert "NO_PORTABLE_PRODUCTION_RESTART_SOAK_EVIDENCE" in handoff
 
