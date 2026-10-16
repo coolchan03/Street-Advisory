@@ -3644,7 +3644,7 @@ try {
 try{[void](Register-StreetWebSourceUse -HistoryPath $historyTemp -Sources $src -ResearchQuestion 'self-test forbidden completed reuse' -RunId 'run-three' -Outcome 'selected')}catch{$reuseRejected=($_.Exception.Message -match '^(?:Strict URL-once|Completed URL is still inside its reuse cooldown)')}
     $entry=@($h2.entries)[0]
     if(-not $b1.ContainsKey($key) -and $retryAllowed -and $b2.ContainsKey($key) -and $reuseRejected -and [int]$status2.UrlCount -eq 1 -and [int]$status2.BlockedUrlCount -eq 1 -and [int]$status2.AttemptOnlyUrlCount -eq 0 -and [int]$entry.useCount -eq 2){
-        Add-Test 'PASS' 'Strict Street URL-once semantics' 'A failed-attempt-only URL stays reusable; once a Street report completes successfully the canonical URL becomes permanently blocked, and later runs cannot reserve it again.'
+        Add-Test 'PASS' 'Strict Street URL-once semantics' 'A failed-attempt-only URL stays reusable; once a Street report completes successfully the canonical URL remains blocked through the configured reuse cooldown, and premature reuse is refused.'
     }else{
         Add-Test 'FAIL' 'Strict Street URL-once semantics' ('selectedBlocked='+[string]$b1.ContainsKey($key)+'; retryAllowed='+[string]$retryAllowed+'; completedBlocked='+[string]$b2.ContainsKey($key)+'; reuseRejected='+[string]$reuseRejected+'; history='+[string]$status2.UrlCount+'; blocked='+[string]$status2.BlockedUrlCount+'; attemptOnly='+[string]$status2.AttemptOnlyUrlCount+'; useCount='+[string]$entry.useCount)
     }

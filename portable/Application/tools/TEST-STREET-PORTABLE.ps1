@@ -44,7 +44,7 @@ try{
     }
     $instanceOk=([string]$manifest.portableInstanceId -match '^[0-9a-fA-F]{32}$')
     $portableMode=[string]$manifest.portableMode;$statePolicy=[string]$manifest.portableStatePolicy
-    $statePolicyOk=($instanceOk -and (($portableMode -eq 'prepared-portable' -and $statePolicy -eq 'direct-portable-state') -or ($portableMode -eq 'fully-self-contained-windows' -and $statePolicy -in @('usb-authoritative-mutable-state','hybrid-local-mutable-state'))))
+    $statePolicyOk=($instanceOk -and (($portableMode -eq 'prepared-portable' -and $statePolicy -eq 'direct-portable-state') -or ($portableMode -eq 'fully-self-contained-windows' -and $statePolicy -eq 'usb-authoritative-mutable-state')))
     Add-PortableResult 'Portable mutable-state policy' $statePolicyOk $(if($statePolicyOk){'mode='+$portableMode+'; policy='+$statePolicy+'; portableInstanceId='+[string]$manifest.portableInstanceId}else{'unsupported mode/state-policy combination or invalid portableInstanceId: mode='+$portableMode+'; policy='+$statePolicy})
     foreach($relative in @('PathCompat.ps1','AtomicFiles.ps1','HostAdapter.ps1','ControllerLock.ps1','PortableRuntime.ps1','PortableSync.ps1','PortableSession.ps1')){. (Join-Path $certificationCoreRoot ('lib/'+$relative))}
     Add-PortableResult 'Certification code provenance' $true ('Trusted verification/control code loaded from current extracted package: '+$certificationCoreRoot)

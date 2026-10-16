@@ -387,7 +387,20 @@ function Write-StreetControllerHeartbeat {
         heartbeatUtc=$UtcNow.ToString('o');monotonicSeconds=(Get-StreetMonotonicSeconds);health=$Health
     }
     # Diagnostic only: a transient AV/dashboard lock on the heartbeat file must never terminate a 24h controller.
-    try{Write-StreetJsonAtomic -Path $paths.Heartbeat -Object $record -Depth 8}catch{}
+    $persisted=$true
+    $persistenceError=''
+    try{Write-StreetJsonAtomic -Path $paths.Heartbeat -Object $record -Depth 8}catch{
+        $persisted=$false
+        $persistenceError=[string]$_.Exception.Message
+        # A diagnostic write failure is nonfatal, but must be visible to callers/operators.
+        $warningAt=[datetime]::UtcNow
+        if($null -eq $script:StreetHeartbeatWriteWarningAt -or ($warningAt-[datetime]$script:StreetHeartbeatWriteWarningAt).TotalMinutes -ge 5){
+            $script:StreetHeartbeatWriteWarningAt=$warningAt
+            try{Write-Warning ('STREET_HEARTBEAT_WRITE_FAILED: controller continues; heartbeat not saved. '+$persistenceError)}catch{}
+        }
+    }
+    Add-Member -InputObject $record -NotePropertyName Persisted -NotePropertyValue $persisted -Force
+    Add-Member -InputObject $record -NotePropertyName PersistenceError -NotePropertyValue $persistenceError -Force
     return $record
 }
 

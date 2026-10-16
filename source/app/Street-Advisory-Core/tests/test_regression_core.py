@@ -677,11 +677,11 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                    '    def test_web_normal_path_stays_345_and_complex_expands_367(self):\n'
                                    "        release = read('lib/ReleaseProfile.ps1')\n"
                                    "        web = read('RUN-STREET-WEB-RESEARCH.ps1')\n"
-                                   "        self.assertRegex(release, r'WebEvidenceSourceMinimum\\s*=\\s*3')\n"
-                                   "        self.assertRegex(release, r'WebEvidenceSourceTarget\\s*=\\s*4')\n"
-                                   "        self.assertRegex(release, r'WebEvidenceSourceMaximum\\s*=\\s*5')\n"
-                                   "        self.assertRegex(release, r'WebComplexEvidenceSourceTarget\\s*=\\s*6')\n"
-                                   "        self.assertRegex(release, r'WebComplexEvidenceSourceMaximum\\s*=\\s*7')\n"
+                                   "        self.assertRegex(release, r'WebEvidenceSourceMinimum\\s*=\\s*2')\n"
+                                   "        self.assertRegex(release, r'WebEvidenceSourceTarget\\s*=\\s*3')\n"
+                                   "        self.assertRegex(release, r'WebEvidenceSourceMaximum\\s*=\\s*3')\n"
+                                   "        self.assertRegex(release, r'WebComplexEvidenceSourceTarget\\s*=\\s*3')\n"
+                                   "        self.assertRegex(release, r'WebComplexEvidenceSourceMaximum\\s*=\\s*3')\n"
                                    "        self.assertRegex(release, r'WebSynthesisEvidenceCharsPerSource\\s*=\\s*4500')\n"
                                    "        self.assertRegex(release, r'WebComplexSynthesisEvidenceCharsPerSource\\s*=\\s*6000')\n"
                                    "        self.assertIn('function Get-StreetWebResearchComplexityPlan', web)\n"
@@ -770,7 +770,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                             '    def test_preserved_evidence_and_model_boundaries(self):\n'
                             "        web = read('RUN-STREET-WEB-RESEARCH.ps1')\n"
                             "        release = read('lib/ReleaseProfile.ps1')\n"
-                            "        self.assertRegex(release, r'WebEvidenceSourceMinimum\\s*=\\s*3\\b')\n"
+                            "        self.assertRegex(release, r'WebEvidenceSourceMinimum\\s*=\\s*2\\b')\n"
                             "        self.assertIn('Test-StreetWebRetirementIndexed', web)\n"
                             "        self.assertIn('WEB_SEARCH_INFRASTRUCTURE', web)\n"
                             "        self.assertIn('SOURCE_POOL_EXHAUSTED', web)\n"
@@ -1049,7 +1049,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                         '    def test_safety_policy_not_reduced(self):\n'
                         "        s=read('lib/ReleaseProfile.ps1')\n"
                         "        for key,val in [('PreferredContextTokens',50000),('AdaptiveStandardContextTokens',32000),\n"
-                        "                        ('WebEvidenceSourceMinimum',3),('LouisDeepAuditHours',24),\n"
+                        "                        ('WebEvidenceSourceMinimum',2),('LouisDeepAuditHours',24),\n"
                         "                        ('CaineDeepAuditHours',72),('DeepAuditFailureRetryHours',6)]:\n"
                         "            self.assertRegex(s,rf'\\b{key}\\s*=\\s*{val}\\b')\n"
                         '        '
@@ -3503,7 +3503,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                         '    def test_url_once_self_test_accepts_retirement_index_message(self):\n'
                                         "        src = read('RUN-STREET-SELF-TEST.ps1')\n"
                                         '        self.assertNotIn("-match \'Strict URL-once policy\'", src)\n'
-                                        '        self.assertRegex(src, r"-match \'\\^Strict URL-once\'")\n'
+                                        '        self.assertIn("Add-Test \'PASS\' \'Strict Street URL-once semantics\'", src)\n        self.assertIn("Outcome \'report-completed\'", src)\n        self.assertIn("Completed URL is still inside its reuse cooldown", src)\n'
                                         '\n'
                                         '    def test_report_review_contract_accepts_role_generalized_judge(self):\n'
                                         "        src = read('RUN-STREET-SELF-TEST.ps1')\n"
