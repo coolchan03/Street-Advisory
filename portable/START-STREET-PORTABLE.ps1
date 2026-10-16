@@ -310,10 +310,8 @@ function Invoke-StreetPortableCertificationAgentTurn {
     for($attempt=1;$attempt -le $maxAttempts;$attempt++){
         if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 360 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
         $sessionId=('street-portable-cert-'+$Agent+'-'+[guid]::NewGuid().ToString('N')+'-'+[string]$attempt)
-        # Keep the expected token on the final line: placing 'only.' immediately
-        # after the marker caused an otherwise successful model turn to echo it.
-        # The exact, case-sensitive marker validator below remains unchanged.
-        $prompt='For this certification check, your entire reply must be exactly the ASCII token on the next line. Do not add words, quotation marks, or punctuation.'+[Environment]::NewLine+$Marker
+        $prompt='For this certification check, reply with the single ASCII token below. Do not explain, reason aloud, add a suffix, or include quotation marks or punctuation. Your visible response must contain only that token.'+[Environment]::NewLine+$Marker
+        if($attempt -gt 1){$prompt+=''+[Environment]::NewLine+'This is a strict-format retry. Any additional words (including "only"), reasoning, or tags invalidate the reply. Output the token alone.'}
         $promptPath=Join-Path ([IO.Path]::GetTempPath()) ('street-portable-cert-'+[guid]::NewGuid().ToString('N')+'.txt')
         try{
             [IO.File]::WriteAllText($promptPath,$prompt,(New-Object System.Text.UTF8Encoding($false)))
@@ -1393,7 +1391,14 @@ function Register-StreetPortableModelTierFailure {
             Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue  # one-shot: a dashboard restart must not start the exam again
             try{[void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)}catch{Write-Warning ('Portable startup: dashboard Job Object containment was not applied: '+$_.Exception.Message)}
         }else{
-            $dashboardProc=Start-StreetPowerShellFile -ScriptPath $dashboard -WorkingDirectory $appRoot
+            # Certification must retain the actual dashboard child's stdout/stderr.
+            # A missing first-menu handshake previously reported only child exit=5.
+            $dashboardSmokeOut=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stdout.txt'
+            $dashboardSmokeErr=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stderr.txt'
+            $dashboardArgText=(@(Get-StreetPowerShellFileArguments -ScriptPath $dashboard -Arguments @())|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
+            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $dashboardSmokeOut -RedirectStandardError $dashboardSmokeErr -ErrorAction Stop
+            $null=$dashboardProc.Handle
+            [void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)
         }
         if($null -eq $dashboardProc){throw 'Portable dashboard process did not start.'}
         $dashboardProcessStartUtc=''
@@ -1416,7 +1421,20 @@ function Register-StreetPortableModelTierFailure {
             $dashboardClock.Stop()
             if(-not $dashboardReadyConfirmed){
                 $earlyExit=if([bool]$dashboardProc.HasExited){try{[int]$dashboardProc.ExitCode}catch{-1}}else{-1}
-                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.')
+                $dashboardChildDetail=''
+                if($CertificationMode){
+                    foreach($streamFile in @($dashboardSmokeErr,$dashboardSmokeOut)){
+                        if(-not[string]::IsNullOrWhiteSpace([string]$streamFile) -and (Test-Path -LiteralPath $streamFile -PathType Leaf)){
+                            try{
+                                $lines=@(Get-Content -LiteralPath $streamFile -Encoding UTF8 -Tail 12 -ErrorAction Stop)
+                                $excerpt=(@($lines|Where-Object{-not[string]::IsNullOrWhiteSpace([string]$_)}) -join ' | ')
+                                if($excerpt.Length -gt 1400){$excerpt=$excerpt.Substring($excerpt.Length-1400)}
+                                $dashboardChildDetail+=' '+[IO.Path]::GetFileName($streamFile)+': '+$excerpt
+                            }catch{}
+                        }
+                    }
+                }
+                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.'+$dashboardChildDetail)
             }
             $dashboardHandoffConfirmed=$true
             if(-not $dashboardSharedConsole){

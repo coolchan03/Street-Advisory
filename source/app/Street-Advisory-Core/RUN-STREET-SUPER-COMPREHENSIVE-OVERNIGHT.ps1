@@ -23,6 +23,33 @@ $effectiveRequestSafeStop=-not [bool]$PreserveActiveWork
 $script:BootstrapPhase='START'
 $script:BootstrapReceiptLatest=''
 $script:PackRoot=[IO.Path]::GetFullPath($PSScriptRoot)
+# A BOTH/PORTABLE exam reserves the portable volume for heavy temporary work,
+# clones and logs even when called directly via -File rather than through Exams.
+# This does not relocate the regular controller's durable Street state.
+$script:ExamWorkVolume=''
+if($Mode -in @('Both','Portable')){
+    try{
+        $examAppliance=if(-not[string]::IsNullOrWhiteSpace($PortableRoot)){[IO.Path]::GetFullPath($PortableRoot)}else{[IO.Path]::GetFullPath((Split-Path -Parent $script:PackRoot))}
+        if(Test-Path -LiteralPath (Join-Path $examAppliance 'portable-runtime.json') -PathType Leaf){
+            $examDrive=New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($examAppliance))
+            if(-not $examDrive.IsReady -or $examDrive.DriveType -notin @([IO.DriveType]::Removable,[IO.DriveType]::Fixed)){throw 'The selected portable exam work volume is not a ready local drive.'}
+            $examDiagnostics=Join-Path $examAppliance 'PortableDiagnostics'
+            $examTemp=Join-Path $examDiagnostics 'exam-temp'
+            $examReports=Join-Path $examDiagnostics 'overnight-certification'
+            foreach($dir in @($examDiagnostics,$examTemp,$examReports)){
+                if(Test-Path -LiteralPath $dir){
+                    $item=Get-Item -LiteralPath $dir -Force -ErrorAction Stop
+                    if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('EXAM_WORK_DIR_REPARSE_REFUSED: '+$dir)}
+                }else{New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop|Out-Null}
+            }
+            $env:SA_EXAM_REPORT_ROOT=$examReports
+            $env:SA_EXAM_TEMP_ROOT=$examTemp
+            $env:SA_UPGRADE_SCRATCH_BASE=Join-Path (Split-Path -Parent $examAppliance) 'SX'
+            $env:TEMP=$examTemp;$env:TMP=$examTemp
+            $script:ExamWorkVolume=[IO.Path]::GetPathRoot($examAppliance)
+        }
+    }catch{Write-Host ('OVERNIGHT_WORK_VOLUME_PREFLIGHT_FAILED: '+$_.Exception.Message) -ForegroundColor Red;exit 2}
+}
 $script:CertificationRoot=''
 $script:LatestPath=''
 $script:RunRoot=''
@@ -128,7 +155,9 @@ try{
     $script:ReleaseVersion=[string]$script:ReleaseProfile.Version
     $script:PowerShellExe=Get-StreetPowerShellExecutable
     $script:StateBase=Get-StreetAdvisoryHome
-    $script:CertificationRoot=Join-Path ([System.IO.Path]::GetFullPath($script:StateBase)) 'dashboard\overnight-certification'
+    # Exam-only output override; the regular learner's authoritative state remains unchanged.
+    $examReportOverride=([string]$env:SA_EXAM_REPORT_ROOT).Trim()
+    $script:CertificationRoot=if([string]::IsNullOrWhiteSpace($examReportOverride)){Join-Path ([System.IO.Path]::GetFullPath($script:StateBase)) 'dashboard\overnight-certification'}else{[IO.Path]::GetFullPath($examReportOverride)}
     New-Item -ItemType Directory -Path $script:CertificationRoot -Force|Out-Null
     $script:LatestPath=Join-Path $script:CertificationRoot 'LATEST.txt'
     $script:BootstrapReceiptLatest=Join-Path $script:CertificationRoot 'CRASH-LATEST.txt'
@@ -315,6 +344,12 @@ function Get-OvernightPackageDrift {
     # This catches added files as well as modified files, which is important because the
     # package-audit regressions intentionally reject a release tree mutated by a test run.
     try{
+        # A sealed release tree carries a FULL-SOURCE inventory two levels above
+        # app\Street-Advisory-Core. The installed/portable layout intentionally does
+        # not carry that source bundle; its Application tree is attested by
+        # PACKAGE-MANIFEST.json instead and runtime/data siblings are mutable.
+        $isInstalledLayout=([IO.Path]::GetFileName([IO.Path]::GetFullPath($PackRoot)) -ieq 'Application')
+        if($isInstalledLayout){return @($problems.ToArray()|Select-Object -Unique)}
         $packageRoot=[IO.Path]::GetFullPath((Join-Path $PackRoot '..\..'))
         $bundles=@(Get-ChildItem -LiteralPath $packageRoot -File -Filter 'Street-Advisory-*-FULL-SOURCE.txt' -ErrorAction Stop)
         if($bundles.Count -ne 1){throw ('expected exactly one full-source bundle; found '+[string]$bundles.Count)}
@@ -1491,7 +1526,10 @@ function Write-OvernightSupportBundle {
             $expectedZipEntries=@(Get-ChildItem -LiteralPath $bundle -Recurse -File -Force -ErrorAction Stop|ForEach-Object{$_.FullName.Substring($bundle.Length).TrimStart([char]92,[char]47).Replace([char]92,'/')})
             $zip=[System.IO.Compression.ZipFile]::OpenRead($zipPath)
             try{
-                $actualZipEntries=@($zip.Entries|ForEach-Object{[string]$_.FullName})
+                # .NET Framework/PowerShell 5.1 can emit ZIP entry separators differently
+                # from Get-ChildItem-derived paths. Normalize both sides before comparing.
+                $expectedZipEntries=@($expectedZipEntries|ForEach-Object{([string]$_).Replace([char]92,'/').TrimStart('/')})
+                $actualZipEntries=@($zip.Entries|ForEach-Object{([string]$_.FullName).Replace([char]92,'/').TrimStart('/')})
                 if($actualZipEntries.Count -ne $expectedZipEntries.Count){throw ('SUPPORT_BUNDLE_ZIP_ENTRY_COUNT_MISMATCH: expected='+[string]$expectedZipEntries.Count+' actual='+[string]$actualZipEntries.Count)}
                 if(@($actualZipEntries|Group-Object|Where-Object Count -gt 1).Count -gt 0){throw 'SUPPORT_BUNDLE_ZIP_DUPLICATE_ENTRY'}
                 foreach($expectedEntry in $expectedZipEntries){if($expectedEntry -notin $actualZipEntries){throw ('SUPPORT_BUNDLE_ZIP_MISSING_ENTRY: '+$expectedEntry)}}

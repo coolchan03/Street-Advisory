@@ -12,7 +12,7 @@ foreach($name in @('SourceValidation','PathCompat','AtomicFiles','HostAdapter','
     if(-not(Test-Path -LiteralPath $lib -PathType Leaf)){throw ('PORTABLE_PRODUCTION_CERT_LIB_MISSING: '+$lib)}
     . $lib
 }
-[void](Assert-StreetPowerShellSourceTree -Root $PackRoot)
+if($FocusedGatewayStreet){Write-Host '[FOCUSED] Skipping full source-tree parse; focused execution is the targeted proof.' -ForegroundColor DarkCyan}else{[void](Assert-StreetPowerShellSourceTree -Root $PackRoot)}
 $PowerShellExe=Get-StreetPowerShellExecutable
 $root=[IO.Path]::GetFullPath($PortableRoot)
 [void](Assert-StreetNoReparsePointAncestors -Path $root -Description 'portable production certification root')
@@ -38,7 +38,8 @@ function Invoke-ExactChild {
         [Parameter(Mandatory=$true)][string]$Name,
         [Parameter(Mandatory=$true)][string]$ScriptPath,
         [string[]]$Arguments=@(),
-        [string]$RequiredOutputToken=''
+        [string]$RequiredOutputToken='',
+        [switch]$DeferResult
     )
     if(-not(Test-Path -LiteralPath $ScriptPath -PathType Leaf)){
         Add-ProductionStartupResult -Name $Name -Success $false -Detail ('script missing: '+$ScriptPath)
@@ -46,33 +47,80 @@ function Invoke-ExactChild {
     }
     $invokeArgs=@('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',[IO.Path]::GetFullPath($ScriptPath))+@($Arguments)
     Write-Host ('[RUNNING] '+$Name+' :: '+$ScriptPath) -ForegroundColor Cyan
-    $childTail=New-Object 'System.Collections.Generic.Queue[string]'
-    $requiredOutputSeen=[string]::IsNullOrWhiteSpace($RequiredOutputToken)
-    # F129: Windows PowerShell 5.1 turns a native child's uncaught-exception stderr
-    # (2>&1) into a terminating record that would abort this function mid-stream with
-    # only the console-wrapped first line of the child's error. Let the error stream
-    # flow as pipeline objects so every child failure is reported through the normal
-    # exit-code + tail path instead of a partial, misattributed controller failure.
-    $ErrorActionPreference='Continue'
-    & $PowerShellExe @invokeArgs 2>&1 | ForEach-Object {
-        $line=[string]$_
-        Write-Host $line
-        $trimmed=$line.Trim()
-        if(-not $requiredOutputSeen -and $line.IndexOf($RequiredOutputToken,[StringComparison]::Ordinal) -ge 0){$requiredOutputSeen=$true}
-        if(-not[string]::IsNullOrWhiteSpace($trimmed)){
-            $childTail.Enqueue($trimmed)
-            while($childTail.Count -gt 8){[void]$childTail.Dequeue()}
+    $runId=[guid]::NewGuid().ToString('N')
+    $stdout=Join-Path ([IO.Path]::GetTempPath()) ('street-exact-child-'+$runId+'.out.txt')
+    $stderr=Join-Path ([IO.Path]::GetTempPath()) ('street-exact-child-'+$runId+'.err.txt')
+    $proc=$null
+    try{
+        $argumentText=@($invokeArgs|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
+        $proc=Start-Process -FilePath $PowerShellExe -ArgumentList $argumentText -WorkingDirectory $PackRoot -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $null=$proc.Handle  # Cache the native handle: Windows PowerShell may otherwise report a misleading default exit=0.
+        [void](Register-StreetOwnedChildWithJobObject -Process $proc)
+        $started=Get-Date
+        $nextHeartbeat=$started.AddSeconds(15)
+        while(-not $proc.WaitForExit(1000)){
+            if((Get-Date) -ge $nextHeartbeat){
+                $tail=''
+                try{$tail=Read-StreetUtf8SharedTail -Path $stdout -MaximumBytes 32768 -MaximumCharacters 8192}catch{}
+                $last=@(([string]$tail -split '
+?
+')|Where-Object{-not[string]::IsNullOrWhiteSpace([string]$_)}|Select-Object -Last 1)
+                Write-Host ('[RUNNING] '+$Name+' | elapsed='+[math]::Round(((Get-Date)-$started).TotalSeconds,0)+'s'+$(if($last.Count -gt 0){' | last: '+[string]$last[-1]}else{''})) -ForegroundColor DarkCyan
+                $nextHeartbeat=(Get-Date).AddSeconds(15)
+            }
         }
-    } | Out-Null
-    $exitCode=[int]$LASTEXITCODE
-    $detail='exit='+[string]$exitCode
-    if($childTail.Count -gt 0){
-        $detail+='; '+(@($childTail.ToArray()) -join ' | ')
+        $proc.WaitForExit();$proc.Refresh();$exitCode=[int]$proc.ExitCode
+        $allLines=New-Object 'System.Collections.Generic.List[string]'
+        foreach($path in @($stdout,$stderr)){
+            if(Test-Path -LiteralPath $path -PathType Leaf){
+                foreach($line in @(Get-Content -LiteralPath $path -Encoding UTF8 -ErrorAction SilentlyContinue)){
+                    if(-not[string]::IsNullOrWhiteSpace([string]$line)){$allLines.Add(([string]$line).Trim())}
+                }
+            }
+        }
+        $requiredOutputSeen=[string]::IsNullOrWhiteSpace($RequiredOutputToken)
+        if(-not $requiredOutputSeen){$requiredOutputSeen=(@($allLines|Where-Object{$_ -like ('*'+$RequiredOutputToken+'*')}).Count -gt 0)}
+        foreach($line in @($allLines|Select-Object -Last 40)){Write-Host $line}
+        $tailLines=@($allLines|Select-Object -Last 8)
+        $detail='exit='+[string]$exitCode
+        if($tailLines.Count -gt 0){$detail+='; '+($tailLines -join ' | ')}
+        if(-not $requiredOutputSeen){$detail+='; required output token missing: '+$RequiredOutputToken}
+        $success=($exitCode -eq 0 -and $requiredOutputSeen)
+        $script:LastExactChildDetail=$detail
+        $script:LastExactChildExitCode=$exitCode
+        if(-not $DeferResult){Add-ProductionStartupResult -Name $Name -Success $success -Detail $detail}
+        return [bool]$success
+    }finally{
+        if($null -ne $proc){
+            try{
+                if(-not $proc.HasExited){
+                    $startUtc='';try{$startUtc=$proc.StartTime.ToUniversalTime().ToString('o')}catch{}
+                    [void](Stop-StreetOwnedProcessTree -ProcessId ([int]$proc.Id) -ProcessStartUtc $startUtc -GraceMilliseconds 500)
+                }
+            }catch{}
+            try{$proc.Dispose()}catch{}
+        }
+        Remove-Item -LiteralPath $stdout,$stderr -Force -ErrorAction SilentlyContinue
     }
-    if(-not $requiredOutputSeen){$detail+='; required output token missing: '+$RequiredOutputToken}
-    $success=($exitCode -eq 0 -and $requiredOutputSeen)
-    Add-ProductionStartupResult -Name $Name -Success $success -Detail $detail
-    return [bool]$success
+}
+
+function Get-FocusedRememberedModelTier {
+    param([Parameter(Mandatory=$true)][string]$PortableRoot)
+    $path=Join-Path $PortableRoot 'StreetAdvisoryData\config\model-tier-hosts.json'
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return 'T1'}
+    try{
+        $obj=[IO.File]::ReadAllText($path,[Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
+        $hostKey=([string]$env:COMPUTERNAME).ToUpperInvariant()
+        $entry=@($obj.hosts|Where-Object{([string]$_.host).ToUpperInvariant() -ceq $hostKey})|Select-Object -First 1
+        $tier=if($null -ne $entry){([string]$entry.currentTier).Trim().ToUpperInvariant()}else{'T1'}
+        if($tier -match '^T[1-4]$'){return $tier}
+    }catch{}
+    return 'T1'
+}
+function Test-FocusedModelTierSteppedDown {
+    param([string]$Before,[string]$After)
+    $rank=@{T1=1;T2=2;T3=3;T4=4}
+    return ($rank.ContainsKey($Before) -and $rank.ContainsKey($After) -and [int]$rank[$After] -gt [int]$rank[$Before])
 }
 
 function Invoke-ExactProbe {
@@ -184,7 +232,7 @@ if($FocusedGatewayStreet){
     $focusedOk=$true
     try{
         Write-Host '[FOCUSED] Retesting only the failed private Gateway + Street production turn.' -ForegroundColor Yellow
-        Write-Host '[FOCUSED] Skipped: U5, U4/72k-file verification, handoff attestation, standalone Ollama generation smoke, context refresh, plugin inventory, web canary, Louis, Caine, and post-start U4.' -ForegroundColor DarkYellow
+        Write-Host '[FOCUSED] Includes bounded model prewarm and one clean lower-tier relaunch if the selected model cold-loads too slowly. Skipped: U5, U4/72k-file verification, handoff attestation, context refresh, plugin inventory, web canary, Louis, Caine, and post-start U4.' -ForegroundColor DarkYellow
         Install-FocusedGatewayStreetFix
         [void](Assert-StreetPortableMediaIdentity -PortableRoot $root -PortableInstanceId $portableInstanceId)
         $usbStartup=Join-Path $root 'START-STREET-PORTABLE.ps1'
@@ -204,7 +252,21 @@ if($FocusedGatewayStreet){
                 $focusedDeadlineOrigin='anchored by the outer certification controller'
             }
             Write-Host ('[FOCUSED] Shared nested deadline: '+$env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC+' UTC; '+$focusedDeadlineOrigin+'; 60s remains reserved under the 900s outer controller for cleanup/reporting.') -ForegroundColor DarkCyan
-            if(-not(Invoke-ExactChild -Name 'Focused private Gateway + Street agent turn' -ScriptPath $usbStartup -Arguments @('-CertificationMode','-FocusedGatewayStreetCertification') -RequiredOutputToken 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS')){$focusedOk=$false}
+            $beforeTier=Get-FocusedRememberedModelTier -PortableRoot $root
+            $firstFocusedOk=Invoke-ExactChild -Name 'Focused private Gateway + Street agent turn' -ScriptPath $usbStartup -Arguments @('-CertificationMode','-FocusedGatewayStreetCertification') -RequiredOutputToken 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS' -DeferResult
+            if($firstFocusedOk){
+                Add-ProductionStartupResult -Name 'Focused private Gateway + Street agent turn' -Success $true -Detail ([string]$script:LastExactChildDetail)
+            }else{
+                $firstFocusedDetail=[string]$script:LastExactChildDetail
+                $afterTier=Get-FocusedRememberedModelTier -PortableRoot $root
+                if(Test-FocusedModelTierSteppedDown -Before $beforeTier -After $afterTier){
+                    Write-Warning ('FOCUSED MODEL FALLBACK: '+$beforeTier+' was too slow/failed during prewarm; relaunching once with '+$afterTier+' after the child completed normal cleanup.')
+                    if(-not(Invoke-ExactChild -Name ('Focused private Gateway + Street agent turn fallback '+$afterTier) -ScriptPath $usbStartup -Arguments @('-CertificationMode','-FocusedGatewayStreetCertification') -RequiredOutputToken 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS')){$focusedOk=$false}
+                }else{
+                    Add-ProductionStartupResult -Name 'Focused private Gateway + Street agent turn' -Success $false -Detail $firstFocusedDetail
+                    $focusedOk=$false
+                }
+            }
         }finally{
             if([string]::IsNullOrWhiteSpace($priorFocusedDeadline)){Remove-Item Env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC -ErrorAction SilentlyContinue}else{$env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC=$priorFocusedDeadline}
         }

@@ -23,6 +23,33 @@ $effectiveRequestSafeStop=-not [bool]$PreserveActiveWork
 $script:BootstrapPhase='START'
 $script:BootstrapReceiptLatest=''
 $script:PackRoot=[IO.Path]::GetFullPath($PSScriptRoot)
+# A BOTH/PORTABLE exam reserves the portable volume for heavy temporary work,
+# clones and logs even when called directly via -File rather than through Exams.
+# This does not relocate the regular controller's durable Street state.
+$script:ExamWorkVolume=''
+if($Mode -in @('Both','Portable')){
+    try{
+        $examAppliance=if(-not[string]::IsNullOrWhiteSpace($PortableRoot)){[IO.Path]::GetFullPath($PortableRoot)}else{[IO.Path]::GetFullPath((Split-Path -Parent $script:PackRoot))}
+        if(Test-Path -LiteralPath (Join-Path $examAppliance 'portable-runtime.json') -PathType Leaf){
+            $examDrive=New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($examAppliance))
+            if(-not $examDrive.IsReady -or $examDrive.DriveType -notin @([IO.DriveType]::Removable,[IO.DriveType]::Fixed)){throw 'The selected portable exam work volume is not a ready local drive.'}
+            $examDiagnostics=Join-Path $examAppliance 'PortableDiagnostics'
+            $examTemp=Join-Path $examDiagnostics 'exam-temp'
+            $examReports=Join-Path $examDiagnostics 'overnight-certification'
+            foreach($dir in @($examDiagnostics,$examTemp,$examReports)){
+                if(Test-Path -LiteralPath $dir){
+                    $item=Get-Item -LiteralPath $dir -Force -ErrorAction Stop
+                    if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('EXAM_WORK_DIR_REPARSE_REFUSED: '+$dir)}
+                }else{New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop|Out-Null}
+            }
+            $env:SA_EXAM_REPORT_ROOT=$examReports
+            $env:SA_EXAM_TEMP_ROOT=$examTemp
+            $env:SA_UPGRADE_SCRATCH_BASE=Join-Path (Split-Path -Parent $examAppliance) 'SX'
+            $env:TEMP=$examTemp;$env:TMP=$examTemp
+            $script:ExamWorkVolume=[IO.Path]::GetPathRoot($examAppliance)
+        }
+    }catch{Write-Host ('OVERNIGHT_WORK_VOLUME_PREFLIGHT_FAILED: '+$_.Exception.Message) -ForegroundColor Red;exit 2}
+}
 $script:CertificationRoot=''
 $script:LatestPath=''
 $script:RunRoot=''
@@ -128,7 +155,9 @@ try{
     $script:ReleaseVersion=[string]$script:ReleaseProfile.Version
     $script:PowerShellExe=Get-StreetPowerShellExecutable
     $script:StateBase=Get-StreetAdvisoryHome
-    $script:CertificationRoot=Join-Path ([System.IO.Path]::GetFullPath($script:StateBase)) 'dashboard\overnight-certification'
+    # Exam-only output override; the regular learner's authoritative state remains unchanged.
+    $examReportOverride=([string]$env:SA_EXAM_REPORT_ROOT).Trim()
+    $script:CertificationRoot=if([string]::IsNullOrWhiteSpace($examReportOverride)){Join-Path ([System.IO.Path]::GetFullPath($script:StateBase)) 'dashboard\overnight-certification'}else{[IO.Path]::GetFullPath($examReportOverride)}
     New-Item -ItemType Directory -Path $script:CertificationRoot -Force|Out-Null
     $script:LatestPath=Join-Path $script:CertificationRoot 'LATEST.txt'
     $script:BootstrapReceiptLatest=Join-Path $script:CertificationRoot 'CRASH-LATEST.txt'

@@ -54,6 +54,7 @@ function Invoke-ExactChild {
     try{
         $argumentText=@($invokeArgs|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
         $proc=Start-Process -FilePath $PowerShellExe -ArgumentList $argumentText -WorkingDirectory $PackRoot -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $null=$proc.Handle  # Cache the native handle: Windows PowerShell may otherwise report a misleading default exit=0.
         [void](Register-StreetOwnedChildWithJobObject -Process $proc)
         $started=Get-Date
         $nextHeartbeat=$started.AddSeconds(15)

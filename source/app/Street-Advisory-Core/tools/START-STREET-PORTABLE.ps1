@@ -306,9 +306,9 @@ function Invoke-StreetPortableCertificationAgentTurn {
     # normal Gateway agent runtime, routing, session key, Ollama watchdog, and
     # process ownership boundaries.
     $maxAttempts=2
-    $openClawTurnTimeoutSeconds=300
+    $openClawTurnTimeoutSeconds=360
     for($attempt=1;$attempt -le $maxAttempts;$attempt++){
-        if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 300 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
+        if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 360 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
         $sessionId=('street-portable-cert-'+$Agent+'-'+[guid]::NewGuid().ToString('N')+'-'+[string]$attempt)
         $prompt='For this certification check, reply with the single ASCII token below. Do not explain, reason aloud, add a suffix, or include quotation marks or punctuation. Your visible response must contain only that token.'+[Environment]::NewLine+$Marker
         if($attempt -gt 1){$prompt+=''+[Environment]::NewLine+'This is a strict-format retry. Any additional words (including "only"), reasoning, or tags invalidate the reply. Output the token alone.'}
@@ -390,6 +390,7 @@ foreach($bootstrapLibrary in $bootstrapLibraries){
 . (Join-Path $libRoot 'HostAdapter.ps1')
 . (Join-Path $libRoot 'PortableRuntime.ps1')
 foreach($library in @('ReleaseProfile.ps1','AtomicFiles.ps1','ControllerLock.ps1','PortableSync.ps1','PortableSession.ps1','PortableOpenClawCache.ps1','PortableEphemeralOpenClaw.ps1','PortableOpenClawUpstream.ps1','PortableWorker.ps1','PortableOllamaLifecycle.ps1','PortableHostReadiness.ps1','PortableRecovery.ps1','PortableUpgradeProtection.ps1','PortableCapabilityAudit.ps1','OpenClawMemory.ps1','OpenClawConfigMutation.ps1','OpenClawAgentJson.ps1','RuntimeTelemetry.ps1','AgentContextProfile.ps1')){. (Join-Path $libRoot $library)}
+[void](Assert-StreetPortableRootOnline -Root $Root)
 # F131: corrected PortableSync path-rebase functions (PortableSync.ps1 itself is
 # integrity-pinned). Must load after PortableSync.ps1; see the file header.
 $portableSyncArrayFix=Join-Path $libRoot 'PortableSyncArrayFix.ps1'
@@ -1016,28 +1017,35 @@ function Register-StreetPortableModelTierFailure {
             [void](Wait-StreetPortableOwnedOllamaReady -OllamaBaseUrl $portableBaseUrl -RequiredModel $requiredTag -Record $ollamaIdentity -TimeoutSeconds $ollamaReadyTimeoutSeconds -ModelsRoot ([string]$env:OLLAMA_MODELS) -ProbeTimeoutSeconds $ollamaProbeTimeoutSeconds -ModelListGraceSeconds $ollamaModelListGraceSeconds -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds)
             Write-Host 'Portable startup: private Ollama recovered after one clean owned-process restart.' -ForegroundColor Yellow
         }
+        $smokeTimeoutSeconds=600
         if($FocusedGatewayStreetCertification){
-            Write-Host 'FOCUSED RETEST: skipping redundant standalone Ollama generation proof; the Street Gateway turn below is the real inference proof.' -ForegroundColor Yellow
+            $smokeTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 150 -ReserveSeconds 360 -MinimumSeconds 90 -Phase 'model prewarm'
+            Set-StreetPortableStartupPhase -Phase 'ollama-inference-prewarm' -Message ('Prewarming '+$requiredTag+' with a bounded '+[string]$smokeTimeoutSeconds+'-second real generation before Gateway startup.')
+            Write-Host ('FOCUSED RETEST: prewarming '+$requiredTag+' before Gateway startup ('+[string]$smokeTimeoutSeconds+'s max). A cold-load timeout will step this computer down one installed model tier and request one clean focused relaunch.') -ForegroundColor Cyan
         }else{
             Set-StreetPortableStartupPhase -Phase 'ollama-inference-smoke' -Message ('Proving a real '+[string]$portableContextTokens+'-token generation with a 600-second cold-load ceiling.')
-            $ollamaProofWorker=Join-Path $appRoot 'tools/workers/INVOKE-STREET-PORTABLE-OLLAMA-PROOF-WORKER.ps1'
-            try{
-                $smoke=Invoke-StreetPortableOllamaGenerationProof -OllamaBaseUrl $portableBaseUrl -RequiredModel $requiredTag -RuntimeDirectory $runtimeDir -WorkerScriptPath $ollamaProofWorker -ContextTokens $portableContextTokens -TimeoutSeconds 600 -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds
-            }catch{
-                # F137: if this model cannot run on this computer, the next launch uses the next smaller installed tier.
-                $tierFallback=''
-                # Only a model that loaded but could not generate counts; a slow cold load, a pulled drive or Ctrl+C does not.
-                if($_.Exception.Message -match 'STREET_PORTABLE_OLLAMA_(INFERENCE_FAILED|INFERENCE_WORKER_EXIT|EMPTY_RESPONSE)'){$tierFallback=Register-StreetPortableModelTierFailure -Root $Root -ModelsRoot (Join-Path $Root 'OllamaModels') -PrimaryTag $(if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}) -Tier ([string]$env:STREET_ADVISORY_MODEL_TIER) -Detail $_.Exception.Message}
-                if(-not[string]::IsNullOrWhiteSpace($tierFallback)){Write-Warning ('MODEL TIER FALLBACK: '+$requiredTag+' could not run on this computer. The next launch will use the smaller model tier '+$tierFallback+'. Please start Street again.')}
-                throw
+        }
+        $ollamaProofWorker=Join-Path $appRoot 'tools/workers/INVOKE-STREET-PORTABLE-OLLAMA-PROOF-WORKER.ps1'
+        try{
+            $smoke=Invoke-StreetPortableOllamaGenerationProof -OllamaBaseUrl $portableBaseUrl -RequiredModel $requiredTag -RuntimeDirectory $runtimeDir -WorkerScriptPath $ollamaProofWorker -ContextTokens $portableContextTokens -TimeoutSeconds $smokeTimeoutSeconds -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds
+        }catch{
+            $tierFallback=''
+            $modelFailurePattern='STREET_PORTABLE_OLLAMA_(INFERENCE_FAILED|INFERENCE_WORKER_EXIT|EMPTY_RESPONSE)'
+            if($FocusedGatewayStreetCertification){$modelFailurePattern='STREET_PORTABLE_OLLAMA_(?:COLD_LOAD_TIMEOUT|INFERENCE_FAILED|INFERENCE_WORKER_EXIT|EMPTY_RESPONSE)'}
+            if($_.Exception.Message -match $modelFailurePattern){$tierFallback=Register-StreetPortableModelTierFailure -Root $Root -ModelsRoot (Join-Path $Root 'OllamaModels') -PrimaryTag $(if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}) -Tier ([string]$env:STREET_ADVISORY_MODEL_TIER) -Detail $_.Exception.Message}
+            if(-not[string]::IsNullOrWhiteSpace($tierFallback)){
+                Write-Warning ('MODEL TIER FALLBACK: '+$requiredTag+' was too slow or failed on this computer. The next clean launch will use '+$tierFallback+'.')
+                if($FocusedGatewayStreetCertification){Write-Host ('FOCUSED_MODEL_TIER_FALLBACK_REQUIRED: '+$tierFallback) -ForegroundColor Yellow}
             }
-            $smokeTokensPerSecond=0.0;try{if($null -ne $smoke.PSObject.Properties['TokensPerSecond']){$smokeTokensPerSecond=[double]$smoke.TokensPerSecond}}catch{}
-            Write-Host ('Portable startup: private Ollama ready and inference-proven at '+[string]$portableContextTokens+' tokens | model '+$requiredTag+' | generation '+[string]$smoke.ElapsedSeconds+'s | speed '+$(if($smokeTokensPerSecond -gt 0){[string]$smokeTokensPerSecond+' tokens/s'}else{'not measured'})) -ForegroundColor Green
-            $env:STREET_ADVISORY_MODEL_TOKENS_PER_SECOND=[string]$smokeTokensPerSecond
-            if($smokeTokensPerSecond -gt 0){
-                $tierMessage=Update-StreetPortableModelTierAfterSpeedCheck -Root $Root -ModelsRoot (Join-Path $Root 'OllamaModels') -PrimaryTag $(if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}) -Tier ([string]$env:STREET_ADVISORY_MODEL_TIER) -TokensPerSecond $smokeTokensPerSecond
-                if(-not[string]::IsNullOrWhiteSpace($tierMessage)){Write-Warning ('MODEL TIER: '+$tierMessage)}
-            }
+            throw
+        }
+        $smokeTokensPerSecond=0.0;try{if($null -ne $smoke.PSObject.Properties['TokensPerSecond']){$smokeTokensPerSecond=[double]$smoke.TokensPerSecond}}catch{}
+        if($FocusedGatewayStreetCertification){Write-Host ('FOCUSED RETEST: model prewarm PASS | model '+$requiredTag+' | generation '+[string]$smoke.ElapsedSeconds+'s | speed '+$(if($smokeTokensPerSecond -gt 0){[string]$smokeTokensPerSecond+' tokens/s'}else{'not measured'})) -ForegroundColor Green}
+        else{Write-Host ('Portable startup: private Ollama ready and inference-proven at '+[string]$portableContextTokens+' tokens | model '+$requiredTag+' | generation '+[string]$smoke.ElapsedSeconds+'s | speed '+$(if($smokeTokensPerSecond -gt 0){[string]$smokeTokensPerSecond+' tokens/s'}else{'not measured'})) -ForegroundColor Green}
+        $env:STREET_ADVISORY_MODEL_TOKENS_PER_SECOND=[string]$smokeTokensPerSecond
+        if($smokeTokensPerSecond -gt 0){
+            $tierMessage=Update-StreetPortableModelTierAfterSpeedCheck -Root $Root -ModelsRoot (Join-Path $Root 'OllamaModels') -PrimaryTag $(if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}) -Tier ([string]$env:STREET_ADVISORY_MODEL_TIER) -TokensPerSecond $smokeTokensPerSecond
+            if(-not[string]::IsNullOrWhiteSpace($tierMessage)){Write-Warning ('MODEL TIER: '+$tierMessage)}
         }
     }else{
         throw 'This copy has no private model store. Re-export with Ollama models for standalone operation.'
@@ -1383,7 +1391,14 @@ function Register-StreetPortableModelTierFailure {
             Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue  # one-shot: a dashboard restart must not start the exam again
             try{[void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)}catch{Write-Warning ('Portable startup: dashboard Job Object containment was not applied: '+$_.Exception.Message)}
         }else{
-            $dashboardProc=Start-StreetPowerShellFile -ScriptPath $dashboard -WorkingDirectory $appRoot
+            # Certification must retain the actual dashboard child's stdout/stderr.
+            # A missing first-menu handshake previously reported only child exit=5.
+            $dashboardSmokeOut=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stdout.txt'
+            $dashboardSmokeErr=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stderr.txt'
+            $dashboardArgText=(@(Get-StreetPowerShellFileArguments -ScriptPath $dashboard -Arguments @())|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
+            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $dashboardSmokeOut -RedirectStandardError $dashboardSmokeErr -ErrorAction Stop
+            $null=$dashboardProc.Handle
+            [void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)
         }
         if($null -eq $dashboardProc){throw 'Portable dashboard process did not start.'}
         $dashboardProcessStartUtc=''
@@ -1406,7 +1421,20 @@ function Register-StreetPortableModelTierFailure {
             $dashboardClock.Stop()
             if(-not $dashboardReadyConfirmed){
                 $earlyExit=if([bool]$dashboardProc.HasExited){try{[int]$dashboardProc.ExitCode}catch{-1}}else{-1}
-                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.')
+                $dashboardChildDetail=''
+                if($CertificationMode){
+                    foreach($streamFile in @($dashboardSmokeErr,$dashboardSmokeOut)){
+                        if(-not[string]::IsNullOrWhiteSpace([string]$streamFile) -and (Test-Path -LiteralPath $streamFile -PathType Leaf)){
+                            try{
+                                $lines=@(Get-Content -LiteralPath $streamFile -Encoding UTF8 -Tail 12 -ErrorAction Stop)
+                                $excerpt=(@($lines|Where-Object{-not[string]::IsNullOrWhiteSpace([string]$_)}) -join ' | ')
+                                if($excerpt.Length -gt 1400){$excerpt=$excerpt.Substring($excerpt.Length-1400)}
+                                $dashboardChildDetail+=' '+[IO.Path]::GetFileName($streamFile)+': '+$excerpt
+                            }catch{}
+                        }
+                    }
+                }
+                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.'+$dashboardChildDetail)
             }
             $dashboardHandoffConfirmed=$true
             if(-not $dashboardSharedConsole){

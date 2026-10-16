@@ -6,6 +6,18 @@ if not "%~1"=="" set "SUPER_HOURS=%~1"
 set "SA_SUPER_HOURS=%SUPER_HOURS%"
 title Street Advisory - Super Comprehensive Overnight
 
+REM Keep exam logs and temporary work on the Street portable drive, not on C:.
+set "SA_EXAM_REPORT_ROOT=%STREET_ROOT%\PortableDiagnostics\overnight-certification"
+set "SA_EXAM_TEMP_ROOT=%STREET_ROOT%\PortableDiagnostics\exam-temp"
+for %%I in ("%STREET_ROOT%\..") do set "SA_UPGRADE_SCRATCH_BASE=%%~fI\SX"
+if not exist "%SA_EXAM_TEMP_ROOT%" mkdir "%SA_EXAM_TEMP_ROOT%"
+if errorlevel 1 (echo [ERROR] Could not create the exam TEMP directory on this drive. & exit /b 3)
+set "TEMP=%SA_EXAM_TEMP_ROOT%"
+set "TMP=%SA_EXAM_TEMP_ROOT%"
+echo Reports: %SA_EXAM_REPORT_ROOT%
+echo Temporary files: %SA_EXAM_TEMP_ROOT%
+echo Upgrade clone scratch: %SA_UPGRADE_SCRATCH_BASE%
+
 powershell.exe -NoLogo -NoProfile -Command "$ErrorActionPreference='Stop';try{$h=[double]$env:SA_SUPER_HOURS}catch{exit 2};if($h -lt 0.25 -or $h -gt 72){exit 2}" >nul 2>&1
 if errorlevel 1 (
   echo [ERROR] Super Comprehensive hours must be between 0.25 and 72.

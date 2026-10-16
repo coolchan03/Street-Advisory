@@ -10,12 +10,25 @@ param(
 )
 
 $ErrorActionPreference='Stop'
+$compiledUpgradeInventory=Join-Path $PackRoot 'lib\UpgradeDurableInventoryCompiled.ps1'
+if(-not(Test-Path -LiteralPath $compiledUpgradeInventory -PathType Leaf)){throw ('Missing compiled upgrade inventory helper: '+$compiledUpgradeInventory)}
+. $compiledUpgradeInventory
 $PackRoot=[System.IO.Path]::GetFullPath(([string]$PackRoot).TrimEnd([char[]]@('\','/')))
 if([string]::IsNullOrWhiteSpace($JsonReportPath)){$JsonReportPath=Join-Path ([System.IO.Path]::GetTempPath()) 'Street-v20.7-to-v25.9-upgrade-certification.json'}
 $TextReportPath=[System.IO.Path]::ChangeExtension($JsonReportPath,'.txt')
 $RunId=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)
 $ReportRoot=Join-Path ([System.IO.Path]::GetTempPath()) ('Street-v207-to-v253-cert-reports-'+$RunId)
-$ShortScratchBase=Join-Path ([Environment]::GetFolderPath('UserProfile')) 'SX';$ScratchRoot=Join-Path $ShortScratchBase ('x-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
+# The certified exam launcher supplies a short scratch root on the portable drive.
+# Never relocate or mutate the original durable Street/OpenClaw state.
+$shortScratchOverride=([string]$env:SA_UPGRADE_SCRATCH_BASE).Trim()
+$upgradePortableRoot=[IO.Path]::GetFullPath((Split-Path -Parent $PackRoot))
+$upgradeHasPortableRoot=(Test-Path -LiteralPath (Join-Path $upgradePortableRoot 'portable-runtime.json') -PathType Leaf)
+$defaultScratchBase=if($upgradeHasPortableRoot){Join-Path (Split-Path -Parent $upgradePortableRoot) 'SX'}else{Join-Path ([Environment]::GetFolderPath('UserProfile')) 'SX'}
+$ShortScratchBase=if([string]::IsNullOrWhiteSpace($shortScratchOverride)){$defaultScratchBase}else{[IO.Path]::GetFullPath($shortScratchOverride)}
+if($upgradeHasPortableRoot -and -not [IO.Path]::GetPathRoot($ShortScratchBase).Equals([IO.Path]::GetPathRoot($upgradePortableRoot),[StringComparison]::OrdinalIgnoreCase)){
+    throw 'UPGRADE_SCRATCH_WRONG_VOLUME: Portable rehearsal clones must remain on the portable appliance drive.'
+}
+$ScratchRoot=Join-Path $ShortScratchBase ('x-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
 $script:Results=New-Object 'System.Collections.Generic.List[object]'
 $script:LiveModelTestsRun=$false
 $script:LiveModelTestsSkipped=$false
@@ -130,19 +143,20 @@ function Test-UpgradeNonDurableRelativePath {
 function Get-UpgradeDurableTreeItems {
     param([Parameter(Mandatory=$true)][string]$Root,[Parameter(Mandatory=$true)][ValidateSet('street','openclaw')][string]$Scope)
     $full=[System.IO.Path]::GetFullPath($Root).TrimEnd([char[]]@('\','/'))
-    if(-not(Test-Path -LiteralPath $full -PathType Container)){throw ('Required state root does not exist: '+$full)}
-    $rootItem=Get-Item -LiteralPath $full -Force -ErrorAction Stop
-    if(($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Certification refuses a reparse-point state root: '+$full)}
+    if(-not[System.IO.Directory]::Exists($full)){throw ('Required state root does not exist: '+$full)}
+    $rootAttributes=[System.IO.File]::GetAttributes($full)
+    if(($rootAttributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Certification refuses a reparse-point state root: '+$full)}
     $queue=New-Object 'System.Collections.Generic.Queue[string]'
     $files=New-Object 'System.Collections.Generic.List[object]'
     $queue.Enqueue($full)
     while($queue.Count -gt 0){
         $current=$queue.Dequeue()
-        foreach($item in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)){
+        $directory=[System.IO.DirectoryInfo]::new($current)
+        foreach($item in $directory.GetFileSystemInfos()){
             $relative=$item.FullName.Substring($full.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
             if(Test-UpgradeNonDurableRelativePath -RelativePath $relative -Scope $Scope){continue}
             if(($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Certification refuses durable state containing a reparse point: '+$item.FullName)}
-            if($item.PSIsContainer){$queue.Enqueue([string]$item.FullName)}else{$files.Add($item)}
+            if($item -is [System.IO.DirectoryInfo]){$queue.Enqueue([string]$item.FullName)}else{$files.Add($item)}
         }
     }
     return @($files|ForEach-Object{$_})
@@ -150,15 +164,7 @@ function Get-UpgradeDurableTreeItems {
 
 function Get-UpgradeDurableInventory {
     param([Parameter(Mandatory=$true)][string]$Root,[Parameter(Mandatory=$true)][ValidateSet('street','openclaw')][string]$Scope)
-    $full=[System.IO.Path]::GetFullPath($Root).TrimEnd([char[]]@('\','/'))
-    $rows=New-Object 'System.Collections.Generic.List[object]'
-    foreach($file in @(Get-UpgradeDurableTreeItems -Root $full -Scope $Scope)){
-        $relative=$file.FullName.Substring($full.Length).TrimStart([char[]]@('\','/')).Replace('\','/')
-        $rows.Add([pscustomobject][ordered]@{path=$relative;sha256=(Get-UpgradeFileHash -Path $file.FullName);length=[int64]$file.Length})
-    }
-    $sorted=@($rows|Sort-Object path)
-    $aggregateText=(@($sorted|ForEach-Object{[string]$_.path+'='+[string]$_.sha256+'='+[string]$_.length}) -join "`n")
-    return [pscustomobject]@{root=$full;scope=$Scope;count=$sorted.Count;aggregateSha256=(Get-UpgradeTextHash -Text $aggregateText);entries=$sorted}
+    return (Get-StreetUpgradeDurableInventoryCompiled -Root $Root -Scope $Scope)
 }
 
 function Compare-UpgradeInventory {
@@ -179,23 +185,22 @@ function Compare-UpgradeInventory {
 function Clone-UpgradeDurableTree {
     param([Parameter(Mandatory=$true)][string]$Source,[Parameter(Mandatory=$true)][string]$Destination,[Parameter(Mandatory=$true)][ValidateSet('street','openclaw')][string]$Scope)
     $sourceFull=[System.IO.Path]::GetFullPath($Source).TrimEnd([char[]]@('\','/'))
-    [void][IO.Directory]::CreateDirectory($Destination)
-    # Keep the complete independently writable clone; avoid a PowerShell provider
-    # round-trip for every one of the tens of thousands of durable small files.
-    # Hard links are intentionally forbidden: certification edits the clone.
-    $made=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    $clock=[Diagnostics.Stopwatch]::StartNew()
-    $copied=0
-    foreach($file in @(Get-UpgradeDurableTreeItems -Root $sourceFull -Scope $Scope)){
+    [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetFullPath($Destination))
+    $files=@(Get-UpgradeDurableTreeItems -Root $sourceFull -Scope $Scope)
+    $copied=0;$copiedBytes=[int64]0;$started=Get-Date;$nextNotice=$started.AddSeconds(15)
+    foreach($file in $files){
         $relative=$file.FullName.Substring($sourceFull.Length).TrimStart([char[]]@('\','/'))
         $target=Join-Path $Destination $relative
-        $parent=Split-Path -Parent $target
-        if($made.Add($parent)){[void][IO.Directory]::CreateDirectory($parent)}
-        [IO.File]::Copy([string]$file.FullName,$target,$false)
-        $copied++
+        $parent=[System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($target))
+        if(-not[string]::IsNullOrWhiteSpace($parent)){[void][System.IO.Directory]::CreateDirectory($parent)}
+        [System.IO.File]::Copy([string]$file.FullName,[string]$target,$true)
+        $copied++;$copiedBytes+=[int64]$file.Length
+        if((Get-Date) -ge $nextNotice){
+            Write-Host ('Clone '+$Scope+': '+[string]$copied+'/'+[string]$files.Count+' files | '+[math]::Round($copiedBytes/1MB,1)+' MiB | elapsed '+[math]::Round(((Get-Date)-$started).TotalSeconds,0)+'s') -ForegroundColor DarkCyan
+            $nextNotice=(Get-Date).AddSeconds(15)
+        }
     }
-    $clock.Stop()
-    Write-Host ('Upgrade certification cloned '+$copied+' durable '+$Scope+' file(s) in '+[math]::Round($clock.Elapsed.TotalSeconds,1)+'s; originals remain separate.')
+    Write-Host ('Clone '+$Scope+': complete | files='+[string]$copied+' | '+[math]::Round($copiedBytes/1MB,1)+' MiB') -ForegroundColor DarkCyan
 }
 
 function Get-UpgradeAgentRecordJson {
@@ -340,9 +345,7 @@ Write-Host 'Offline migration, learner replacement, portable export, sync, and P
 Write-Host 'The original durable state is hashed before/after. Live model tests are offered separately.'
 Write-Host ''
 
-# F144: the full export can duplicate a large Ollama model plus tens of
-# thousands of durable state files. Check headroom BEFORE making a scratch
-# directory, cloning state, loading models, or starting the export.
+# F144: block expensive full-state clones and exports before touching scratch.
 $scratchDrive=[IO.Path]::GetPathRoot($ShortScratchBase).TrimEnd([char[]]@('\',':','/'))
 $scratchVolume=Get-PSDrive -Name $scratchDrive -PSProvider FileSystem -ErrorAction Stop
 $freeScratchGB=[math]::Round([double]$scratchVolume.Free/1GB,2)
@@ -450,9 +453,15 @@ try{
     if($null -ne $owner){throw ('Close Street Advisory before upgrade certification. Active workflow owner PID='+[string]$owner.pid+' mode='+[string]$owner.mode+'.')}
     Add-CertResult -Status PASS -Name 'Real v20.7-derived baseline is idle' -Detail ('Street='+$script:OriginalStreetHome+'; OpenClaw='+$script:OriginalOpenClawState)|Out-Null
 
-    $script:OriginalStreetBefore=Get-UpgradeDurableInventory -Root $script:OriginalStreetHome -Scope street
-    $script:OriginalOpenClawBefore=Get-UpgradeDurableInventory -Root $script:OriginalOpenClawState -Scope openclaw
-    Add-CertResult -Status PASS -Name 'Captured read-only durable v20.7-derived baseline' -Detail ('Street files='+$script:OriginalStreetBefore.count+'; OpenClaw files='+$script:OriginalOpenClawBefore.count)|Out-Null
+    if($SkipBaselineChecks){
+        $script:OriginalStreetBefore=$null
+        $script:OriginalOpenClawBefore=$null
+        Add-CertResult -Status SKIP -Name 'Captured read-only durable v20.7-derived baseline' -Detail 'Skipped by -SkipBaselineChecks; upgrade rehearsal still runs entirely on TEMP clones.'|Out-Null
+    }else{
+        $script:OriginalStreetBefore=Get-UpgradeDurableInventory -Root $script:OriginalStreetHome -Scope street
+        $script:OriginalOpenClawBefore=Get-UpgradeDurableInventory -Root $script:OriginalOpenClawState -Scope openclaw
+        Add-CertResult -Status PASS -Name 'Captured read-only durable v20.7-derived baseline' -Detail ('Street files='+$script:OriginalStreetBefore.count+'; OpenClaw files='+$script:OriginalOpenClawBefore.count)|Out-Null
+    }
 
     # Keep certification clone roots deliberately tiny. Real durable relative paths can
     # already consume most of the classic 259-character Windows file budget; verbose
@@ -468,8 +477,8 @@ try{
     Clone-UpgradeDurableTree -Source $script:OriginalOpenClawState -Destination $CloneOpenClaw -Scope openclaw
     if([System.IO.Path]::GetFullPath($script:OriginalOpenClawConfig) -cne [System.IO.Path]::GetFullPath((Join-Path $script:OriginalOpenClawState 'openclaw.json'))){Copy-Item -LiteralPath $script:OriginalOpenClawConfig -Destination $CloneConfig -Force}
     Assert-CertCondition (Test-Path -LiteralPath $CloneConfig -PathType Leaf) 'Cloned OpenClaw config is missing.'
-    [void](Rebase-StreetPortableSyncTreeForDestination -Root $CloneStreet -SourceRoot $script:OriginalStreetHome -DestinationRoot $CloneStreet -Scope street)
-    [void](Rebase-StreetPortableSyncTreeForDestination -Root $CloneOpenClaw -SourceRoot $script:OriginalOpenClawState -DestinationRoot $CloneOpenClaw -Scope openclaw)
+    [void](Rebase-StreetPortableSyncTreeForDestination -Root $CloneStreet -SourceRoot $script:OriginalStreetHome -DestinationRoot $CloneStreet -Scope street -ShowProgress)
+    [void](Rebase-StreetPortableSyncTreeForDestination -Root $CloneOpenClaw -SourceRoot $script:OriginalOpenClawState -DestinationRoot $CloneOpenClaw -Scope openclaw -ShowProgress)
     $cloneConfigObject=[System.IO.File]::ReadAllText($CloneConfig,[System.Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
     $cloneConfigObject=Update-StreetPortableOpenClawConfigPaths -Config $cloneConfigObject -SourceStateRoot $script:OriginalOpenClawState -PortableStateRoot $CloneOpenClaw
     $packagePortableRoot=Split-Path -Parent $script:OriginalOpenClawState

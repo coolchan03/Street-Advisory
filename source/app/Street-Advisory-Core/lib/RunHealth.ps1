@@ -17,7 +17,7 @@ function Get-StreetRunHealthSnapshot {
     # Hourly history (bounded) so progress rates survive controller restarts.
     $historyPath=Join-Path $runtimeDir 'run-health-history.json'
     $history=@()
-    try{if(Test-Path -LiteralPath $historyPath -PathType Leaf){$history=@((Get-Content -LiteralPath $historyPath -Raw|ConvertFrom-Json).items)}}catch{$history=@()}
+    try{if(Test-Path -LiteralPath $historyPath -PathType Leaf){$history=@((Get-Content -LiteralPath $historyPath -Raw -Encoding UTF8|ConvertFrom-Json).items)}}catch{$history=@()}
     $history=@($history|Where-Object{$null -ne $_ -and $null -ne $_.utc}|Select-Object -Last 199)
     $history+=[pscustomobject]@{utc=$now.ToString('o');cycles=$totalCycles}
     $rate=@{}
@@ -39,7 +39,7 @@ function Get-StreetRunHealthSnapshot {
         $sup=Join-Path $runtimeDir 'supervisor.log'
         if(Test-Path -LiteralPath $sup -PathType Leaf){
             $cut=$now.AddHours(-24)
-            foreach($line in @(Get-Content -LiteralPath $sup -Tail 400 -ErrorAction SilentlyContinue)){
+            foreach($line in @(Get-Content -LiteralPath $sup -Tail 400 -Encoding UTF8 -ErrorAction SilentlyContinue)){
                 if($line -match 'Restarting in' -and $line -match '^(\S+)'){try{if(([datetime]$Matches[1]).ToUniversalTime() -ge $cut){$restarts24h++}}catch{}}
             }
         }

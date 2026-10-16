@@ -1391,7 +1391,14 @@ function Register-StreetPortableModelTierFailure {
             Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue  # one-shot: a dashboard restart must not start the exam again
             try{[void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)}catch{Write-Warning ('Portable startup: dashboard Job Object containment was not applied: '+$_.Exception.Message)}
         }else{
-            $dashboardProc=Start-StreetPowerShellFile -ScriptPath $dashboard -WorkingDirectory $appRoot
+            # Certification must retain the actual dashboard child's stdout/stderr.
+            # A missing first-menu handshake previously reported only child exit=5.
+            $dashboardSmokeOut=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stdout.txt'
+            $dashboardSmokeErr=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stderr.txt'
+            $dashboardArgText=(@(Get-StreetPowerShellFileArguments -ScriptPath $dashboard -Arguments @())|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
+            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $dashboardSmokeOut -RedirectStandardError $dashboardSmokeErr -ErrorAction Stop
+            $null=$dashboardProc.Handle
+            [void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)
         }
         if($null -eq $dashboardProc){throw 'Portable dashboard process did not start.'}
         $dashboardProcessStartUtc=''
@@ -1414,7 +1421,20 @@ function Register-StreetPortableModelTierFailure {
             $dashboardClock.Stop()
             if(-not $dashboardReadyConfirmed){
                 $earlyExit=if([bool]$dashboardProc.HasExited){try{[int]$dashboardProc.ExitCode}catch{-1}}else{-1}
-                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.')
+                $dashboardChildDetail=''
+                if($CertificationMode){
+                    foreach($streamFile in @($dashboardSmokeErr,$dashboardSmokeOut)){
+                        if(-not[string]::IsNullOrWhiteSpace([string]$streamFile) -and (Test-Path -LiteralPath $streamFile -PathType Leaf)){
+                            try{
+                                $lines=@(Get-Content -LiteralPath $streamFile -Encoding UTF8 -Tail 12 -ErrorAction Stop)
+                                $excerpt=(@($lines|Where-Object{-not[string]::IsNullOrWhiteSpace([string]$_)}) -join ' | ')
+                                if($excerpt.Length -gt 1400){$excerpt=$excerpt.Substring($excerpt.Length-1400)}
+                                $dashboardChildDetail+=' '+[IO.Path]::GetFileName($streamFile)+': '+$excerpt
+                            }catch{}
+                        }
+                    }
+                }
+                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.'+$dashboardChildDetail)
             }
             $dashboardHandoffConfirmed=$true
             if(-not $dashboardSharedConsole){

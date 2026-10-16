@@ -1349,7 +1349,10 @@ try {
     $workflowPath=Get-StreetWorkflowLockPath
     $corruptControllerRejected=$false
     [System.IO.File]::WriteAllText($workflowPath,'{"schemaVersion":1,"pid":1,"token":"bad"}'+[Environment]::NewLine,(New-Object System.Text.UTF8Encoding($false)))
-    try{[void](Get-StreetWorkflowLockOwner)}catch{if($_.Exception.Message -match 'CONTROLLER_LOCK_METADATA_CORRUPT'){$corruptControllerRejected=$true}else{throw}}
+    try{[void](Get-StreetControllerLockOwner -LockPath $workflowPath)}catch{if($_.Exception.Message -match 'CONTROLLER_LOCK_METADATA_CORRUPT'){$corruptControllerRejected=$true}else{throw}}
+    # Read-only status must preserve torn metadata and trust the kernel mutex.
+    $corruptStatus=Get-StreetWorkflowLockOwner
+    $corruptControllerRejected=($corruptControllerRejected -and (Test-Path -LiteralPath $workflowPath -PathType Leaf) -and ($null -eq $corruptStatus -or [string]$corruptStatus.OwnershipSource -eq 'kernel-mutex'))
     $stale=[pscustomobject]@{schemaVersion=2;pid=2147483000;controller='stale';mode='test';startedAt=(Get-Date).AddDays(-1).ToString('o');processStartUtc=(Get-Date).AddDays(-1).ToUniversalTime().ToString('o');token=[guid]::NewGuid().ToString('N');mutexName=(Get-StreetControllerGuardName -LockPath $workflowPath)}
     [System.IO.File]::WriteAllText($workflowPath,(($stale|ConvertTo-Json -Depth 4)+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)))
     $staleOwner=Get-StreetWorkflowLockOwner

@@ -919,7 +919,7 @@ try {
 
 try {
     $rootBats=@(Get-ChildItem -LiteralPath $PackRoot -Filter '*.bat' -File -ErrorAction Stop|ForEach-Object{$_.Name}|Sort-Object)
-    $expectedRootBats=@('START-STREET-ADVISORY.bat','STOP-STREET-ADVISORY.bat','RUN-STREET-v21.0-CHANGES-RETEST.bat','RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat','RUN-STREET-QUICK-CERTIFICATION.bat','RUN-STREET-QUICK-RETEST-LAST-FAILURE.bat','RUN-STREET-PORTABLE-OVERNIGHT-EXAM.bat','TEST-STREET-FOCUSED.bat','TEST-STREET-LIVE-FOCUSED.bat','STREET-SYSTEM-TOOLS.bat','STREET-PORTABLE.bat')
+    $expectedRootBats=@('START-STREET-ADVISORY.bat','STOP-STREET-ADVISORY.bat','RUN-STREET-v21.0-CHANGES-RETEST.bat','RUN-STREET-SUPER-COMPREHENSIVE-OVERNIGHT.bat','RUN-STREET-QUICK-CERTIFICATION.bat','RUN-STREET-QUICK-RETEST-LAST-FAILURE.bat','TEST-STREET-FOCUSED.bat','TEST-STREET-LIVE-FOCUSED.bat','STREET-SYSTEM-TOOLS.bat','STREET-PORTABLE.bat')
     $batSurfaceOk=($rootBats.Count -eq $expectedRootBats.Count -and @($expectedRootBats|Where-Object{$_ -notin $rootBats}).Count -eq 0)
     $oneTimeTreeGone=(-not(Test-Path -LiteralPath (Join-Path $PackRoot 'custom-skills')) -and -not(Test-Path -LiteralPath (Join-Path $PackRoot 'VALIDATE-STREET-RELEASE.ps1')))
     if($batSurfaceOk -and $oneTimeTreeGone){Add-Test 'PASS' 'Minimal user-facing package surface' 'The root provides one START normal launcher, an explicit STOP control, and deliberate focused/overnight/cumulative test launchers.'}
@@ -1349,7 +1349,10 @@ try {
     $workflowPath=Get-StreetWorkflowLockPath
     $corruptControllerRejected=$false
     [System.IO.File]::WriteAllText($workflowPath,'{"schemaVersion":1,"pid":1,"token":"bad"}'+[Environment]::NewLine,(New-Object System.Text.UTF8Encoding($false)))
-    try{[void](Get-StreetWorkflowLockOwner)}catch{if($_.Exception.Message -match 'CONTROLLER_LOCK_METADATA_CORRUPT'){$corruptControllerRejected=$true}else{throw}}
+    try{[void](Get-StreetControllerLockOwner -LockPath $workflowPath)}catch{if($_.Exception.Message -match 'CONTROLLER_LOCK_METADATA_CORRUPT'){$corruptControllerRejected=$true}else{throw}}
+    # Read-only status must preserve torn metadata and trust the kernel mutex.
+    $corruptStatus=Get-StreetWorkflowLockOwner
+    $corruptControllerRejected=($corruptControllerRejected -and (Test-Path -LiteralPath $workflowPath -PathType Leaf) -and ($null -eq $corruptStatus -or [string]$corruptStatus.OwnershipSource -eq 'kernel-mutex'))
     $stale=[pscustomobject]@{schemaVersion=2;pid=2147483000;controller='stale';mode='test';startedAt=(Get-Date).AddDays(-1).ToString('o');processStartUtc=(Get-Date).AddDays(-1).ToUniversalTime().ToString('o');token=[guid]::NewGuid().ToString('N');mutexName=(Get-StreetControllerGuardName -LockPath $workflowPath)}
     [System.IO.File]::WriteAllText($workflowPath,(($stale|ConvertTo-Json -Depth 4)+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)))
     $staleOwner=Get-StreetWorkflowLockOwner

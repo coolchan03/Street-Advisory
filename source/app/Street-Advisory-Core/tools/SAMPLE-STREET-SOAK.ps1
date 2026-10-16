@@ -28,7 +28,7 @@ while((Get-Date) -lt $deadline){
     $free=0.0
     try{$free=(New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot($stateHome))).AvailableFreeSpace/1GB}catch{}
     $cycles=0
-    try{if(Test-Path -LiteralPath $statePath -PathType Leaf){$st=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json;$cycles=[int]$st.webCycleCount+[int]$st.documentSectionCount+[int]$st.managerReviewCount}}catch{}
+    try{if(Test-Path -LiteralPath $statePath -PathType Leaf){$st=Get-Content -LiteralPath $statePath -Raw -Encoding UTF8|ConvertFrom-Json;$cycles=[int]$st.webCycleCount+[int]$st.documentSectionCount+[int]$st.managerReviewCount}}catch{}
     $line=[string]::Format([System.Globalization.CultureInfo]::InvariantCulture,'{0},{1},{2:F1},{3},{4},{5},{6:F1},{7:F2},{8}',[datetime]::UtcNow.ToString('o'),$alive,$ws,$handles,$threads,$files,($bytes/1MB),$free,$cycles)
     [System.IO.File]::AppendAllText($OutputCsv,$line+[Environment]::NewLine,(New-Object System.Text.UTF8Encoding($false)))
     Start-Sleep -Seconds $IntervalSeconds
