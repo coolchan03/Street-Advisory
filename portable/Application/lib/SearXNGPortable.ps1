@@ -73,7 +73,7 @@ function Test-StreetSearXNGOwnedProcess {
 }
 
 function Start-StreetSearXNG {
-    param([ValidateRange(5,120)][int]$StartupTimeoutSeconds=45)
+    param([ValidateRange(5,120)][int]$StartupTimeoutSeconds=90)
     if(-not(Test-StreetSearXNGRuntimeAvailable)){throw 'SEARXNG_RUNTIME_UNAVAILABLE: the pinned portable SearXNG runtime is incomplete or does not match the certified commit.'}
     $c=Get-StreetSearXNGContext
     $listeners=@(Get-StreetSearXNGListeners -Port $c.Port)
@@ -98,15 +98,18 @@ function Start-StreetSearXNG {
         $runnerArguments='"'+$c.Runner+'" --street-owner-token '+$c.OwnerToken
         $initial=Start-Process -FilePath $c.Pythonw -ArgumentList $runnerArguments -WorkingDirectory $c.RuntimeRoot -WindowStyle Hidden -PassThru -ErrorAction Stop
         $deadline=[DateTime]::UtcNow.AddSeconds($StartupTimeoutSeconds)
+        $lastHttp='not-ready';$lastListener='not-observed';$startupClock=[Diagnostics.Stopwatch]::StartNew()
         do{
             Start-Sleep -Milliseconds 500
-            try{$h=Invoke-WebRequest -Uri ('http://127.0.0.1:'+$c.Port+'/') -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop}catch{$h=$null}
+            try{$h=Invoke-WebRequest -Uri ('http://127.0.0.1:'+$c.Port+'/') -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop;$lastHttp=[string]$h.StatusCode}catch{$h=$null;$lastHttp=$_.Exception.GetType().Name}
             if($null -ne $h -and [int]$h.StatusCode -eq 200){
                 $active=@(Get-StreetSearXNGListeners -Port $c.Port);$pids=@($active|Select-Object -ExpandProperty OwningProcess -Unique)
+                $lastListener=('listeners='+$active.Count+' owners='+$pids.Count+' addresses='+(@($active|ForEach-Object {[string]$_.LocalAddress}|Select-Object -Unique)-join ','))
                 if($pids.Count -eq 1 -and @($active|Where-Object{$_.LocalAddress -ne '127.0.0.1'}).Count -eq 0 -and (Test-StreetSearXNGOwnedProcess -ProcessId ([int]$pids[0]) -Context $c)){return [pscustomobject]@{Started=$true;Pid=[int]$pids[0];Port=[int]$c.Port;Context=$c}}
             }
         }while([DateTime]::UtcNow -lt $deadline)
-        throw ('SEARXNG_START_TIMEOUT: localhost health/ownership proof did not pass within '+[string]$StartupTimeoutSeconds+' seconds.')
+        $initial.Refresh()
+        throw ('SEARXNG_START_TIMEOUT: localhost health/ownership proof did not pass within '+[string]$StartupTimeoutSeconds+' seconds; elapsed='+[math]::Round($startupClock.Elapsed.TotalSeconds,1)+'s; pythonExited='+[string]$initial.HasExited+'; HTTP='+$lastHttp+'; '+$lastListener+'.')
     }catch{
         $active=@(Get-StreetSearXNGListeners -Port $c.Port);foreach($listener in $active){if(Test-StreetSearXNGOwnedProcess -ProcessId ([int]$listener.OwningProcess) -Context $c){try{Stop-Process -Id ([int]$listener.OwningProcess) -Force -ErrorAction SilentlyContinue}catch{}}}
         if($null -ne $initial -and -not $initial.HasExited){try{Stop-Process -Id $initial.Id -Force -ErrorAction SilentlyContinue}catch{}}

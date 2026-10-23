@@ -19,6 +19,11 @@ if(Test-Path -LiteralPath $earlyPortableDiagnosticsRoot){
         throw 'PortableDiagnostics is a reparse point; refusing diagnostic writes before startup verification.'
     }
 }
+# P-only portable execution: bind every Street-owned child cache, home and TEMP to
+# this installation's P: volume before the first external runtime is started.
+# Environment changes are process-local and never modify the Windows user profile.
+. (Join-Path $Root 'Application\lib\PortablePOnlyEnvironment.ps1')
+$script:POnlyRuntimeEnvironment=Initialize-StreetPortablePOnlyEnvironment -PortableRoot $Root
 # F26: portable startup always leaves a bounded, shareable diagnostic breadcrumb on
 # the USB itself. This is intentionally independent of the normal operator log so
 # failures that occur before Street's runtime/logging domains exist are still visible.
@@ -202,7 +207,7 @@ function Get-StreetFocusedRetestRemainingSeconds {
     $text=[string]$env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC
     $deadline=[DateTime]::MinValue
     if([string]::IsNullOrWhiteSpace($text) -or -not[DateTime]::TryParse($text,[ref]$deadline)){
-        $deadline=[DateTime]::UtcNow.AddSeconds(840)
+        $deadline=[DateTime]::UtcNow.AddSeconds(2340)
         $env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC=$deadline.ToString('o')
     }
     return [int][Math]::Floor(($deadline.ToUniversalTime()-[DateTime]::UtcNow).TotalSeconds)
@@ -310,10 +315,8 @@ function Invoke-StreetPortableCertificationAgentTurn {
     for($attempt=1;$attempt -le $maxAttempts;$attempt++){
         if($FocusedGatewayStreetCertification){$openClawTurnTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds 360 -ReserveSeconds 60 -MinimumSeconds 30 -Phase ('Street agent turn attempt '+[string]$attempt)}
         $sessionId=('street-portable-cert-'+$Agent+'-'+[guid]::NewGuid().ToString('N')+'-'+[string]$attempt)
-        # Keep the expected token on the final line: placing 'only.' immediately
-        # after the marker caused an otherwise successful model turn to echo it.
-        # The exact, case-sensitive marker validator below remains unchanged.
-        $prompt='For this certification check, your entire reply must be exactly the ASCII token on the next line. Do not add words, quotation marks, or punctuation.'+[Environment]::NewLine+$Marker
+        $prompt='For this certification check, reply with the single ASCII token below. Do not explain, reason aloud, add a suffix, or include quotation marks or punctuation. Your visible response must contain only that token.'+[Environment]::NewLine+$Marker
+        if($attempt -gt 1){$prompt+=''+[Environment]::NewLine+'This is a strict-format retry. Any additional words (including "only"), reasoning, or tags invalidate the reply. Output the token alone.'}
         $promptPath=Join-Path ([IO.Path]::GetTempPath()) ('street-portable-cert-'+[guid]::NewGuid().ToString('N')+'.txt')
         try{
             [IO.File]::WriteAllText($promptPath,$prompt,(New-Object System.Text.UTF8Encoding($false)))
@@ -561,7 +564,20 @@ $contextParentTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSecon
 $worktreeProbeTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 30 -TimingScale $hostTimingScale -MaximumSeconds 180
 $gatewayControlTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 720 -TimingScale $hostTimingScale -MaximumSeconds 1080
 $gatewayParentTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 840 -TimingScale $hostTimingScale -MaximumSeconds 1200
-if($FocusedGatewayStreetCertification){$ollamaReadyTimeoutSeconds=[Math]::Min(120,$ollamaReadyTimeoutSeconds);$gatewayControlTimeoutSeconds=[Math]::Min(180,$gatewayControlTimeoutSeconds);$gatewayParentTimeoutSeconds=[Math]::Min(210,$gatewayParentTimeoutSeconds);$contextParentTimeoutSeconds=[Math]::Min(20,$contextParentTimeoutSeconds);$worktreeProbeTimeoutSeconds=[Math]::Min(20,$worktreeProbeTimeoutSeconds)}
+if($FocusedGatewayStreetCertification){
+    $ollamaReadyTimeoutSeconds=[Math]::Min(120,$ollamaReadyTimeoutSeconds)
+    if($env:STREET_ADVISORY_P_ONLY -eq '1'){
+        # P-only exFAT cold OpenClaw imports can exceed the former 210s focused
+        # gate. Preserve the normal production limits and deadline reserve.
+        $gatewayControlTimeoutSeconds=[Math]::Min(1080,[Math]::Max(900,$gatewayControlTimeoutSeconds))
+        $gatewayParentTimeoutSeconds=[Math]::Min(1200,[Math]::Max(1080,$gatewayParentTimeoutSeconds))
+    }else{
+        $gatewayControlTimeoutSeconds=[Math]::Min(180,$gatewayControlTimeoutSeconds)
+        $gatewayParentTimeoutSeconds=[Math]::Min(210,$gatewayParentTimeoutSeconds)
+    }
+    $contextParentTimeoutSeconds=[Math]::Min(20,$contextParentTimeoutSeconds)
+    $worktreeProbeTimeoutSeconds=[Math]::Min(20,$worktreeProbeTimeoutSeconds)
+}
 $portableReleaseProfile=Get-StreetAdvisoryReleaseProfile
 $dashboardReadyBaseSeconds=[int]$portableReleaseProfile.PortableDashboardReadyTimeoutSeconds
 $dashboardReadyMaximumSeconds=[int]$portableReleaseProfile.PortableDashboardReadyTimeoutMaximumSeconds
@@ -986,8 +1002,12 @@ function Register-StreetPortableModelTierFailure {
         throw ('Portable startup stopped before Gateway launch because required OpenClaw runtime policy is not verified. '+$policyFailureDetail)
     }
         Set-StreetPortableStartupPhase -Phase 'ollama-start' -Message 'Starting private Street-owned Ollama on 127.0.0.1:11435.'
+        # Intel Iris Xe needs its integrated Vulkan device explicitly enabled.
+        # Preserve default backend selection on hosts with a dedicated GPU.
+        $preferIntelXeVulkan=([string]$destinationHost.AccelerationClass -eq 'INTEGRATED/INTEL' -and @($destinationHost.GpuNames|Where-Object{[string]$_ -match '(?i)Intel.*Iris.*Xe'}).Count -gt 0)
+        if($preferIntelXeVulkan){Write-Host 'Portable Ollama: Intel Iris Xe detected; attempting its verified Vulkan backend before CPU recovery.' -ForegroundColor Cyan}
         Write-Host 'Portable startup: starting private Street-owned Ollama on 127.0.0.1:11435...' -ForegroundColor Cyan
-        $ollamaIdentity=Start-StreetPortableOwnedOllama -OllamaExecutable ([string]$ollama.Path) -WorkingDirectory $runtimeDir -ProfileRoot $ollamaProfileRoot -OllamaBaseUrl $portableBaseUrl
+        $ollamaIdentity=Start-StreetPortableOwnedOllama -OllamaExecutable ([string]$ollama.Path) -WorkingDirectory $runtimeDir -ProfileRoot $ollamaProfileRoot -OllamaBaseUrl $portableBaseUrl -PreferIntelVulkan:$preferIntelXeVulkan
         # F124: publish the exact private Ollama process identity to the monitored
         # agent-turn guard. Portable inference must validate Street's owned 11435
         # server, not machine-global Ollama processes on unrelated ports.
@@ -998,7 +1018,13 @@ function Register-StreetPortableModelTierFailure {
         $requiredTag=if(-not[string]::IsNullOrWhiteSpace([string]$manifest.requiredOllamaTag)){[string]$manifest.requiredOllamaTag}else{'deepseek:latest'}
         # F137: the session's model tier decides which installed model is loaded and proven.
         if([string]$env:STREET_ADVISORY_MODEL_TIER -match '^T[2-4]$'){$requiredTag=[string](Get-StreetAdvisoryActiveModelProfile).RuntimeModel}
-        if($FocusedGatewayStreetCertification){$ollamaReadyTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $ollamaReadyTimeoutSeconds -ReserveSeconds 360 -MinimumSeconds 30 -Phase 'private Ollama readiness'}
+        if($FocusedGatewayStreetCertification){
+            $ollamaReadyTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $ollamaReadyTimeoutSeconds -ReserveSeconds 360 -MinimumSeconds 30 -Phase 'private Ollama readiness'
+            # The focused gate should detect an unresponsive GPU backend promptly,
+            # leaving time for the existing owned recovery attempt and model proof.
+            $firstReadinessCap=if($preferIntelXeVulkan){85}else{60}
+            $ollamaReadyTimeoutSeconds=[Math]::Min($firstReadinessCap,$ollamaReadyTimeoutSeconds)
+        }
         Set-StreetPortableStartupPhase -Phase 'ollama-readiness' -Message ('Waiting up to '+[string]$ollamaReadyTimeoutSeconds+' seconds for the Street-owned Ollama API/model tag.')
         try{
             [void](Wait-StreetPortableOwnedOllamaReady -OllamaBaseUrl $portableBaseUrl -RequiredModel $requiredTag -Record $ollamaIdentity -TimeoutSeconds $ollamaReadyTimeoutSeconds -ModelsRoot ([string]$env:OLLAMA_MODELS) -ProbeTimeoutSeconds $ollamaProbeTimeoutSeconds -ModelListGraceSeconds $ollamaModelListGraceSeconds -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds)
@@ -1006,11 +1032,16 @@ function Register-StreetPortableModelTierFailure {
             # v25.3: one bounded clean restart is allowed when the owned Ollama process
             # stays alive but never exposes its API.  Never adopt an unowned listener.
             $firstOllamaError=$_.Exception.Message
+            # Retry with CPU only when the process is alive but GPU/bootstrap
+            # discovery has left /api/version unresponsive. Other errors keep
+            # their existing normal-restart behavior.
+            $cpuOnlyRecovery=($firstOllamaError -match 'STREET_PORTABLE_OLLAMA_NOT_READY:.*apiReady=False')
             Write-Warning ('Portable startup: first private Ollama readiness attempt failed; performing one identity-safe clean restart. '+$firstOllamaError)
+            if($cpuOnlyRecovery){Write-Warning 'Portable Ollama: API never became ready; retrying owned child in CPU-only mode to bypass stalled GPU discovery.'}
             [void](Stop-StreetPortableOwnedOllama -Record $ollamaIdentity -OllamaBaseUrl $portableBaseUrl)
             [void](Assert-StreetPortableOwnedOllamaQuiescent -Record $ollamaIdentity -Port 11435)
             [void](Assert-StreetPortableMediaIdentity -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId))
-            $ollamaIdentity=Start-StreetPortableOwnedOllama -OllamaExecutable ([string]$ollama.Path) -WorkingDirectory $runtimeDir -ProfileRoot $ollamaProfileRoot -OllamaBaseUrl $portableBaseUrl
+            $ollamaIdentity=Start-StreetPortableOwnedOllama -OllamaExecutable ([string]$ollama.Path) -WorkingDirectory $runtimeDir -ProfileRoot $ollamaProfileRoot -OllamaBaseUrl $portableBaseUrl -CpuOnly:$cpuOnlyRecovery -PreferIntelVulkan:$preferIntelXeVulkan
             $env:STREET_ADVISORY_PORTABLE_OLLAMA_PID=[string]$ollamaIdentity.pid
             $env:STREET_ADVISORY_PORTABLE_OLLAMA_START_UTC=[string]$ollamaIdentity.startUtc
             $env:STREET_ADVISORY_PORTABLE_OLLAMA_BINDING=[string]$ollamaIdentity.networkBinding
@@ -1163,7 +1194,11 @@ function Register-StreetPortableModelTierFailure {
         $gatewayAttempt++
         Remove-Item -LiteralPath $gatewayResultPath,$gatewayProgressPath -Force -ErrorAction SilentlyContinue
         $activeGatewayParentTimeoutSeconds=$gatewayParentTimeoutSeconds;$activeGatewayControlTimeoutSeconds=$gatewayControlTimeoutSeconds
-        if($FocusedGatewayStreetCertification){$focusedRequested=[Math]::Min(210,$gatewayParentTimeoutSeconds);$activeGatewayParentTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $focusedRequested -ReserveSeconds 300 -MinimumSeconds 120 -Phase 'private Gateway startup';$activeGatewayControlTimeoutSeconds=[Math]::Min($gatewayControlTimeoutSeconds,[Math]::Max(60,$activeGatewayParentTimeoutSeconds-15))}
+        if($FocusedGatewayStreetCertification){
+            $focusedRequested=if($env:STREET_ADVISORY_P_ONLY -eq '1'){[Math]::Min(1080,$gatewayParentTimeoutSeconds)}else{[Math]::Min(1200,$gatewayParentTimeoutSeconds)}
+            $activeGatewayParentTimeoutSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds $focusedRequested -ReserveSeconds 300 -MinimumSeconds 120 -Phase 'private Gateway startup'
+            $activeGatewayControlTimeoutSeconds=[Math]::Min($gatewayControlTimeoutSeconds,[Math]::Max(60,$activeGatewayParentTimeoutSeconds-15))
+        }
         Write-Host ('Portable startup: starting private OpenClaw gateway ('+[string]$activeGatewayControlTimeoutSeconds+'s controller / '+[string]$activeGatewayParentTimeoutSeconds+'s parent; '+$hostTimingClass+'; attempt '+[string]$gatewayAttempt+'/'+[string]$gatewayAttemptLimit+')...') -ForegroundColor Cyan
         $gatewayLaunchAttempted=$true
         $gatewayRun=Invoke-StreetPortableBoundedWorker -ScriptPath $gatewayWorkerPath -Arguments @('-PackRoot',$appRoot,'-ResultPath',$gatewayResultPath,'-ProgressPath',$gatewayProgressPath,'-GatewayTimeoutSeconds',[string]$activeGatewayControlTimeoutSeconds) -ProgressPath $gatewayProgressPath -ResultPath $gatewayResultPath -TimeoutSeconds $activeGatewayParentTimeoutSeconds -Description 'gateway worker' -PortableRoot $Root -PortableInstanceId ([string]$manifest.portableInstanceId) -MediaIdentityCheckIntervalSeconds $mediaIdentityCheckIntervalSeconds -NoticeIntervalSeconds $mediaIdentityCheckIntervalSeconds
@@ -1393,7 +1428,14 @@ function Register-StreetPortableModelTierFailure {
             Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue  # one-shot: a dashboard restart must not start the exam again
             try{[void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)}catch{Write-Warning ('Portable startup: dashboard Job Object containment was not applied: '+$_.Exception.Message)}
         }else{
-            $dashboardProc=Start-StreetPowerShellFile -ScriptPath $dashboard -WorkingDirectory $appRoot
+            # Certification must retain the actual dashboard child's stdout/stderr.
+            # A missing first-menu handshake previously reported only child exit=5.
+            $dashboardSmokeOut=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stdout.txt'
+            $dashboardSmokeErr=Join-Path $Root 'PortableDiagnostics\startup\DASHBOARD-FIRST-MENU-LATEST.stderr.txt'
+            $dashboardArgText=(@(Get-StreetPowerShellFileArguments -ScriptPath $dashboard -Arguments @())|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
+            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $dashboardSmokeOut -RedirectStandardError $dashboardSmokeErr -ErrorAction Stop
+            $null=$dashboardProc.Handle
+            [void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)
         }
         if($null -eq $dashboardProc){throw 'Portable dashboard process did not start.'}
         $dashboardProcessStartUtc=''
@@ -1416,7 +1458,20 @@ function Register-StreetPortableModelTierFailure {
             $dashboardClock.Stop()
             if(-not $dashboardReadyConfirmed){
                 $earlyExit=if([bool]$dashboardProc.HasExited){try{[int]$dashboardProc.ExitCode}catch{-1}}else{-1}
-                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.')
+                $dashboardChildDetail=''
+                if($CertificationMode){
+                    foreach($streamFile in @($dashboardSmokeErr,$dashboardSmokeOut)){
+                        if(-not[string]::IsNullOrWhiteSpace([string]$streamFile) -and (Test-Path -LiteralPath $streamFile -PathType Leaf)){
+                            try{
+                                $lines=@(Get-Content -LiteralPath $streamFile -Encoding UTF8 -Tail 12 -ErrorAction Stop)
+                                $excerpt=(@($lines|Where-Object{-not[string]::IsNullOrWhiteSpace([string]$_)}) -join ' | ')
+                                if($excerpt.Length -gt 1400){$excerpt=$excerpt.Substring($excerpt.Length-1400)}
+                                $dashboardChildDetail+=' '+[IO.Path]::GetFileName($streamFile)+': '+$excerpt
+                            }catch{}
+                        }
+                    }
+                }
+                throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.'+$dashboardChildDetail)
             }
             $dashboardHandoffConfirmed=$true
             if(-not $dashboardSharedConsole){

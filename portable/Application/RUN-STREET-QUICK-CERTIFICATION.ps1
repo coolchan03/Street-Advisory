@@ -581,10 +581,10 @@ try{
                     # with FOCUSED_RETEST_BUDGET_EXHAUSTED before this stage's 900s
                     # controller has to hard-kill them and leave stale lock residue.
                     $priorOuterFocusedDeadline=[string]$env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC
-                    $stage08OuterBudget=[Math]::Max(61,[Math]::Min(900,[int][Math]::Floor(($quickDeadline-(Get-Date)).TotalSeconds)))
+                    $stage08OuterBudget=[Math]::Max(61,[Math]::Min(2400,[int][Math]::Floor(($quickDeadline-(Get-Date)).TotalSeconds)))
                     $env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC=([DateTime]::UtcNow.AddSeconds($stage08OuterBudget-60)).ToString('o')
                     try{
-                        $stage08Ok=Invoke-QuickChild -Name '08-PRODUCTION-PORTABLE-STARTUP' -ScriptRelativePath 'tools\TEST-STREET-PORTABLE-PRODUCTION-STARTUP.ps1' -Arguments @('-PortableRoot',$script:ResolvedQuickRoot,'-Quick','-FocusedGatewayStreet','-NoPause') -TimeoutSeconds 900 -FailureClass 'gateway-street-agent-turn'
+                        $stage08Ok=Invoke-QuickChild -Name '08-PRODUCTION-PORTABLE-STARTUP' -ScriptRelativePath 'tools\TEST-STREET-PORTABLE-PRODUCTION-STARTUP.ps1' -Arguments @('-PortableRoot',$script:ResolvedQuickRoot,'-Quick','-FocusedGatewayStreet','-NoPause') -TimeoutSeconds 2400 -FailureClass 'gateway-street-agent-turn'
                     }finally{
                         if([string]::IsNullOrWhiteSpace($priorOuterFocusedDeadline)){Remove-Item Env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC -ErrorAction SilentlyContinue}else{$env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC=$priorOuterFocusedDeadline}
                     }

@@ -18,7 +18,9 @@ function Start-StreetPortableOwnedOllama {
         [Parameter(Mandatory=$true)][string]$OllamaExecutable,
         [Parameter(Mandatory=$true)][string]$WorkingDirectory,
         [Parameter(Mandatory=$true)][string]$ProfileRoot,
-        [string]$OllamaBaseUrl='http://127.0.0.1:11435'
+        [string]$OllamaBaseUrl='http://127.0.0.1:11435',
+        [switch]$CpuOnly,
+        [switch]$PreferIntelVulkan
     )
     if(-not(Test-Path -LiteralPath $OllamaExecutable -PathType Leaf)){throw ('STREET_PORTABLE_OLLAMA_MISSING: '+$OllamaExecutable)}
     $baseUri=[Uri]$OllamaBaseUrl;$privatePort=[int]$baseUri.Port
@@ -55,6 +57,30 @@ function Start-StreetPortableOwnedOllama {
         OLLAMA_CONTEXT_LENGTH=$portableContextCap
         OLLAMA_NUM_PARALLEL='1'
         OLLAMA_MAX_LOADED_MODELS='1'
+    }
+    # A hung GPU discovery can leave Ollama listening but unable to answer even
+    # /api/version. Only the recovery child receives these tested CPU settings;
+    # normal launches retain GPU acceleration.
+    if($CpuOnly){
+        $ollamaEnvironment.OLLAMA_VULKAN='false'
+        $ollamaEnvironment.CUDA_VISIBLE_DEVICES='-1'
+        $ollamaEnvironment.GGML_VK_VISIBLE_DEVICES='-1'
+        $ollamaEnvironment.ROCR_VISIBLE_DEVICES='-1'
+        $ollamaEnvironment.HIP_VISIBLE_DEVICES='-1'
+        $ollamaEnvironment.OLLAMA_LLM_LIBRARY='cpu_avx2'
+        $ollamaEnvironment.OLLAMA_NO_CLOUD='true'
+    }elseif($PreferIntelVulkan){
+        # Only selected for a host whose actual graphics adapter is Intel Iris Xe.
+        # The bundled Vulkan backend detects Vulkan0 when Intel iGPU support is
+        # explicitly enabled; GPU discovery can be slower on portable exFAT.
+        $ollamaEnvironment.OLLAMA_VULKAN='1'
+        $ollamaEnvironment.OLLAMA_IGPU_ENABLE='1'
+        $ollamaEnvironment.OLLAMA_LLM_LIBRARY='vulkan'
+        $ollamaEnvironment.GGML_VK_VISIBLE_DEVICES='0'
+        $ollamaEnvironment.CUDA_VISIBLE_DEVICES='-1'
+        $ollamaEnvironment.HIP_VISIBLE_DEVICES='-1'
+        $ollamaEnvironment.ROCR_VISIBLE_DEVICES='-1'
+        $ollamaEnvironment.OLLAMA_NO_CLOUD='true'
     }
     $process=Start-StreetHostProcess -FilePath $OllamaExecutable -ArgumentList @('serve') -WorkingDirectory $WorkingDirectory -Hidden -ContainToParent -EnvironmentOverrides $ollamaEnvironment -EnvironmentRemovals @('OLLAMA_ORIGINS')
     if($null -eq $process){throw 'STREET_PORTABLE_OLLAMA_START_FAILED: owned Ollama process was not created.'}

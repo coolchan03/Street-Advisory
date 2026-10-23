@@ -317,6 +317,9 @@ function Remove-StreetPortableAbandonedShortHostTempSessions {
             }
         }
     }
+    # P-only mode must never inspect legacy locations on the Windows host drive.
+    # Current owned P: temp leaves were already checked above.
+    if([string]$env:STREET_ADVISORY_P_ONLY -ceq '1'){return [pscustomobject]@{Removed=$removed;Active=$active;Preserved=$preserved}}
     # v25.3-v25.9 fixed slot compatibility. It is cleanup-only in v25.9.
     $userProfileRoot=[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
     if(-not[string]::IsNullOrWhiteSpace($userProfileRoot)){

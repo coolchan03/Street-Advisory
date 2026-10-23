@@ -1556,6 +1556,8 @@ try{
     $loaded=Get-Content -LiteralPath $ArgsPath -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
     $commandArguments=@($loaded|ForEach-Object{[string]$_})
     if([string]::IsNullOrWhiteSpace($OpenClawPath) -or -not(Test-Path -LiteralPath $OpenClawPath -PathType Leaf)){throw 'Bounded OpenClaw path is missing.'}
+    # Disable USB-backed packaged module cache only in this disposable OpenClaw runner.
+    $env:NODE_DISABLE_COMPILE_CACHE='1'
     & $OpenClawPath @commandArguments 2>&1 | ForEach-Object{[System.IO.File]::AppendAllText($OutputPath,([string]$_)+[Environment]::NewLine,$utf8)}
     $exitCode=if($null -eq $LASTEXITCODE){0}else{[int]$LASTEXITCODE}
 }catch{try{[System.IO.File]::AppendAllText($OutputPath,([string]$_.Exception.Message)+[Environment]::NewLine,$utf8)}catch{};$exitCode=125}

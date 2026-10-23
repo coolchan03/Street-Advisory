@@ -1305,8 +1305,9 @@ try {
     $missionQuestionWithout=Test-StreetMissionResearchQuestion -Question 'How can law firms improve pricing without harming client value?'
     $missionQuestionProfitGuard=Test-StreetMissionResearchQuestion -Question 'How can law firms improve workflow efficiency without harming profitability?'
     $missionQuestionNoEconomics=Test-StreetMissionResearchQuestion -Question 'How can law firms improve AI compliance without any pricing or profitability impact?'
-    $missionBank=@(Get-StreetMissionResearchQuestionBank)
-    $missionBankSafe=($missionBank.Count -ge 20 -and @($missionBank|Where-Object{-not(Test-StreetMissionResearchQuestion -Question ([string]$_))}).Count -eq 0)
+    $missionObjectivePack=Get-StreetResearchObjectivePack
+    $missionBank=@(Get-StreetMissionResearchQuestionBank -ObjectivePack $missionObjectivePack)
+    $missionBankSafe=($missionBank.Count -ge 20 -and @($missionBank|Where-Object{-not(Test-StreetMissionResearchQuestion -Question ([string]$_) -ObjectivePack $missionObjectivePack)}).Count -eq 0)
     $missionRotation=Get-StreetDeterministicNextResearchQuestion -CurrentQuestion ([string]$missionBank[0]) -RecentQuestions @([string]$missionBank[0]) -Cursor 1
     $missionRotationOk=(-not[string]::IsNullOrWhiteSpace([string]$missionRotation.Question) -and [string]$missionRotation.Question -ne [string]$missionBank[0] -and (Test-StreetMissionResearchQuestion -Question ([string]$missionRotation.Question)))
     $missionNoveltyReject=-not(Test-StreetResearchQuestionNovelty -Candidate ([string]$missionBank[0]) -RecentQuestions @([string]$missionBank[0]))
@@ -1349,7 +1350,10 @@ try {
     $workflowPath=Get-StreetWorkflowLockPath
     $corruptControllerRejected=$false
     [System.IO.File]::WriteAllText($workflowPath,'{"schemaVersion":1,"pid":1,"token":"bad"}'+[Environment]::NewLine,(New-Object System.Text.UTF8Encoding($false)))
-    try{[void](Get-StreetWorkflowLockOwner)}catch{if($_.Exception.Message -match 'CONTROLLER_LOCK_METADATA_CORRUPT'){$corruptControllerRejected=$true}else{throw}}
+    try{[void](Get-StreetControllerLockOwner -LockPath $workflowPath)}catch{if($_.Exception.Message -match 'CONTROLLER_LOCK_METADATA_CORRUPT'){$corruptControllerRejected=$true}else{throw}}
+    # Read-only status must preserve torn metadata and trust the kernel mutex.
+    $corruptStatus=Get-StreetWorkflowLockOwner
+    $corruptControllerRejected=($corruptControllerRejected -and (Test-Path -LiteralPath $workflowPath -PathType Leaf) -and ($null -eq $corruptStatus -or [string]$corruptStatus.OwnershipSource -eq 'kernel-mutex'))
     $stale=[pscustomobject]@{schemaVersion=2;pid=2147483000;controller='stale';mode='test';startedAt=(Get-Date).AddDays(-1).ToString('o');processStartUtc=(Get-Date).AddDays(-1).ToUniversalTime().ToString('o');token=[guid]::NewGuid().ToString('N');mutexName=(Get-StreetControllerGuardName -LockPath $workflowPath)}
     [System.IO.File]::WriteAllText($workflowPath,(($stale|ConvertTo-Json -Depth 4)+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)))
     $staleOwner=Get-StreetWorkflowLockOwner
@@ -3786,10 +3790,16 @@ else { Add-Test 'FAIL' 'PowerShell parse gate' ($parseFailures -join ' | ') }
 foreach ($name in @('openclaw','ollama')) {
     $resolvedCommandPath=$null
     if($name -eq 'openclaw' -and (Get-Command Get-StreetBoundOpenClawExecutablePath -ErrorAction SilentlyContinue)){try{$resolvedCommandPath=[string](Get-StreetBoundOpenClawExecutablePath)}catch{}}
+    if($name -eq 'ollama' -and (Get-Command Get-StreetBoundOllamaExecutablePath -ErrorAction SilentlyContinue)){try{$resolvedCommandPath=[string](Get-StreetBoundOllamaExecutablePath)}catch{}}
     if($name -eq 'openclaw' -and [string]::IsNullOrWhiteSpace($resolvedCommandPath)){
         $selfTestPortableRoot=[IO.Path]::GetFullPath((Split-Path -Parent $PackRoot))
         $bundledOpenClaw=Join-Path $selfTestPortableRoot 'Runtime\OpenClaw\openclaw.cmd'
         if(Test-Path -LiteralPath $bundledOpenClaw -PathType Leaf){$resolvedCommandPath=$bundledOpenClaw}
+    }
+    if($name -eq 'ollama' -and [string]::IsNullOrWhiteSpace($resolvedCommandPath)){
+        $selfTestPortableRoot=[IO.Path]::GetFullPath((Split-Path -Parent $PackRoot))
+        $bundledOllama=Join-Path $selfTestPortableRoot 'Runtime\Ollama\ollama.exe'
+        if(Test-Path -LiteralPath $bundledOllama -PathType Leaf){$resolvedCommandPath=$bundledOllama}
     }
     if([string]::IsNullOrWhiteSpace($resolvedCommandPath)){$resolvedCommand=Get-Command $name -ErrorAction SilentlyContinue;if($null -ne $resolvedCommand){$resolvedCommandPath=[string]$resolvedCommand.Source}}
     if(-not[string]::IsNullOrWhiteSpace($resolvedCommandPath) -and (Test-Path -LiteralPath $resolvedCommandPath -PathType Leaf)){Add-Test 'PASS' ($name + ' command') ('Available at '+$resolvedCommandPath+'.')}

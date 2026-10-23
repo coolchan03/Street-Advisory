@@ -54,6 +54,7 @@ function Invoke-ExactChild {
     try{
         $argumentText=@($invokeArgs|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
         $proc=Start-Process -FilePath $PowerShellExe -ArgumentList $argumentText -WorkingDirectory $PackRoot -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru -ErrorAction Stop
+        $null=$proc.Handle  # Cache the native handle: Windows PowerShell may otherwise report a misleading default exit=0.
         [void](Register-StreetOwnedChildWithJobObject -Process $proc)
         $started=Get-Date
         $nextHeartbeat=$started.AddSeconds(15)
@@ -244,13 +245,13 @@ if($FocusedGatewayStreet){
             # outer stage budget and being hard-killed with leftover lock residue.
             $anchoredFocusedDeadline=[DateTime]::MinValue
             if([string]::IsNullOrWhiteSpace($priorFocusedDeadline) -or -not[DateTime]::TryParse($priorFocusedDeadline,[ref]$anchoredFocusedDeadline)){
-                $env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC=[DateTime]::UtcNow.AddSeconds(840).ToString('o')
+                $env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC=[DateTime]::UtcNow.AddSeconds(2340).ToString('o')
                 $focusedDeadlineOrigin='local fallback; no outer controller anchor was received'
             }else{
                 $env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC=$anchoredFocusedDeadline.ToUniversalTime().ToString('o')
                 $focusedDeadlineOrigin='anchored by the outer certification controller'
             }
-            Write-Host ('[FOCUSED] Shared nested deadline: '+$env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC+' UTC; '+$focusedDeadlineOrigin+'; 60s remains reserved under the 900s outer controller for cleanup/reporting.') -ForegroundColor DarkCyan
+            Write-Host ('[FOCUSED] Shared nested deadline: '+$env:STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC+' UTC; '+$focusedDeadlineOrigin+'; 60s remains reserved under the 2400s outer controller for cleanup/reporting.') -ForegroundColor DarkCyan
             $beforeTier=Get-FocusedRememberedModelTier -PortableRoot $root
             $firstFocusedOk=Invoke-ExactChild -Name 'Focused private Gateway + Street agent turn' -ScriptPath $usbStartup -Arguments @('-CertificationMode','-FocusedGatewayStreetCertification') -RequiredOutputToken 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS' -DeferResult
             if($firstFocusedOk){

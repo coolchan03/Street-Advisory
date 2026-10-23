@@ -18,7 +18,17 @@ if([string]::IsNullOrWhiteSpace($JsonReportPath)){$JsonReportPath=Join-Path ([Sy
 $TextReportPath=[System.IO.Path]::ChangeExtension($JsonReportPath,'.txt')
 $RunId=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)
 $ReportRoot=Join-Path ([System.IO.Path]::GetTempPath()) ('Street-v207-to-v253-cert-reports-'+$RunId)
-$ShortScratchBase=Join-Path ([Environment]::GetFolderPath('UserProfile')) 'SX';$ScratchRoot=Join-Path $ShortScratchBase ('x-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
+# The certified exam launcher supplies a short scratch root on the portable drive.
+# Never relocate or mutate the original durable Street/OpenClaw state.
+$shortScratchOverride=([string]$env:SA_UPGRADE_SCRATCH_BASE).Trim()
+$upgradePortableRoot=[IO.Path]::GetFullPath((Split-Path -Parent $PackRoot))
+$upgradeHasPortableRoot=(Test-Path -LiteralPath (Join-Path $upgradePortableRoot 'portable-runtime.json') -PathType Leaf)
+$defaultScratchBase=if($upgradeHasPortableRoot){Join-Path (Split-Path -Parent $upgradePortableRoot) 'SX'}else{Join-Path ([Environment]::GetFolderPath('UserProfile')) 'SX'}
+$ShortScratchBase=if([string]::IsNullOrWhiteSpace($shortScratchOverride)){$defaultScratchBase}else{[IO.Path]::GetFullPath($shortScratchOverride)}
+if($upgradeHasPortableRoot -and -not [IO.Path]::GetPathRoot($ShortScratchBase).Equals([IO.Path]::GetPathRoot($upgradePortableRoot),[StringComparison]::OrdinalIgnoreCase)){
+    throw 'UPGRADE_SCRATCH_WRONG_VOLUME: Portable rehearsal clones must remain on the portable appliance drive.'
+}
+$ScratchRoot=Join-Path $ShortScratchBase ('x-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
 $script:Results=New-Object 'System.Collections.Generic.List[object]'
 $script:LiveModelTestsRun=$false
 $script:LiveModelTestsSkipped=$false

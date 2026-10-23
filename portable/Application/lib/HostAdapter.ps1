@@ -889,6 +889,12 @@ function Open-StreetOpenClawDashboard {
 }
 
 function Get-StreetHostHomeDirectory {
+    if([string]$env:STREET_ADVISORY_P_ONLY -ceq '1'){
+        $p=[IO.Path]::GetFullPath([string]$env:USERPROFILE)
+        $expected=[IO.Path]::GetPathRoot([string]$env:STREET_ADVISORY_PORTABLE_HOST_CACHE_ROOT)
+        if([string]::IsNullOrWhiteSpace($expected) -or -not $p.StartsWith($expected,[StringComparison]::OrdinalIgnoreCase)){throw 'P_ONLY_HOME_PATH_ESCAPED_PORTABLE_VOLUME'}
+        return $p
+    }
     $userHomePath=[Environment]::GetFolderPath('UserProfile')
     if([string]::IsNullOrWhiteSpace($userHomePath)){$userHomePath=[string]$env:HOME}
     if([string]::IsNullOrWhiteSpace($userHomePath)){throw 'Could not resolve the current user home directory.'}

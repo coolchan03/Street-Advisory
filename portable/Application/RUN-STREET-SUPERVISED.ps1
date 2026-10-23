@@ -62,7 +62,7 @@ while($true){
     if($exitCode -eq 0){Write-SupervisorLog INFO ('Controller exited cleanly after '+$ranSeconds+'s; supervision ends.');break}
 
     $fatalText=''
-    try{if(Test-Path -LiteralPath $fatalPath -PathType Leaf){$fatalText=[System.IO.File]::ReadAllText($fatalPath)}}catch{}
+    try{if(Test-Path -LiteralPath $fatalPath -PathType Leaf){$fatalText=[System.IO.File]::ReadAllText($fatalPath,[System.Text.Encoding]::UTF8)}}catch{}
     $fatalFirstLine=($fatalText -split "`r?`n"|Select-Object -First 1)
     if(-not [string]::IsNullOrWhiteSpace($fatalText) -and ($fatalText -match $nonRestartable)){
         Write-SupervisorLog FAIL ('Controller exit '+$exitCode+' is fail-closed and will not be retried: '+$fatalFirstLine)

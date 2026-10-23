@@ -36,7 +36,8 @@ function Get-StreetPortableHostScratchResidue {
             }
         }
     }
-    $userProfileRoot=[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+    # In P-only mode inspect only the process-bound P: sandbox, not the host profile.
+    $userProfileRoot=if([string]$env:STREET_ADVISORY_P_ONLY -ceq '1'){[string]$env:USERPROFILE}else{[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)}
     if(-not[string]::IsNullOrWhiteSpace($userProfileRoot)){
         $hostTemp=Join-Path $userProfileRoot 'ST\T'
         if((Test-Path -LiteralPath $hostTemp -PathType Container) -and (Test-Path -LiteralPath (Get-StreetPortableHostTempOwnerPath -Root $hostTemp) -PathType Leaf)){$residue.Add([IO.Path]::GetFullPath($hostTemp))}

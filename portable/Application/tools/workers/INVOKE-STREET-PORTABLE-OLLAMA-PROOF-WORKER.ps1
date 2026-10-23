@@ -23,6 +23,12 @@ $clock=[Diagnostics.Stopwatch]::StartNew()
 try{
     Write-OllamaProofProgress -Phase 'inference-request' -Detail ('Requesting real generation from '+$Model+' at context '+[string]$ContextTokens+'.')
     $body=[pscustomobject][ordered]@{model=$Model;prompt='Reply with exactly: STAGE2_OK';stream=$false;keep_alive='5m';options=[pscustomobject][ordered]@{num_ctx=$ContextTokens;num_predict=8;temperature=0}}
+    # Qwen3 uses its small generation allowance for thinking by default; with
+    # num_predict=8 the proof sees an empty response even when inference works.
+    # The T3 profile explicitly requests non-thinking output. Keep the DeepSeek
+    # T1 and other tiers unchanged.
+    $disableQwen3Thinking=([string]$Model -match '^(?i:street-t3|qwen3):')
+    if($disableQwen3Thinking){$body|Add-Member -NotePropertyName think -NotePropertyValue $false}
     $response=Invoke-RestMethod -Method Post -Uri ($BaseUrl.TrimEnd('/')+'/api/generate') -ContentType 'application/json' -Body ($body|ConvertTo-Json -Depth 8 -Compress) -TimeoutSec 590 -ErrorAction Stop
     $text=[string]$response.response
     if([string]::IsNullOrWhiteSpace($text)){throw 'OLLAMA_EMPTY_GENERATION: /api/generate completed without assistant text.'}
@@ -34,6 +40,7 @@ try{
         try{
             Write-OllamaProofProgress -Phase 'speed-probe' -Detail 'Measuring warm generation speed.'
             $speedBody=[pscustomobject][ordered]@{model=$Model;prompt='In three short sentences, explain what a fixed-fee legal engagement is.';stream=$false;keep_alive='5m';options=[pscustomobject][ordered]@{num_ctx=$ContextTokens;num_predict=64;temperature=0}}
+            if($disableQwen3Thinking){$speedBody|Add-Member -NotePropertyName think -NotePropertyValue $false}
             $speed=Invoke-RestMethod -Method Post -Uri ($BaseUrl.TrimEnd('/')+'/api/generate') -ContentType 'application/json' -Body ($speedBody|ConvertTo-Json -Depth 8 -Compress) -TimeoutSec ([int][Math]::Max(10,[Math]::Min(150,540-$clock.Elapsed.TotalSeconds))) -ErrorAction Stop
             $evalCount=[double]$speed.eval_count;$evalNs=[double]$speed.eval_duration
             if($evalCount -gt 0 -and $evalNs -gt 0){$tokensPerSecond=[Math]::Round($evalCount/($evalNs/1e9),2);$speedDetail=([string]$evalCount+' tokens in '+[string][Math]::Round($evalNs/1e9,2)+'s')}

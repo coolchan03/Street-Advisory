@@ -280,7 +280,7 @@ def test_f111_extreme_usb_outer_stage_budget_exceeds_old_720_second_ceiling():
     q=text('RUN-STREET-QUICK-CERTIFICATION.ps1')
     stage_lines=[line for line in q.splitlines() if "-Name '08-PRODUCTION-PORTABLE-STARTUP'" in line]
     assert any('-TimeoutSeconds 1800' in line for line in stage_lines)
-    assert any("'-FocusedGatewayStreet'" in line and '-TimeoutSeconds 900' in line for line in stage_lines)
+    assert any("'-FocusedGatewayStreet'" in line and '-TimeoutSeconds 2400' in line for line in stage_lines)
     assert '-TimeoutSeconds 720' not in '\n'.join(stage_lines)
     assert '[ValidateRange(10,120)][int]$MaxMinutes=45' in q
 
@@ -639,7 +639,7 @@ def test_f123_stage08_retest_last_failure_is_true_gateway_street_subtest():
     start=text('tools/START-STREET-PORTABLE.ps1')
     assert "if($RetestLastFailure)" in q
     assert "'-FocusedGatewayStreet'" in q
-    assert "-TimeoutSeconds 900" in q
+    assert "-TimeoutSeconds 2400" in q
     assert 'function Install-FocusedGatewayStreetFix' in prod
     assert 'FOCUSED RETEST: skipping full portable payload hash verification' in start
     assert 'FOCUSED_GATEWAY_STREET_CERTIFICATION: PASS' in start
@@ -678,7 +678,7 @@ def test_f125_focused_retest_has_one_shared_deadline_and_fails_fast_on_busy_infe
     quick=text('RUN-STREET-QUICK-CERTIFICATION.ps1')
     assert 'STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC' in start
     assert 'FOCUSED_RETEST_BUDGET_EXHAUSTED' in start
-    assert "AddSeconds(840)" in prod
+    assert "AddSeconds(2340)" in prod
     # F129: the outer controller must publish the anchored deadline and the child
     # must honor the incoming value instead of recomputing from local start time.
     assert 'STREET_ADVISORY_FOCUSED_RETEST_DEADLINE_UTC' in quick

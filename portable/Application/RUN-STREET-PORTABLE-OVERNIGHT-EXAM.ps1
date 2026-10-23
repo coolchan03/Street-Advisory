@@ -93,9 +93,13 @@ function ConvertTo-ExamArgument([string]$Value){
 function Save-ExamState {
     $script:State.updatedAt=(Get-Date).ToString('o')
     $json=$script:State|ConvertTo-Json -Depth 10
-    $tmp=$script:StatePath+'.tmp'
-    [IO.File]::WriteAllText($tmp,$json,(New-Object Text.UTF8Encoding($false)))
-    Move-Item -LiteralPath $tmp -Destination $script:StatePath -Force
+    $snapshot=Join-Path (Split-Path -Parent $script:StatePath) ('run-state.snapshot-'+[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffffffZ')+'-'+[guid]::NewGuid().ToString('N')+'.json')
+    [IO.File]::WriteAllText($snapshot,$json,(New-Object Text.UTF8Encoding($false)))
+    if([IO.File]::ReadAllText($snapshot,[Text.Encoding]::UTF8) -cne $json){throw 'EXAM_SNAPSHOT_VERIFY_FAILED'}
+    $tmp=New-StreetAtomicSiblingPath -TargetPath $script:StatePath -Prefix '.sa-exam-' -Extension '.tmp'
+    [IO.File]::Copy($snapshot,$tmp,$false)
+    try{Replace-StreetFileAtomically -SourceTempPath $tmp -DestinationPath $script:StatePath -Attempts 8}
+    catch{Write-ExamLine ('PRIMARY_CHECKPOINT_UPDATE_FAILED: '+$_.Exception.Message+'; verified snapshot='+$snapshot) 'Yellow'}
 }
 
 function New-ExamRun {
@@ -117,8 +121,18 @@ function Open-ExamRunForResume {
     $latest=@(Get-ChildItem -LiteralPath $ExamRoot -Directory -Filter 'run-*' -ErrorAction SilentlyContinue|Sort-Object Name -Descending|Select-Object -First 1)
     if($latest.Count -eq 0){return $false}
     $path=Join-Path $latest[0].FullName 'run-state.json'
-    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return $false}
-    $loaded=[IO.File]::ReadAllText($path)|ConvertFrom-Json
+    $snapshots=@(Get-ChildItem -LiteralPath $latest[0].FullName -File -Filter 'run-state.snapshot-*.json' -ErrorAction SilentlyContinue|Sort-Object Name -Descending)
+    $candidatePaths=@($snapshots|ForEach-Object {$_.FullName})+@($path)
+    $loaded=$null
+    foreach($candidatePath in $candidatePaths){
+        try{
+            $item=[IO.File]::ReadAllText([string]$candidatePath,[Text.Encoding]::UTF8)|ConvertFrom-Json -ErrorAction Stop
+            if([string]$item.runId -ne $latest[0].Name.Substring(4)){continue}
+            $loaded=$item
+            break
+        }catch{continue}
+    }
+    if($null -eq $loaded){return $false}
     if([string]$loaded.status -ne 'RUNNING'){return $false}
     $script:RunRoot=$latest[0].FullName;$script:StatePath=$path;$script:State=$loaded
     $stageRows=New-Object 'System.Collections.Generic.List[object]'
@@ -376,11 +390,13 @@ function Invoke-ExamOllamaCheck {
 function Invoke-ExamSpeedCheck {
     $active=Get-ExamActiveModel
     $ctx=16384;if(-not[string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_HOST_CONTEXT_CAP)){$ctx=[int]$env:STREET_ADVISORY_HOST_CONTEXT_CAP}
-    $body=@{model=$active.Model;prompt='In three short sentences, explain what a retainer is in a law firm.';stream=$false;keep_alive='15m';options=@{num_predict=64;temperature=0;num_ctx=$ctx}}|ConvertTo-Json -Depth 5 -Compress
+    $request=@{model=$active.Model;prompt='In three short sentences, explain what a retainer is in a law firm.';stream=$false;keep_alive='15m';options=@{num_predict=64;temperature=0;num_ctx=$ctx}}
+    if([string]$active.Model -match '^(?i:street-t3|qwen3):'){$request.think=$false}
+    $body=$request|ConvertTo-Json -Depth 5 -Compress
     $r=Invoke-ExamHttp -Uri ($OllamaBase+'/api/generate') -Method POST -Body $body -TimeoutSeconds 900
     if($r.StatusCode -ne 200){return @{Status='FAIL';Detail=('generate HTTP '+$r.StatusCode+' '+$r.Body)}}
     $j=$r.Body|ConvertFrom-Json
-    if([string]::IsNullOrWhiteSpace([string]$j.response)){return @{Status='FAIL';Detail='model returned no text'}}
+    if([string]::IsNullOrWhiteSpace([string]$j.response)){return @{Status='FAIL';Detail=('model returned no text; thinkingChars='+([string]$j.thinking).Length+'; doneReason='+[string]$j.done_reason+'; evaluated='+[string]$j.eval_count+'; loadSeconds='+[Math]::Round([double]$j.load_duration/1e9,1))}}
     $tps=if([double]$j.eval_duration -gt 0){[Math]::Round([double]$j.eval_count/([double]$j.eval_duration/1e9),2)}else{0}
     $load=[Math]::Round([double]$j.load_duration/1e9,1)
     $status=if($active.MinTps -gt 0 -and $tps -gt 0 -and $tps -lt $active.MinTps){'WARN'}else{'PASS'}
@@ -422,7 +438,7 @@ function Invoke-ExamWebSearch {
     $searxLease=$null
     try{
         if((Get-Command Test-StreetSearXNGRuntimeAvailable -CommandType Function -ErrorAction SilentlyContinue) -and (Test-StreetSearXNGRuntimeAvailable)){
-            $searxLease=Start-StreetSearXNG -StartupTimeoutSeconds 60
+            $searxLease=Start-StreetSearXNG -StartupTimeoutSeconds 105
             $capture=Invoke-StreetSearXNGSearchCapture -Query $query -TimeoutSeconds 30 -MaximumResults 8
             if([bool]$capture.Success){
                 try{$payload=([string]$capture.Output)|ConvertFrom-Json -ErrorAction Stop}catch{$payload=$null}
@@ -463,9 +479,17 @@ function Invoke-ExamWebFetch {
     }catch{return @{Status='WARN';Detail=('page fetch failed (internet?): '+$_.Exception.Message)}}
 }
 
-function Invoke-ExamAgentTurn([string]$Agent){
+function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
     $marker='EXAM_'+$Agent.ToUpperInvariant()+'_OK'
     $prompt='Reply with exact ASCII text '+$marker+' only.'
+    if($Semantic){
+        $prompt=switch($Agent){
+            'street' {'You are the learner. A business-hours claim may be outdated. Explain two concrete source checks to verify it before storing it as knowledge. Answer in plain text without calling tools.'}
+            'louis' {'You are the judge. Claim: 2+2=5. Evidence: 2+2=4. Determine whether the claim is supported or contradicted and state why. Answer in plain text without calling tools.'}
+            'caine' {'You are the manager. Street wrote 2+2=5; Louis found that 2+2=4. Decide whether to accept or revise Street work and explain your next action. Answer in plain text without calling tools.'}
+            default {throw ('UNKNOWN_SEMANTIC_AGENT: '+$Agent)}
+        }
+    }
     $sessionBase='agent:'+$Agent+':exam-'+$Agent+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
     $url='http://127.0.0.1:'+$GatewayPort+'/v1/chat/completions'
     $last=''
@@ -491,6 +515,18 @@ function Invoke-ExamAgentTurn([string]$Agent){
             if([string]::IsNullOrWhiteSpace($reply)){$last='HTTP 200 but assistant content was empty';continue}
             $normalized=($reply -replace '\[\[?\s*/?\s*reply_to[^\]]*\]\]?','').Trim()
             $normalized=$normalized.Trim([char[]]@([char]96,[char]34,[char]39,[char]42)).TrimEnd([char[]]@([char]46,[char]33)).Trim()
+            if($Semantic){
+                $unhelpful=$normalized -match '(?i)tool (?:is |was )?unavailable|cannot (?:call|access|use) (?:the |a )?tool|sorry.{0,45}tool'
+                $meetsRole=switch($Agent){
+                    'street' {($normalized -match '(?i)source|verify|official|cross.check|confirm') -and ($normalized -match '(?i)date|current|independent|second|other|compare|contact|updated')}
+                    'louis' {($normalized -match '(?i)contradict|incorrect|false|unsupported|not supported|wrong|inaccurate') -and ($normalized -match '2\s*\+\s*2|\b4\b|four')}
+                    'caine' {($normalized -match '(?i)revise|reject|correct|fix|rework|do not accept') -and ($normalized -match '(?i)louis|judge|evidence|2\s*\+\s*2|\b4\b|four')}
+                    default {$false}
+                }
+                $preview=$normalized;if($preview.Length -gt 180){$preview=$preview.Substring(0,180)+'...'}
+                if($unhelpful -or -not $meetsRole){return @{Status='FAIL';Detail=($Agent+' semantic acceptance failed: unhelpful='+$unhelpful+' roleMatch='+$meetsRole+' | preview='+$preview)}}
+                return @{Status='PASS';Detail=($Agent+' role-specific response accepted through private Gateway (attempt '+$attempt+') | preview='+$preview)}
+            }
             if($normalized -ceq $marker){return @{Status='PASS';Detail=($Agent+' answered through private Gateway HTTP without device identity (attempt '+$attempt+'; exact marker matched)')}}
             # This overnight check is a transport/route liveness probe, not the semantic
             # role certification. A valid non-empty response proves the named Gateway
@@ -641,11 +677,26 @@ try{
     Invoke-ExamStage 'P2-07' 'Learner agent turn (street)' {Invoke-ExamAgentTurn 'street'}
     Invoke-ExamStage 'P2-08' 'Judge agent turn (louis)' {Invoke-ExamAgentTurn 'louis'}
     Invoke-ExamStage 'P2-09' 'Manager agent turn (caine)' {Invoke-ExamAgentTurn 'caine'}
+    if([string]$env:STREET_ADVISORY_OVERNIGHT_ACCEPTANCE -eq '1'){
+        Invoke-ExamStage 'P2-07S' 'Learner semantic acceptance' {Invoke-ExamAgentTurn 'street' -Semantic}
+        Invoke-ExamStage 'P2-08S' 'Judge semantic acceptance' {Invoke-ExamAgentTurn 'louis' -Semantic}
+        Invoke-ExamStage 'P2-09S' 'Manager semantic acceptance' {Invoke-ExamAgentTurn 'caine' -Semantic}
+    }
     Invoke-ExamStage 'P2-10' 'Knowledge sync preview' {Invoke-ExamSyncPreview}
     # Phase 3 - real end-to-end learning
     Invoke-ExamStage 'P3-01' 'Full learning cycle' {Invoke-ExamLearningCycle 'first'}
     Invoke-ExamStage 'P3-02' 'JSON health after learning' {Invoke-ExamJsonHealth '-after-learning'}
     Invoke-ExamStage 'P3-03' 'Knowledge capsules after learning' {Invoke-ExamCapsuleCheck}
+    if([string]$env:STREET_ADVISORY_OVERNIGHT_ACCEPTANCE -eq '1'){
+        Invoke-ExamStage 'P3-04' 'Real Louis and Caine deep calibration' {
+            $scriptPath=Join-Path $PackRoot 'tools\RUN-STREET-CALIBRATION-ACCEPTANCE.ps1'
+            $r=Invoke-ExamPowerShellFile -Script $scriptPath -Arguments @('-TimeoutSeconds','1800') -TimeoutSeconds 3800 -LogName 'calibration-live'
+            if($r.TimedOut){return @{Status='FAIL';Detail='live judge-manager calibration exceeded 63 minutes';Log=$r.Log}}
+            if($r.ExitCode -eq 4){return @{Status='SKIP';Detail='no eligible knowledge to audit';Log=$r.Log}}
+            if($r.ExitCode -eq 0 -and $r.Output -match 'CALIBRATION_ACCEPTANCE: PASS'){return @{Status='PASS';Detail='Louis and Caine completed real evidence-based calibration';Log=$r.Log}}
+            return @{Status='FAIL';Detail=('live calibration failed: '+$r.Tail);Log=$r.Log}
+        }
+    }
     # Phase 4 - soak until the end time (keeps 20 minutes for the final checks)
     $cycle=0
     foreach($row in @($script:State.stages)){if([string]$row.id -match '^S(\d+)-'){$cycle=[Math]::Max($cycle,[int]$Matches[1])}}

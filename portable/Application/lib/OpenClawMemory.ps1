@@ -37,29 +37,78 @@ function Invoke-StreetOpenClawCapture {
     $temp=Join-Path ([System.IO.Path]::GetTempPath()) ('SA-OC-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
     if(Get-Command Assert-StreetPortablePathLength -CommandType Function -ErrorAction SilentlyContinue){[void](Assert-StreetPortablePathLength -Path (Join-Path $temp 'result.json') -Description 'bounded OpenClaw temp artifact')}
     New-Item -ItemType Directory -Path $temp -Force|Out-Null
-    $argsPath=Join-Path $temp 'args.json';$resultPath=Join-Path $temp 'result.json';$runnerPath=Join-Path $temp 'runner.ps1'
+    $argsPath=Join-Path $temp 'args.json';$resultPath=Join-Path $temp 'result.json';$runnerPath=Join-Path $temp 'runner.ps1';$gatePath=Join-Path $temp 'start-gate.flag'
     $argsText=((@($Arguments)|ConvertTo-Json -Depth 4)+[Environment]::NewLine)
     if(([System.Text.Encoding]::UTF8.GetByteCount($argsText)) -gt 1048576){throw 'OpenClaw fallback argument payload exceeds 1 MiB.'}
     [System.IO.File]::WriteAllText($argsPath,$argsText,(New-Object System.Text.UTF8Encoding($false)))
     $runner=@'
-param([string]$ArgsPath,[string]$ResultPath,[string]$OpenClawPath)
+param([string]$ArgsPath,[string]$ResultPath,[string]$OpenClawPath,[string]$GatePath)
 $ErrorActionPreference='Continue'
 try{$utf8Console=New-Object System.Text.UTF8Encoding($false);[Console]::InputEncoding=$utf8Console;[Console]::OutputEncoding=$utf8Console;$global:OutputEncoding=$utf8Console}catch{};$out=@();$ec=125
-try{$a=Get-Content -LiteralPath $ArgsPath -Raw -Encoding UTF8|ConvertFrom-Json;$out=@(& $OpenClawPath @($a|ForEach-Object{[string]$_}) 2>&1|ForEach-Object{[string]$_});$ec=if($null -eq $LASTEXITCODE){0}else{[int]$LASTEXITCODE}}catch{$out+=([string]$_.Exception.Message);$ec=125}
+try{
+    # Portable USB/Tiny11 process startup may exceed 15 seconds before the
+    # parent can assign this runner to a dedicated Job Object. Remain gated.
+    $gateDeadline=[DateTime]::UtcNow.AddSeconds(90)
+    while(-not(Test-Path -LiteralPath $GatePath -PathType Leaf)){
+        if([DateTime]::UtcNow -ge $gateDeadline){throw 'OPENCLAW_FALLBACK_START_GATE_NOT_RELEASED'}
+        Start-Sleep -Milliseconds 25
+    }
+    $a=Get-Content -LiteralPath $ArgsPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $commandArguments=@($a|ForEach-Object{[string]$_})
+    # Keep OpenClaw's packaged module cache from stalling bounded USB-backed CLI calls.
+    $env:NODE_DISABLE_COMPILE_CACHE='1'
+    $out=@(& $OpenClawPath @commandArguments 2>&1|ForEach-Object{[string]$_})
+    $ec=if($null -eq $LASTEXITCODE){0}else{[int]$LASTEXITCODE}
+}catch{$out+=([string]$_.Exception.Message);$ec=125}
 $r=[pscustomobject]@{exitCode=$ec;output=(($out -join [Environment]::NewLine).Trim())};[System.IO.File]::WriteAllText($ResultPath,(($r|ConvertTo-Json -Depth 4)+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)));exit $ec
 '@
     [System.IO.File]::WriteAllText($runnerPath,$runner,(New-Object System.Text.UTF8Encoding($false)))
     $proc=$null
+    $dedicatedJob=[IntPtr]::Zero
+    $procStartUtc=''
     try{
-        $proc=Start-StreetPowerShellFile -ScriptPath $runnerPath -Arguments @('-ArgsPath',$argsPath,'-ResultPath',$resultPath,'-OpenClawPath',$openClawPath) -WorkingDirectory ([System.IO.Path]::GetTempPath()) -Hidden
-        if(-not $proc.WaitForExit($TimeoutSeconds*1000)){try{Stop-Process -Id ([int]$proc.Id) -Force -ErrorAction SilentlyContinue}catch{};return [pscustomobject]@{Success=$false;ExitCode=124;Output=('OpenClaw command exceeded '+[string]$TimeoutSeconds+' seconds.');TimedOut=$true;Cancelled=$false;ForcedCleanup=$true}}
+        # The child starts behind a file gate and cannot invoke OpenClaw until
+        # the entire process tree belongs to its own kill-on-close Windows job.
+        $proc=Start-StreetPowerShellFile -ScriptPath $runnerPath -Arguments @('-ArgsPath',$argsPath,'-ResultPath',$resultPath,'-OpenClawPath',$openClawPath,'-GatePath',$gatePath) -WorkingDirectory ([System.IO.Path]::GetTempPath()) -Hidden -NoParentContainment
+        $procStartUtc=$proc.StartTime.ToUniversalTime().ToString('o')
+        if(Test-StreetHostWindows){
+            $dedicatedJob=New-StreetDedicatedKillJob
+            if($dedicatedJob -eq [IntPtr]::Zero -or -not(Add-StreetProcessToDedicatedKillJob -JobHandle $dedicatedJob -Process $proc)){
+                throw 'OPENCLAW_FALLBACK_CONTAINMENT_REQUIRED: cannot safely start without a dedicated kill-on-close Job Object.'
+            }
+        }
+        [System.IO.File]::WriteAllText($gatePath,'ready',(New-Object System.Text.UTF8Encoding($false)))
+        if(-not $proc.WaitForExit($TimeoutSeconds*1000)){
+            if(Test-StreetHostWindows){
+                if(-not(Close-StreetDedicatedKillJob -JobHandle $dedicatedJob)){throw 'OPENCLAW_FALLBACK_CLEANUP_FAILED: Job Object close failed.'}
+                $dedicatedJob=[IntPtr]::Zero
+            }else{
+                $stopped=Stop-StreetOwnedProcessTree -ProcessId ([int]$proc.Id) -ProcessStartUtc $procStartUtc
+                if(-not [bool]$stopped.Stopped){throw ('OPENCLAW_FALLBACK_CLEANUP_FAILED: '+[string]$stopped.Detail)}
+            }
+            return [pscustomobject]@{Success=$false;ExitCode=124;Output=('OpenClaw command exceeded '+[string]$TimeoutSeconds+' seconds.');TimedOut=$true;Cancelled=$false;ForcedCleanup=$true}
+        }
         if(-not(Test-Path -LiteralPath $resultPath -PathType Leaf)){return [pscustomobject]@{Success=$false;ExitCode=125;Output='OpenClaw command exited without a result file.';TimedOut=$false;Cancelled=$false;ForcedCleanup=$false}}
         # Safeguard: bound the fallback result before allocation/parsing.
         $r=Read-StreetJsonBounded -Path $resultPath -MaximumBytes 67108864 -Description 'OpenClaw fallback result'
         return [pscustomobject]@{Success=([int]$r.exitCode -eq 0);ExitCode=[int]$r.exitCode;Output=[string]$r.output;TimedOut=$false;Cancelled=$false;ForcedCleanup=$false}
     }finally{
-        if($null -ne $proc){try{$proc.Dispose()}catch{}}
+        # Close the dedicated job on success too: a CLI that forks a detached
+        # child must not leave it running after the fallback command returns.
+        $jobCloseFailed=$false
+        if($dedicatedJob -ne [IntPtr]::Zero){$jobCloseFailed=(-not(Close-StreetDedicatedKillJob -JobHandle $dedicatedJob))}
+        if($null -ne $proc){
+            try{
+                if(-not $proc.HasExited){
+                    if($jobCloseFailed -and (Test-Path -LiteralPath $gatePath -PathType Leaf)){
+                        [void](Stop-StreetOwnedProcessTree -ProcessId ([int]$proc.Id) -ProcessStartUtc $procStartUtc)
+                    }else{$proc.Kill()}
+                    [void]$proc.WaitForExit(2000)
+                }
+            }finally{$proc.Dispose()}
+        }
         if(Test-Path -LiteralPath $temp -PathType Container){Remove-StreetOpenClawOwnedTempTree -Path $temp}
+        if($jobCloseFailed){throw 'OPENCLAW_FALLBACK_CLEANUP_FAILED: dedicated Job Object could not be closed.'}
     }
 }
 
