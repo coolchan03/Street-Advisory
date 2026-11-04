@@ -208,6 +208,18 @@ function ConvertFrom-StreetDirectOllamaControllerCapture {
     return [pscustomobject]@{Parsed=[bool]$Capture.Success;Status=$status;TimedOut=$timedOut;ModelOk=$modelOk;AssistantText=$content;AssistantSource='direct-ollama';PayloadCount=$payloadCount;OutputTruncated=$truncated;StopReason=$stopReason;OutputTokens=$outputTokens;SilentReply=$silent;ToolSummaryAvailable=$true;ToolCalls=0;ToolsUsed=@();PromptMetrics=$metrics;Summary=$summary;Error=$(if([bool]$Capture.Success){''}else{[string]$Capture.Output});ParserError=''}
 }
 
+# An HTTP 500 from the owned Ollama runner can mean its inference buffers
+# could not be allocated. A retry may use less KV context ONLY if the entire
+# prompt, output budget and safety reserve still fit; never truncate evidence.
+function Get-StreetSafeOllamaHttp500RecoveryContext {
+    param([int]$CurrentContextTokens,[int]$EstimatedRequiredTokens)
+    if($CurrentContextTokens -le 12288){return $CurrentContextTokens}
+    $reduced=[int]([Math]::Floor(($CurrentContextTokens*0.75)/512)*512)
+    $reduced=[Math]::Max(8192,$reduced)
+    if($EstimatedRequiredTokens -le ($reduced-512)){return $reduced}
+    return $CurrentContextTokens
+}
+
 function Invoke-StreetAdvisoryAgentTurn {
     param(
         [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$AgentId,
@@ -288,6 +300,7 @@ function Invoke-StreetAdvisoryAgentTurn {
         $emptyRoutingFreshRunnerEnabled=([string]$routingRecoveryRole -eq 'caine' -and $routingOnlySession)
         $activeMaxOutputTokens=$maxOutputTokens;$emptyRoutingRetryOutputTokens=1024
         $activePrompt=$basePrompt;$last=$null;$routingVisibilityRetryInFlight=$false
+        $http500RecoveryContextCap=0
 
         while($true){
             $session=''
@@ -296,6 +309,11 @@ function Invoke-StreetAdvisoryAgentTurn {
                 $diagnosticPrompt='SYSTEM PROMPT:'+[Environment]::NewLine+$directSystem+[Environment]::NewLine+[Environment]::NewLine+'CURRENT TASK:'+[Environment]::NewLine+$activePrompt
                 [System.IO.File]::WriteAllText($promptPath,$diagnosticPrompt,(New-Object System.Text.UTF8Encoding($false)))
                 $contextPlan=Get-StreetAdaptiveContextPlan -AgentId $AgentId -SessionLabel $SessionLabel -SystemPrompt $directSystem -UserPrompt $activePrompt -MaxOutputTokens $activeMaxOutputTokens -ReleaseProfile $releaseProfile -ContextHint $ContextHint
+                if($http500RecoveryContextCap -gt 0 -and [int]$contextPlan.EstimatedRequiredTokens -le ($http500RecoveryContextCap-512) -and [int]$contextPlan.ContextTokens -gt $http500RecoveryContextCap){
+                    $contextPlan.ContextTokens=[int]$http500RecoveryContextCap
+                    $contextPlan.Tier='HTTP500-BOUNDED-RECOVERY'
+                    $contextPlan.Reason=([string]$contextPlan.Reason+',SAFE_HTTP500_INFERENCE_MEMORY_RECOVERY')
+                }
                 $resourceAdmission=$null
                 if(Get-Command Wait-StreetModelResourceAdmission -CommandType Function -ErrorAction SilentlyContinue){
                     $resourceAdmission=Wait-StreetModelResourceAdmission
@@ -406,12 +424,18 @@ function Invoke-StreetAdvisoryAgentTurn {
 
             if($controllerDirect -and ([bool]$capture.WatchdogAborted -or $transportFailure) -and $infrastructureRetriesRemaining -gt 0 -and (([bool]$capture.WatchdogAborted -and $watchdogRetriesRemaining -gt 0) -or ($transportFailure -and -not [bool]$capture.WatchdogAborted -and $transportRetriesRemaining -gt 0))){
                 if(-not(Get-Command Repair-StreetOllamaAfterOwnedTurnFailure -CommandType Function -ErrorAction SilentlyContinue)){throw 'DIRECT_RECOVERY_UNAVAILABLE: The owned direct request ended, but fresh-runner recovery is unavailable.'}
+                $http500Detected=($transportFailure -and ([string]$parsed.Summary -match '(?i)(?:HTTP\s*500|Internal Server Error|Ollama HTTP 500)'))
+                if($http500Detected -and $SessionLabel -match '(?i)^web-research'){
+                    $safeContext=Get-StreetSafeOllamaHttp500RecoveryContext -CurrentContextTokens ([int]$contextPlan.ContextTokens) -EstimatedRequiredTokens ([int]$contextPlan.EstimatedRequiredTokens)
+                    $http500RecoveryContextCap=[int]$safeContext
+                    Write-Host ('[OLLAMA 500 RECOVERY] Model inference rejected this owned web turn. Original prompt/evidence preserved. Requested context='+[string]$contextPlan.ContextTokens+'; bounded retry context='+[string]$safeContext+'; estimated packet+reserve='+[string]$contextPlan.EstimatedRequiredTokens+'.') -ForegroundColor Yellow
+                }
                 $fresh=Repair-StreetOllamaAfterOwnedTurnFailure -Model $runtimeModel -WaitSeconds $modelResetWait
                 if(-not [bool]$fresh.Success){throw ('DIRECT_RECOVERY_FAILED: Fresh-runner recovery could not prove a clean/safe Ollama state. '+[string]$fresh.Detail)}
                 if([bool]$capture.WatchdogAborted){$watchdogRetriesRemaining--}else{$transportRetriesRemaining--};$infrastructureRetriesRemaining--
                 $diagnostic=if($null -ne $capture.PSObject.Properties['DiagnosticPath']){[string]$capture.DiagnosticPath}else{''}
                 Write-Host ('[DIRECT RETRY] '+$AgentId+' owned HTTP turn ended without a usable result. The request was aborted locally and the same selected-context model was reset before retrying the ORIGINAL task once. '+[string]$fresh.Detail+$(if([string]::IsNullOrWhiteSpace($diagnostic)){''}else{' Diagnostic: '+$diagnostic})) -ForegroundColor Yellow
-                $activePrompt=$basePrompt;Start-Sleep -Seconds 2;continue
+                $activePrompt=$basePrompt;Start-Sleep -Seconds $(if($http500Detected){10}else{2});continue
             }
 
             if(-not $controllerDirect -and [bool]$capture.WatchdogAborted -and $watchdogRetriesRemaining -gt 0 -and $infrastructureRetriesRemaining -gt 0){

@@ -8,6 +8,13 @@ param(
 $ErrorActionPreference='Stop'
 $PackRoot=$PSScriptRoot
 $PortableStartupSession=(-not [string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_PORTABLE_SESSION))
+# A bounded P-drive breadcrumb distinguishes slow startup from a silent dashboard stall.
+$script:DashboardStartupProgressPath=if($PortableStartupSession){Join-Path (Split-Path -Parent $PSScriptRoot) 'StreetAdvisoryData\runtime\dashboard-startup.progress.txt'}else{''}
+function Write-StreetDashboardStartupPhase([string]$Phase){
+    if([string]::IsNullOrWhiteSpace($script:DashboardStartupProgressPath)){return}
+    try{[IO.File]::AppendAllText($script:DashboardStartupProgressPath,((Get-Date).ToString('o')+' '+$Phase+[Environment]::NewLine),(New-Object Text.UTF8Encoding($false)))}catch{}
+}
+Write-StreetDashboardStartupPhase 'dashboard-script-entered'
 # A prior dashboard's quit request must not terminate a new portable first-menu proof.
 # Fresh quit requests still apply and cannot be silently certified as successful startup.
 $DashboardQuitFreshnessUtc=if($PortableStartupSession){[DateTime]::UtcNow}else{[DateTime]::MinValue}
@@ -16,7 +23,9 @@ if($PortableStartupSession){Write-Host 'Portable dashboard startup: loading dash
 $sourceValidationPath=Join-Path $PackRoot 'lib\SourceValidation.ps1'
 if(-not(Test-Path -LiteralPath $sourceValidationPath -PathType Leaf)){throw 'Dashboard source gate missing: lib\SourceValidation.ps1'}
 . $sourceValidationPath
+Write-StreetDashboardStartupPhase 'source-validation-start'
 [void](Assert-StreetPowerShellSourceTree -Root $PackRoot)
+Write-StreetDashboardStartupPhase 'source-validation-complete'
 foreach($relative in @('lib\ReleaseProfile.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\PortableSession.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\KnowledgeTransfer.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\OperatorWorkload.ps1','lib\ReviewCalibration.ps1','lib\WebSourceHistory.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1','lib\OpenClawConfigMutation.ps1','lib\LearnerMigration.ps1','lib\TerminalReportViewer.ps1','lib\ReportStatus.ps1')){
     $path=Join-Path $PackRoot $relative
     if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Dashboard component missing: '+$relative)}
@@ -27,6 +36,7 @@ if(-not(Get-Command Get-StreetAdvisoryAgentEfficiencyProfile -CommandType Functi
 if(-not(Get-Command Show-StreetTerminalReport -CommandType Function -ErrorAction SilentlyContinue)){throw 'Dashboard dependency contract failed: terminal report viewer is unavailable.'}
 if(-not(Get-Command Invoke-StreetPortableGatewayHttpProbe -CommandType Function -ErrorAction SilentlyContinue)){throw 'Dashboard dependency contract failed: lib\PortableSession.ps1 did not define Invoke-StreetPortableGatewayHttpProbe.'}
 foreach($requiredControllerFunction in @('Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetWebEvidenceLedger','New-StreetPdfEvidenceLedger','Test-StreetEvidenceContradictions','Test-StreetValidationErrorsAdditiveOnly')){if(-not(Get-Command $requiredControllerFunction -CommandType Function -ErrorAction SilentlyContinue)){throw ('Dashboard dependency contract failed: required current-release controller function is unavailable: '+$requiredControllerFunction)}}
+Write-StreetDashboardStartupPhase 'components-loaded'
 $ModelConfigPath=Initialize-StreetAdvisoryModelConfig
 $ActiveModelProfile=Get-StreetAdvisoryActiveModelProfile -ConfigPath $ModelConfigPath
 $ReleaseProfile=Get-StreetAdvisoryReleaseProfile
@@ -967,6 +977,7 @@ function Show-LearningStatus {
     $legacy=Get-KnowledgeArchiveStatus
     Write-Host ('Sections completed  : '+[string]$state.documentSectionCount)
     Write-Host ('Managed web cycles  : '+[string]$state.webCycleCount)
+    Write-Host ('Provisional research: '+[string]$state.provisionalWebCount+' NEEDS FURTHER REVIEW (single-source, not accepted knowledge)') -ForegroundColor Yellow
     if($null -ne $workload){Write-Host ('Street-only web reports: '+[string]$workload.SoloWebProduced);Write-Host ('Total web reports    : '+[string]$workload.TotalWebProduced)}
     Write-Host ('Judge managed reviews: '+[string]$managedLouis+' (section/web acceptance reviews)')
     Write-Host ('Manager managed reviews: '+[string]$state.managerReviewCount)
@@ -1090,15 +1101,24 @@ function Show-Menu {
     Write-Host ('='*75)
 }
 
+Write-StreetDashboardStartupPhase 'startup-initialization-complete'
 if($PortableStartupSession){Write-Host 'Portable dashboard startup: initialization complete; rendering dashboard.' -ForegroundColor Green}
 $PortableFirstMenuReadyPending=$PortableStartupSession
+$script:DashboardOvernightAutorunActive=$false
+$script:DashboardSupervisedAutorunActive=$false
+function Test-StreetDashboardShouldExitAfterExam {
+    param([string]$Choice,[bool]$WasAutorun)
+    return ($WasAutorun -and [string]$Choice -eq 'OX')
+}
 while($true){
     if(Test-StreetDashboardQuitRequested -NotBeforeUtc $DashboardQuitFreshnessUtc){
         if($PortableFirstMenuReadyPending){throw 'DASHBOARD_FIRST_MENU_QUIT_BEFORE_READY: a current or malformed dashboard quit request prevented the portable first-menu handshake.'}
         Clear-StreetDashboardQuitRequest;break
     }
+    if($PortableFirstMenuReadyPending){Write-StreetDashboardStartupPhase 'first-menu-render-start'}
     Show-Menu
     if($PortableFirstMenuReadyPending){
+        Write-StreetDashboardStartupPhase 'first-menu-render-complete'
         $readyFile=[string]$env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_FILE
         $readyNonce=[string]$env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_NONCE
         if([string]::IsNullOrWhiteSpace($readyFile)){throw 'Portable dashboard ready-file handoff path is missing.'}
@@ -1119,7 +1139,8 @@ while($true){
     }
     # F137: RUN-STREET-OVERNIGHT-EXAM.bat starts Street with this one-shot request.
     $autorunChoice=([string]$env:STREET_ADVISORY_AUTORUN).Trim().ToUpperInvariant()
-    if($autorunChoice -eq 'OVERNIGHT_EXAM'){Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue;Write-Host 'Starting the overnight exam automatically (requested by RUN-STREET-OVERNIGHT-EXAM.bat)...' -ForegroundColor Cyan;$choice='OX'}
+    if($autorunChoice -eq 'OVERNIGHT_EXAM'){$script:DashboardOvernightAutorunActive=$true;Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue;Write-Host 'Starting the overnight exam automatically (requested by RUN-STREET-OVERNIGHT-EXAM.bat)...' -ForegroundColor Cyan;$choice='OX'}
+    elseif($autorunChoice -eq 'SUPERVISED_LEARNING'){$script:DashboardSupervisedAutorunActive=$true;Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue;Write-Host 'Starting the managed Street / Louis / Caine learning loop...' -ForegroundColor Cyan;$choice='SV'}
     else{$choice=(Read-Host 'Choice').Trim().ToUpperInvariant()};$choiceControlBaselineId=if(Get-Command Get-StreetGlobalStopRequestId -CommandType Function -ErrorAction SilentlyContinue){Get-StreetGlobalStopRequestId}else{''};$choiceStartedUtc=[DateTime]::UtcNow;if(-not[string]::IsNullOrWhiteSpace($choice) -and $choice -ne 'Q'){[void](Start-StreetOperatorLogSession -Workflow ('Dashboard option '+$choice));[void](Write-StreetOperatorLog -Component 'DASHBOARD' -Status 'INFO' -Text ('Starting option '+$choice+'.'))}
     try{
         switch($choice){
@@ -1128,7 +1149,7 @@ while($true){
             '3'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-KNOWLEDGE-MAINTENANCE.ps1' -Arguments @('-Mode','Combined','-Compact','-NoPause'))}
             '4'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-REGULAR-CYCLE.ps1' -Arguments @('-Compact','-NoPause'))}
             '5'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-UNATTENDED.ps1' -Arguments @('-Mode','ManagedAll','-Compact','-NoPause'))}
-            'SV'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-SUPERVISED.ps1' -Arguments @('-Mode','ManagedAll','-Compact','-NoPause') -AllowNonZeroExit)}
+            'SV'{Assert-StreetExpectedModelRoute;$supervisedArgs=if($script:DashboardSupervisedAutorunActive){@('-Mode','ManagedAll','-NoPause')}else{@('-Mode','ManagedAll','-Compact','-NoPause')};[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-SUPERVISED.ps1' -Arguments $supervisedArgs -AllowNonZeroExit)}
             '6'{Assert-StreetExpectedModelRoute;[void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-UNATTENDED.ps1' -Arguments @('-Mode','ManagedAll','-Once','-Compact','-NoPause'))}
             '7'{[void](Invoke-LocalPowerShellFile -ScriptName 'PREPARE-STREET-TEXTBOOKS.ps1' -Arguments @('-NoPause'))}
             'SC'{Assert-StreetExpectedModelRoute;$schoolResult=Invoke-StreetSchoolPracticeCycle -PackRoot $PackRoot -StreetAgentId $StreetAgentId -LouisAgentId $LouisAgentId -ManagerAgentId $ManagerAgentId -TimeoutSeconds ([int]$ReleaseProfile.AgentTimeoutSeconds);Write-Host ($LearnerDisplayName+' School complete: grades='+(@($schoolResult.Grades)-join ', ')+' | tags='+$(if(@($schoolResult.ErrorTags).Count -gt 0){@($schoolResult.ErrorTags)-join ', '}else{'none'})+' | '+[string]$schoolResult.RunPath) -ForegroundColor Green}
@@ -1282,6 +1303,10 @@ while($true){
         elseif($controlAction -notin @('DASHBOARD','PAUSE')){$failureText=('Operation failed: '+$_.Exception.Message);Write-Host $failureText -ForegroundColor Red;Show-StreetDashboardPrimaryLog -Reason $failureText;continue}
     }
     if($choice -eq 'Q' -or (Test-StreetDashboardQuitRequested)){Clear-StreetDashboardQuitRequest;break}
+    # RUN-STREET-OVERNIGHT-EXAM.bat has no interactive stdin after OX returns.
+    # Exit cleanly instead of looping into Read-Host and dereferencing null.
+    if(Test-StreetDashboardShouldExitAfterExam -Choice $choice -WasAutorun $script:DashboardOvernightAutorunActive){Write-Host 'DASHBOARD_AUTORUN_EXAM_CLEAN_RETURN' -ForegroundColor Green;break}
+    if($script:DashboardSupervisedAutorunActive -and $choice -eq 'SV'){Write-Host 'DASHBOARD_SUPERVISED_LOOP_CLEAN_RETURN' -ForegroundColor Green;break}
     $returnRequest=Get-StreetGlobalStopRequestSince -StartedAtUtc $choiceStartedUtc -IgnoreRequestId $choiceControlBaselineId
     if($null -ne $returnRequest -and [string]$returnRequest.action -eq 'DASHBOARD'){continue}
     Write-Host '';[void](Read-Host 'Press Enter to return to the dashboard')

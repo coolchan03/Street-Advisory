@@ -352,7 +352,7 @@ if(-not $Check){
     $busy=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue|Where-Object{
         $cmd=[string]$_.CommandLine
         ($cmd -match '(?i)GET-STREET-MODEL-TIERS') -or ([string]$_.Name -ieq 'ollama.exe' -and $cmd -match '(?i)\bpull\b') -or
-        (($cmd.IndexOf($Root,[StringComparison]::OrdinalIgnoreCase) -ge 0) -and ($cmd -match '(?i)Dashboard\.ps1|START-STREET-PORTABLE\.ps1'))
+        (($cmd.IndexOf($Root,[StringComparison]::OrdinalIgnoreCase) -ge 0) -and ($cmd -match '(?i)(?:Street-Advisory-Dashboard|START-STREET-PORTABLE)\.ps1(?:[\"''\s]|$)'))
     })
     if($busy.Count -gt 0 -and -not $env:STREET_ADVISORY_SEAL_FROM_TIERS){
         Write-Host 'Street or a model download is still running from this drive. Close it (or use SEAL-STREET-DRIVE.bat, which stops Street first) and run this again.' -ForegroundColor Yellow

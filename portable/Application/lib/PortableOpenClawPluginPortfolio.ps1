@@ -91,11 +91,16 @@ function Get-StreetPortableWebProviderPortfolio {
     if((Get-Command Test-StreetSearXNGRuntimeAvailable -CommandType Function -ErrorAction SilentlyContinue) -and (Test-StreetSearXNGRuntimeAvailable)){
         $providers.Add([pscustomobject][ordered]@{Id='searxng-local';Slug='searxng';Source='native-local';RequiresCredential=$false})
     }
-    if(Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'parallel'){
-        $providers.Add([pscustomobject][ordered]@{Id='parallel-free';Slug='parallel';Source='plugin';RequiresCredential=$false})
+    # Pinned OpenClaw CLI can hang during plugin initialization on USB. The
+    # native key-free transport uses the SAME public Parallel MCP and DuckDuckGo
+    # HTML endpoints with bounded timeouts; no credentials or silent bypasses.
+    # It is selected only when the actual transport implementation is loaded.
+    $nativeKeyFree=[bool](Get-Command Invoke-StreetKeyFreeSearchCapture -CommandType Function -ErrorAction SilentlyContinue)
+    if($nativeKeyFree -or (Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'parallel')){
+        $providers.Add([pscustomobject][ordered]@{Id='parallel-free';Slug='parallel-free';Source=$(if($nativeKeyFree){'native-keyfree'}else{'plugin'});RequiresCredential=$false})
     }
-    if(Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'duckduckgo'){
-        $providers.Add([pscustomobject][ordered]@{Id='duckduckgo';Slug='ddg';Source='plugin';RequiresCredential=$false})
+    if($nativeKeyFree -or (Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'duckduckgo')){
+        $providers.Add([pscustomobject][ordered]@{Id='duckduckgo';Slug='duckduckgo';Source=$(if($nativeKeyFree){'native-keyfree'}else{'plugin'});RequiresCredential=$false})
     }
     if((Test-StreetPortableOpenClawPluginReady -Status $status -PluginId 'exa') -and (Test-StreetPortableOpenClawConfiguredCredential -PluginId 'exa' -Status $status)){
         $providers.Add([pscustomobject][ordered]@{Id='exa';Slug='exa';Source='plugin';RequiresCredential=$true})

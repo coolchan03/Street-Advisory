@@ -18,7 +18,8 @@ try {
     $stateRoot=Join-Path $PortableRoot 'StreetAdvisoryData'
     $ids=@(Get-StreetPortableWebProviderPortfolio -StateRoot $stateRoot|ForEach-Object{[string]$_.Id})
     $expected=@('searxng-local','parallel-free','duckduckgo','exa','brave','tavily')
-    if(($ids -join '|') -ne ($expected -join '|')){throw ('Provider order mismatch: '+($ids -join ','))}
+    $expectedEnabled=@($expected|Where-Object{$_ -in $ids})
+    if(@($ids).Count -lt 1 -or $ids[0] -cne 'searxng-local' -or ($ids -join '|') -ne ($expectedEnabled -join '|')){throw ('Enabled provider order mismatch: '+($ids -join ','))}
     Write-Host ('[PASS] Provider order: '+($ids -join ' > '))
     $webSource=[IO.File]::ReadAllText((Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1'),[Text.Encoding]::UTF8)
     if(-not $webSource.Contains('if($completedSearchQueries -lt 3 -or $freshForReserve -ge $minimumEvidenceSources)')){throw 'Credentialed providers are no longer held behind the free-provider rescue gate.'}

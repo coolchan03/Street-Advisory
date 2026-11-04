@@ -121,7 +121,7 @@ function Get-StreetPortableOwnedEphemeralOpenClawSessionRoots {
 }
 
 function Remove-StreetPortableAbandonedEphemeralOpenClawSessions {
-    param([Parameter(Mandatory=$true)]$Manifest)
+    param([Parameter(Mandatory=$true)]$Manifest,[switch]$DeferDeletion)
     [void](Initialize-StreetPortableShortHostRoot)
     $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
     $removed=0;$active=0;$preserved=0
@@ -143,9 +143,71 @@ function Remove-StreetPortableAbandonedEphemeralOpenClawSessions {
         if(-not[int]::TryParse([string]$owner.ownerPid,[ref]$pidValue) -or -not[int64]::TryParse([string]$owner.ownerStartTicks,[ref]$ticks)){$preserved++;continue}
         $snap=Get-StreetProcessIdentitySnapshot -ProcessId $pidValue
         if([bool]$snap.Alive -and [int64]$snap.StartTicks -eq $ticks){$active++;continue}
+        # Startup is latency-critical. On slow portable flash drives an old
+        # OpenClaw session can contain tens of thousands of disposable files:
+        # recursively deleting it before launch previously stalled learning for
+        # over 45 minutes. Preserve proven stale sessions for separate,
+        # explicitly requested offline maintenance; never treat them as active.
+        if($DeferDeletion){$preserved++;continue}
         [void](Remove-StreetPortableEphemeralOpenClawTree -LocalRoot $candidate);$removed++
     }
     return [pscustomobject]@{Removed=$removed;Active=$active;Preserved=$preserved;SessionBase=$sessionBase}
+}
+
+# OpenClaw publishes missing workspace bootstrap files via fs.linkSync. exFAT
+# cannot support hard links, and upstream fails before routing any agent reply.
+# Provision upstream's public templates into the NEW disposable session before
+# the Gateway exists; never modify persisted role/workspace authoring.
+function Initialize-StreetPortableDisposableBootstrapTemplates {
+    param(
+        [Parameter(Mandatory=$true)][string]$PortableRoot,
+        [Parameter(Mandatory=$true)][string]$DisposableStateRoot
+    )
+    $portable=[IO.Path]::GetFullPath($PortableRoot)
+    $state=[IO.Path]::GetFullPath($DisposableStateRoot)
+    [void](Assert-StreetPathWithinRoot -Root $portable -Path $state -Description 'P-only disposable bootstrap target')
+    [void](Assert-StreetNoReparsePointAncestors -Path $state -Description 'P-only disposable bootstrap target')
+    $templateRoot=Join-Path $portable 'Runtime\OpenClaw\node_modules\openclaw\docs\reference\templates'
+    [void](Assert-StreetPathWithinRoot -Root $portable -Path $templateRoot -Description 'OpenClaw published workspace templates')
+    [void](Assert-StreetNoReparsePointAncestors -Path $templateRoot -Description 'OpenClaw published workspace templates')
+    $generated=0
+    foreach($workspace in @('workspace','workspace-street','workspace-louis','workspace-caine')){
+        $destination=Join-Path $state $workspace
+        if(-not(Test-Path -LiteralPath $destination -PathType Container)){throw ('BOOTSTRAP_WORKSPACE_NOT_SEEDED: '+$workspace)}
+        [void](Assert-StreetNoReparsePointAncestors -Path $destination -Description ('disposable workspace '+$workspace))
+        foreach($filename in @('SOUL.md','USER.md')){
+            $target=Join-Path $destination $filename
+            if(Test-Path -LiteralPath $target){
+                $existing=Get-Item -LiteralPath $target -Force -ErrorAction Stop
+                if($existing.PSIsContainer -or (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw ('BOOTSTRAP_DEFAULT_TARGET_NOT_REGULAR_FILE: '+$target)}
+                continue
+            }
+            $templatePath=Join-Path $templateRoot $filename
+            if(-not(Test-Path -LiteralPath $templatePath -PathType Leaf)){throw ('BOOTSTRAP_UPSTREAM_TEMPLATE_MISSING: '+$filename)}
+            $templateFile=Get-Item -LiteralPath $templatePath -Force -ErrorAction Stop
+            if(($templateFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('BOOTSTRAP_TEMPLATE_REPARSE_REFUSED: '+$filename)}
+            $raw=[IO.File]::ReadAllText($templatePath,[Text.Encoding]::UTF8)
+            $body=[regex]::Replace($raw,'\A(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---\r?\n(?:\r?\n)?','')
+            if([string]::IsNullOrWhiteSpace($body) -or $body.Length -gt 2097152){throw ('BOOTSTRAP_TEMPLATE_INVALID: '+$filename)}
+            $bytes=(New-Object Text.UTF8Encoding($false)).GetBytes($body)
+            $created=$false;$stream=$null
+            try{
+                # CreateNew is exclusive. Never overwrite a customized role file.
+                $stream=[IO.FileStream]::new($target,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+                $created=$true
+                $stream.Write($bytes,0,$bytes.Length)
+                $stream.Flush($true)
+            }catch{
+                if($null -ne $stream){$stream.Dispose();$stream=$null}
+                if($created){Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue}
+                throw ('BOOTSTRAP_EXCLUSIVE_TEMPLATE_SEED_FAILED: '+$filename+' | '+$_.Exception.Message)
+            }finally{if($null -ne $stream){$stream.Dispose()}}
+            $written=[IO.File]::ReadAllBytes($target)
+            if($written.Length -ne $bytes.Length -or [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($written)) -cne [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($bytes))){throw ('BOOTSTRAP_TEMPLATE_WRITE_MISMATCH: '+$target)}
+            $generated++
+        }
+    }
+    return [pscustomobject]@{Verified=$true;Created=$generated;Mode='disposable-upstream-template-preseed'}
 }
 
 function Copy-StreetPortableEphemeralWorkspaceSeed {
@@ -246,7 +308,7 @@ finally:
 os.makedirs(os.path.dirname(dst_path), exist_ok=True)
 if os.path.exists(dst_path):
     os.remove(dst_path)
-dst = sqlite3.connect(dst_path)
+dst = sqlite3.connect(":memory:")
 try:
     for obj_type, obj_name, sql in schema_objects:
         dst.execute(sql)
@@ -264,8 +326,16 @@ try:
             secret_rows,
         )
     dst.commit()
+    # Construct the disposable SQLite seed in RAM: USB/exFAT per-statement
+    # journal writes were taking tens of minutes during every startup.
+    serialized = dst.serialize()
 finally:
     dst.close()
+# One bounded write to the disposable P: session; never modify the USB source.
+with open(dst_path, "wb") as output:
+    output.write(serialized)
+    output.flush()
+    os.fsync(output.fileno())
 print("SECRET_ROWS="+str(len(secret_rows)))
 print("SCHEMA_VERSION="+str(user_version))
 '@
@@ -286,7 +356,8 @@ function Start-StreetPortableEphemeralOpenClawSession {
     param([Parameter(Mandatory=$true)][string]$PortableRoot,[Parameter(Mandatory=$true)]$Manifest)
     $portable=[IO.Path]::GetFullPath($PortableRoot)
     [void](Initialize-StreetPortableShortHostRoot)
-    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest)
+    # Never make normal startup wait for USB-scale stale-session deletion.
+    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest -DeferDeletion)
     $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
     $launcher=Get-StreetProcessIdentitySnapshot -ProcessId $PID
     if(-not[bool]$launcher.Alive){throw 'EPHEMERAL_OPENCLAW_OWNER_IDENTITY_UNAVAILABLE'}
@@ -336,10 +407,11 @@ function Start-StreetPortableEphemeralOpenClawSession {
         # sees real Street/Louis/Caine context instead of skipping nonexistent paths.
         # Historical git/bootstrap/memory archives are intentionally not copied.
         $workspaceSeed=Copy-StreetPortableEphemeralWorkspaceSeed -UsbOpenClawRoot $usbState -DisposableStateRoot $stateRoot
+        $bootstrapDefaults=Initialize-StreetPortableDisposableBootstrapTemplates -PortableRoot $portable -DisposableStateRoot $stateRoot
         return [pscustomobject][ordered]@{
             SessionId=$sessionId;LocalRoot=$localRoot;StateRoot=$stateRoot;EnvironmentRoot=$environmentRoot
             ConfigPath=$destinationConfig;UsbOpenClawRoot=$usbState;DurableStateAuthority='StreetAdvisoryData'
-            WorkspaceSeed=$workspaceSeed;SecretStoreSeed=$secretSeed
+            WorkspaceSeed=$workspaceSeed;BootstrapDefaults=$bootstrapDefaults;SecretStoreSeed=$secretSeed
         }
     }catch{
         $message=$_.Exception.Message
@@ -367,8 +439,8 @@ function Complete-StreetPortableEphemeralOpenClawSession {
 # Backward-compatible singular entrypoint used by older callers. It now scavenges
 # all provably abandoned per-run leaves instead of inspecting one shared slot.
 function Remove-StreetPortableAbandonedEphemeralOpenClawSession {
-    param([Parameter(Mandatory=$true)]$Manifest)
-    $result=Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest
+    param([Parameter(Mandatory=$true)]$Manifest,[switch]$DeferDeletion)
+    $result=Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest -DeferDeletion:$DeferDeletion
     return [pscustomobject]@{Removed=([int]$result.Removed -gt 0);Active=([int]$result.Active -gt 0);Detail=('removed='+[string]$result.Removed+'; active='+[string]$result.Active+'; preserved='+[string]$result.Preserved)}
 }
 
@@ -495,7 +567,7 @@ function Resolve-StreetPortableLegacyOpenClawCacheForDisposableMode {
     # knowledge is not stored here and is therefore never discarded by this migration.
     # v25.9 uses LocalAppData\StreetAdvisoryAI\work\O for current disposable
     # state. Retired SA/SADV roots are cleanup-only and can never block current startup.
-    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSession -Manifest $Manifest)
+    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSession -Manifest $Manifest -DeferDeletion)
     [void](Remove-StreetPortableV254DisposableOpenClawResidue -Manifest $Manifest)
     [void](Remove-StreetPortableV256SadvResidue -Manifest $Manifest)
     [void](Clear-StreetPortableLegacyOpenClawTransientState -PortableRoot $PortableRoot)

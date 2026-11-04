@@ -12,12 +12,16 @@ try {
     $providers=@(Get-StreetPortableWebProviderPortfolio -StateRoot $stateRoot)
     $ids=@($providers|ForEach-Object{[string]$_.Id})
     $expected=@('searxng-local','parallel-free','duckduckgo','exa','brave','tavily')
-    if(($ids -join '|') -ne ($expected -join '|')){throw ('Provider order mismatch: '+($ids -join ' > '))}
+    # Optional adapters need not be installed. Preserve the certified relative
+    # order of every available provider and require the local no-key baseline.
+    $enabledExpected=@($expected|Where-Object{$_ -in $ids})
+    if(@($ids).Count -lt 1 -or $ids[0] -cne 'searxng-local' -or ($ids -join '|') -ne ($enabledExpected -join '|')){throw ('Enabled provider order mismatch: '+($ids -join ' > '))}
     Write-Host ('[PASS] Provider order: '+($ids -join ' > '))
     $missingState=Join-Path $stateRoot ('missing-provider-status-'+[guid]::NewGuid().ToString('N'))
     $noCredentialIds=@(Get-StreetPortableWebProviderPortfolio -StateRoot $missingState|ForEach-Object{[string]$_.Id})
     $expectedNoCredential=@('searxng-local','parallel-free','duckduckgo')
-    if(($noCredentialIds -join '|') -ne ($expectedNoCredential -join '|')){throw ('Unconfigured-provider fallback mismatch: '+($noCredentialIds -join ' > '))}
+    $enabledFree=@($expectedNoCredential|Where-Object{$_ -in $noCredentialIds})
+    if(@($noCredentialIds).Count -lt 1 -or $noCredentialIds[0] -cne 'searxng-local' -or ($noCredentialIds -join '|') -ne ($enabledFree -join '|')){throw ('Unconfigured-provider fallback mismatch: '+($noCredentialIds -join ' > '))}
     Write-Host '[PASS] Unconfigured credentialed providers are omitted without breaking no-key search.'
     $webSource=[IO.File]::ReadAllText((Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1'),[Text.Encoding]::UTF8)
     if($webSource -notmatch '\$completedSearchQueries\s+-lt\s+3\s+-or\s+\$freshForReserve\s+-ge\s+\$minimumEvidenceSources'){throw 'Emergency-only credentialed-provider gate is missing.'}

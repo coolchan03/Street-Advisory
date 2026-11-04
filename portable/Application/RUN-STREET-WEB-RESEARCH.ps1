@@ -140,6 +140,19 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path,$Text,(New-Object System.Text.UTF8Encoding($false)))
 }
 
+# F146: individual operator log events remain durable. Only the growing live
+# snapshot is throttled. Final PASS/FAIL reports bypass this limiter.
+$script:LastRunningReportWrittenUtc=[DateTime]::MinValue
+function Save-StreetRunningReportThrottled {
+    param([string]$Stage,[string]$Status)
+    $now=[DateTime]::UtcNow
+    if($Status -ne 'FAIL' -and $script:LastRunningReportWrittenUtc -ne [DateTime]::MinValue -and
+       ($now-$script:LastRunningReportWrittenUtc).TotalSeconds -lt 45){return}
+    try {
+        Save-RunReport -Overall 'RUNNING' -StopReason ('Currently: '+$Stage) -SkipResultPointer
+        $script:LastRunningReportWrittenUtc=[DateTime]::UtcNow
+    }catch{}
+}
 function Add-ResultRow {
     param([string]$Stage, [string]$Status, [string]$Detail)
     if ($Status -eq 'WARN') { $script:HadWarnings = $true }
@@ -156,12 +169,12 @@ function Add-ResultRow {
     if ($script:CompactMode) {
         if ($Status -eq 'FAIL') { [void](Write-StreetConsoleBestEffort -Text $line -ForegroundColor 'Red') }
         elseif ($Status -eq 'WARN') { [void](Write-StreetConsoleBestEffort -Text $line -ForegroundColor 'Yellow') }
-        try { Save-RunReport -Overall 'RUNNING' -StopReason ('Currently: ' + $Stage) -SkipResultPointer } catch {}
+        Save-StreetRunningReportThrottled -Stage $Stage -Status $Status
         return
     }
     $color=if($Status -eq 'PASS'){'Green'}elseif($Status -eq 'FAIL'){'Red'}elseif($Status -eq 'WARN'){'Yellow'}else{''}
     [void](Write-StreetConsoleBestEffort -Text $line -ForegroundColor $color)
-    try { Save-RunReport -Overall 'RUNNING' -StopReason ('Currently: ' + $Stage) -SkipResultPointer } catch {}
+    Save-StreetRunningReportThrottled -Stage $Stage -Status $Status
 }
 
 function Show-LiveStage {
@@ -745,8 +758,16 @@ END UNTRUSTED WEB CONTENT
     }
 
     $mandatoryPair = ''
+    $sourceTruthInstruction='TRUTH / EVIDENCE FIDELITY: materially synthesize evidence from at least TWO supplied sources. Use only supplied facts/URLs, preserve material quantities and uncertainty, and distinguish source statements from inference.'
     if (@($FetchedSources).Count -ge 2) {
         $mandatoryPair = "MULTI-SOURCE SUBSTANCE: materially use evidence from at least TWO supplied sources. S1=$([string]$FetchedSources[0].Url) ; S2=$([string]$FetchedSources[1].Url). Source IDs/URLs may be mentioned when useful, but exact citation labels or a Sources section are NOT required; the controller preserves the evidence and Judge independently checks source support."
+    }else{
+        # A source is a starting point for learning, not a proof of general truth.
+        # Deliberately create a useful, shorter tentative learning note without
+        # inventing a second citation or mandatory financial benchmark.
+        $TargetWords=[Math]::Min($TargetWords,450)
+        $mandatoryPair="PROVISIONAL - NEEDS FURTHER REVIEW: the controller found only ONE relevant traceable source. You MAY explore what this source says and its pricing implications, but do not claim independent confirmation, generalize to the industry, or call this established knowledge. Explicitly state that more corroboration is needed, include the source limitations and at least one concrete follow-up question. SOURCE S1: $([string]$FetchedSources[0].Url); acquisition: $([string]$FetchedSources[0].Acquisition)."
+        $sourceTruthInstruction='TRUTH / EVIDENCE FIDELITY (SINGLE SOURCE): report what this one source supports, distinguish tentative interpretations from facts, identify gaps/questions, and explicitly say corroboration is needed. Do NOT invent a second source or imply multi-source verification.'
     }
 
     $repairInstruction = ''
@@ -781,6 +802,8 @@ IMPORTANT ARCHITECTURE FOR THIS TURN:
 - Do not invent facts, quotations, dates, source locations, URLs, collections, benchmarks, or measurements.
 - Preserve material quantities, arithmetic examples, and explicit source limitations from the supplied evidence when they matter to the answer; do not generalize them away.
 - Synthetic/anecdotal/vendor evidence is not an industry benchmark or high-quality independent evidence merely because it is relevant.
+- Link each used source directly to the question's specific economic decision; generic legal background is not pricing proof. If support is missing, say so rather than substituting an adjacent topic.
+- Give checkable financial reasoning: use sourced numbers when present, otherwise an explicitly hypothetical variable formula with missing inputs named. Never invent benchmarks, costs, percentages or causality.
 - Never return OpenClaw's reserved NO_REPLY token; this controller requires the full visible report in the response.
 - When evidence is incomplete, truncated, or excerpt-only, say so explicitly.
 
@@ -794,7 +817,7 @@ Write ONE clear analyst memo or short set of bullets in whatever organization be
 OUTPUT BUDGET: Aim for about $TargetWords words and stay under 1,200 words unless a genuinely material source conflict cannot be explained more briefly. Do not restate the question, narrate your process, or repeat the same evidence in multiple sections. Spend tokens on the decision, evidence, limits, and practical implication.
 
 THREE SUBSTANTIVE GATES:
-1. TRUTH / EVIDENCE FIDELITY: materially synthesize evidence from at least TWO supplied sources. Use only supplied facts/URLs, preserve important quantities/arithmetic/conditions, keep missing evidence unknown, and separate source facts from learner inference. Source IDs, URLs, headings, and citation formatting are optional because the controller preserves the complete evidence packet for Judge.
+1. $sourceTruthInstruction
 2. ACTIVE OBJECTIVE: $objectiveLearnerMission State the practical implication/action the evidence supports when the evidence supports one.
 3. SOURCE QUALITY: identify material limitations honestly. Prefer stronger/primary/transparent/current evidence when available; do not upgrade vendor, anecdotal, synthetic, excerpt-only, stale, or opaque material into authoritative benchmark evidence.
 
@@ -808,6 +831,53 @@ $($evidenceBlocks -join "`r`n")
 "@
 }
 
+# Bound only the model-facing packet, never controller-preserved source artifacts.
+# T3's safe context can be 12288 tokens even when the fetcher retains full pages.
+function New-StreetBudgetedWebSynthesisPacket {
+    param(
+        [Parameter(Mandatory=$true)][object[]]$FetchedSources,
+        [AllowEmptyString()][string]$EvidenceLedger='',
+        [int]$EvidenceCharsPerSource=4500,
+        [int]$TargetWords=900,
+        [string]$AttemptLabel='street-synthesis-1',
+        [string]$ContextHint='standard',
+        [string[]]$PriorValidationErrors=@(),
+        [AllowEmptyString()][string]$PriorMemo=''
+    )
+    $required=@('Get-StreetAdaptiveContextPlan','Get-StreetAdvisoryReleaseProfile','Get-StreetAdvisoryControllerOutputBudget','Get-StreetAdvisoryControllerRoleSystemPrompt','Get-StreetAdvisoryTurnPolicy','Add-StreetAdvisoryTurnPolicyToPrompt')
+    foreach($functionName in $required){if(-not(Get-Command $functionName -CommandType Function -ErrorAction SilentlyContinue)){throw ('WEB_CONTEXT_BUDGET_COMPONENT_MISSING: '+$functionName)}}
+    $webReleaseProfile=Get-StreetAdvisoryReleaseProfile
+    $session='web-research-'+$AttemptLabel
+    $policy=Get-StreetAdvisoryTurnPolicy -AgentId $StreetAgentId -SessionLabel $session
+    $system=Get-StreetAdvisoryControllerRoleSystemPrompt -Role 'learner'
+    $outputTokens=Get-StreetAdvisoryControllerOutputBudget -AgentId $StreetAgentId -SessionLabel $session -ReleaseProfile $webReleaseProfile
+    $cap=[Math]::Min(3300,[Math]::Max(450,$EvidenceCharsPerSource))
+    $ledgerCap=[Math]::Min(2600,([string]$EvidenceLedger).Length)
+    $prior=if([string]::IsNullOrWhiteSpace($PriorMemo)){''}else{Limit-StreetEvidenceText -Text $PriorMemo -MaximumCharacters 2200}
+    for($try=1;$try -le 12;$try++){
+        $ledgerText=if($ledgerCap -gt 0){Limit-StreetEvidenceText -Text $EvidenceLedger -MaximumCharacters $ledgerCap}else{''}
+        $prompt=New-StreetResearchPrompt -FetchedSources $FetchedSources -EvidenceLedger $ledgerText -ModelEvidenceCharsPerSource $cap -TargetWords $TargetWords -PriorValidationErrors $PriorValidationErrors -PriorMemo $prior
+        $effective=Add-StreetAdvisoryTurnPolicyToPrompt -Prompt $prompt -Policy $policy
+        if(Get-Command Get-StreetAdvisoryActiveCoachingBlock -CommandType Function -ErrorAction SilentlyContinue){
+            $coaching=Get-StreetAdvisoryActiveCoachingBlock -Role 'learner'
+            if(-not[string]::IsNullOrWhiteSpace([string]$coaching)){$effective='ACTIVE CONTROLLER COACHING (bounded; never override the CURRENT TASK below):'+[Environment]::NewLine+$coaching+[Environment]::NewLine+[Environment]::NewLine+$effective}
+        }
+        $plan=$null
+        try{
+            $plan=Get-StreetAdaptiveContextPlan -AgentId $StreetAgentId -SessionLabel $session -SystemPrompt $system -UserPrompt $effective -MaxOutputTokens $outputTokens -ReleaseProfile $webReleaseProfile -ContextHint $ContextHint
+        }catch{
+            $message=$_.Exception.Message
+            if($message -notmatch 'Adaptive context refused|HOST_CONTEXT_LIMIT'){throw}
+        }
+        if($null -ne $plan -and [int]$plan.EstimatedRequiredTokens -le ([int]$plan.MaximumRequiredTokens-512)){
+            return [pscustomobject]@{Prompt=$prompt;EvidenceCharsPerSource=$cap;LedgerChars=$ledgerCap;EstimatedRequiredTokens=[int]$plan.EstimatedRequiredTokens;MaximumRequiredTokens=[int]$plan.MaximumRequiredTokens;Attempts=$try}
+        }
+        $cap=[Math]::Max(450,[int][Math]::Floor($cap*0.72))
+        $ledgerCap=[Math]::Max(120,[int][Math]::Floor($ledgerCap*0.65))
+        if($try -ge 7){$prior=if($prior.Length -gt 950){Limit-StreetEvidenceText -Text $prior -MaximumCharacters 950}else{$prior}}
+    }
+    throw 'WEB_CONTEXT_PACKET_CANNOT_FIT_SAFELY: no model call was made; full source evidence was preserved. Reduce sources or split the research question.'
+}
 
 function Remove-StreetNewlyRetiredEvidenceSources {
     [CmdletBinding()]
@@ -855,13 +925,13 @@ try {
         foreach($consoleLine in @(('=' * 104),'STREET ADVISORY - WEB RESEARCH',('=' * 104),'Runs one production web-research report using the controller-mediated resilient search/fetch flow.','Judge/Manager review is intentionally left to the managed learning loop or dashboard review commands.','It does not modify OpenClaw configuration or Street Advisory package files. It safely re-verifies the managed neutral work-context blocks in the three OpenClaw workspaces.','',('Package root: ' + $resolvedRoot),'Artifacts   : learner-scoped path resolves after current learner configuration loads','Latest      : learner-scoped path resolves after current learner configuration loads','')){[void](Write-StreetConsoleBestEffort -Text $consoleLine)}
     }
 
-    foreach ($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\WebSourceHistory.ps1','lib\SearXNGPortable.ps1','lib\PortableOpenClawPluginPortfolio.ps1','lib\ResearchProviderFallback.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1')) {
+    foreach ($relative in @('lib\ReleaseProfile.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\WebSourceHistory.ps1','lib\SearXNGPortable.ps1','lib\KeyFreeWebSearch.ps1','lib\VerifiedEvidenceRescue.ps1','lib\PortableOpenClawPluginPortfolio.ps1','lib\ResearchProviderFallback.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1')) {
         $modulePath = Join-Path $resolvedRoot $relative
         if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw ('Required module missing: ' + $relative) }
         . $modulePath
     }
 
-    foreach ($functionName in @('Get-StreetAdvisoryReleaseProfile','Enter-StreetWorkflowLock','Exit-StreetWorkflowLock','Initialize-StreetWorkflowRuntime','Start-StreetPowerShellFile','Invoke-StreetOpenClawCapture','Invoke-StreetOpenClawCaptureMonitored','Invoke-StreetAdvisoryAgentTurn','Test-StreetOllamaApiHealth','ConvertFrom-StreetOpenClawAgentJson','Get-StreetDirectOllamaModelForAgent','Get-StreetDirectOllamaProcessorState','Test-NativeStreetResearchOutput','Test-StreetMissionResearchQuestion','Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetWebEvidenceLedger','Test-StreetEvidenceContradictions','Assert-StreetNoReparsePointPath','Sync-StreetAdvisoryAgentContextProfile','Read-StreetWebSourceHistory','Get-StreetWebSourceBlockMap','Initialize-StreetWebRetirementIndex','Test-StreetWebRetirementIndexed','Sync-StreetWebRetirementLedgerFromHotHistory','Register-StreetWebSourceUse','Initialize-StreetWebSourceHistoryFromArtifacts','Limit-StreetEvidenceText','Get-StreetWebSearchPortfolio','Test-StreetSearXNGRuntimeAvailable','Invoke-StreetSearXNGSearchCapture','Stop-StreetSearXNG','Get-StreetPortableWebProviderPortfolio','Invoke-StreetCredentialedSearchQuotaLedger','Get-StreetPortableWebFetchProviderPortfolio','Invoke-StreetResearchPageFetchPortfolio','Register-StreetReviewBacklogItem')) {
+    foreach ($functionName in @('Get-StreetAdvisoryReleaseProfile','Enter-StreetWorkflowLock','Exit-StreetWorkflowLock','Initialize-StreetWorkflowRuntime','Start-StreetPowerShellFile','Invoke-StreetOpenClawCapture','Invoke-StreetOpenClawCaptureMonitored','Invoke-StreetAdvisoryAgentTurn','Test-StreetOllamaApiHealth','ConvertFrom-StreetOpenClawAgentJson','Get-StreetDirectOllamaModelForAgent','Get-StreetDirectOllamaProcessorState','Test-NativeStreetResearchOutput','Test-StreetMissionResearchQuestion','Invoke-StreetFinanceCalculation','Get-StreetFinanceEngineReference','Get-StreetFinanceComputedReference','Get-StreetFinanceAudit','New-StreetEvidenceCapsule','New-StreetWebEvidenceLedger','Test-StreetEvidenceContradictions','Assert-StreetNoReparsePointPath','Sync-StreetAdvisoryAgentContextProfile','Read-StreetWebSourceHistory','Get-StreetWebSourceBlockMap','Initialize-StreetWebRetirementIndex','Test-StreetWebRetirementIndexed','Sync-StreetWebRetirementLedgerFromHotHistory','Register-StreetWebSourceUse','Initialize-StreetWebSourceHistoryFromArtifacts','Limit-StreetEvidenceText','Get-StreetWebSearchPortfolio','Test-StreetSearXNGRuntimeAvailable','Invoke-StreetSearXNGSearchCapture','Invoke-StreetKeyFreeSearchCapture','Invoke-StreetVerifiedEvidenceRescue','Stop-StreetSearXNG','Get-StreetPortableWebProviderPortfolio','Invoke-StreetCredentialedSearchQuotaLedger','Get-StreetPortableWebFetchProviderPortfolio','Invoke-StreetResearchPageFetchPortfolio','Register-StreetReviewBacklogItem')) {
         if (-not (Get-Command $functionName -ErrorAction SilentlyContinue)) { throw ('Required Street Advisory function did not load: ' + $functionName) }
     }
     $objectivePack=Get-StreetAdvisoryObjectivePack
@@ -965,7 +1035,7 @@ try {
     $searchQueries=@(Get-StreetWebSearchPortfolio -Question $ResearchQuestion -CustomQuery $SearchQuery)
     if($searchQueries.Count -lt 1){throw 'Controller search portfolio is empty.'}
     Add-ResultRow -Stage 'Research complexity' -Status 'INFO' -Detail ('mode='+$(if([bool]$complexityPlan.Extended){'extended'}else{'standard'})+'; dimensions='+[string]$complexityPlan.DimensionCount+'; contextHint='+$contextHint+'; reason='+[string]$complexityPlan.Reason+'.')
-    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (2 initial, up to 4 diversified rescue; stops as soon as the source target is met; each credentialed provider is bounded to one rescue query) across local SearXNG first (when its pinned runtime is available), plus verified Parallel Free / DuckDuckGo plugin fallbacks only when this OpenClaw runtime actually exposes them, then Exa/Brave/Tavily only as credentialed emergency rescue; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; same-run URL dedup is strict and completed URLs use a 30-day reuse cooldown.')
+    Add-ResultRow -Stage 'Search plan' -Status 'INFO' -Detail ('Resilient discovery: up to '+[string]$searchQueries.Count+' queries (2 initial, up to 4 diversified rescue; candidate search stops at the target, then fetched-page evidence is checked and free backup searches are retried if fewer than the source minimum qualify; each credentialed provider is bounded to one rescue query) across local SearXNG first (when its pinned runtime is available), plus verified Parallel Free / DuckDuckGo plugin fallbacks only when this OpenClaw runtime actually exposes them, then Exa/Brave/Tavily only as credentialed emergency rescue; evidence minimum/target/max='+[string]$minimumEvidenceSources+'/'+[string]$targetEvidenceSources+'/'+[string]$maximumEvidenceSources+' distinct hosts; same-run URL dedup is strict and completed URLs use a 30-day reuse cooldown.')
 
     $candidateMap=@{};$providerStats=@{};$searchOrdinal=0
     $searchAttemptCount=0;$searchHealthyResponseCount=0;$searchInfrastructureFailureCount=0;$searchCooldownSkipCount=0;$searchCooldownUntilUtc=$null
@@ -1009,13 +1079,13 @@ try {
     $searchTargetMet=$false
     foreach($query in $searchQueries){
         if($searchTargetMet){
-            Add-ResultRow -Stage 'Search early stop' -Status 'INFO' -Detail ('Source target met after '+[string]$completedSearchQueries+' query/queries; no further search calls. target='+[string]$targetEvidenceSources+'.')
+            Add-ResultRow -Stage 'Search early stop' -Status 'INFO' -Detail ('Candidate target met after '+[string]$completedSearchQueries+' query/queries; proceeding to fetched-page verification before accepting evidence. target='+[string]$targetEvidenceSources+'.')
             break
         }
         if($completedSearchQueries -ge 1){
             $freshHostCount=Get-StreetFreshDiscoveryHostCount -Sources @($candidateMap.Values|ForEach-Object{$_})
             if($freshHostCount -ge $targetEvidenceSources){
-                Add-ResultRow -Stage 'Search early stop' -Status 'INFO' -Detail ('Preferred evidence target already met after '+[string]$completedSearchQueries+' query/queries; skipping unused discovery queries. freshDistinctHosts='+[string]$freshHostCount+'; target='+[string]$targetEvidenceSources+'.')
+                Add-ResultRow -Stage 'Search early stop' -Status 'INFO' -Detail ('Preferred candidate target met after '+[string]$completedSearchQueries+' query/queries; reserving unused discovery queries for post-fetch evidence recovery. freshDistinctHosts='+[string]$freshHostCount+'; target='+[string]$targetEvidenceSources+'.')
                 break
             }
         }
@@ -1023,6 +1093,7 @@ try {
             $freshHostCount=Get-StreetFreshDiscoveryHostCount -Sources @($candidateMap.Values|ForEach-Object{$_})
             if($null -eq $rescueQueryBudget){
                 $rescueQueryBudget=Get-StreetWebSearchRescueQueryBudget -DistinctHostCount $freshHostCount -MinimumSources $minimumEvidenceSources
+                if($freshHostCount -ge 1){$rescueQueryBudget=[Math]::Min(1,[int]$rescueQueryBudget)} # Single-source exploratory learning: one optional diversified query, not an exhaustive search.
                 if([int]$rescueQueryBudget -le 0){break}
                 Add-ResultRow -Stage 'Search rescue' -Status 'INFO' -Detail ('Initial discovery found '+[string]$freshHostCount+' fresh distinct host(s); using a reduced rescue budget of up to '+[string]$rescueQueryBudget+' remaining diversified query forms before declaring source-limited. Credentialed providers remain independently quota-bounded.')
             }
@@ -1077,6 +1148,11 @@ try {
             $started=Get-Date
             if($providerId -ceq 'searxng-local'){
                 $capture=Invoke-StreetSearXNGSearchCapture -Query $query -TimeoutSeconds 30 -MaximumResults 16
+            }elseif([string]$providerSpec.Source -ceq 'native-keyfree' -and $providerId -in @('parallel-free','duckduckgo')){
+                # Bounded native transport to each official free provider. OpenClaw's
+                # pinned CLI may hang during plugin initialization on portable USB.
+                # No API keys; all source/relevance/retirement gates remain unchanged.
+                $capture=Invoke-StreetKeyFreeSearchCapture -ProviderId $providerId -Query $query -TimeoutSeconds 18 -MaximumResults 12
             }else{
                 # Provider Id is Street's stable circuit/history identity; Slug is the exact OpenClaw provider name.
                 $searchArgs=@('infer','web','search','--provider',$providerSlug,'--query',$query,'--json')
@@ -1129,9 +1205,12 @@ try {
         $seenSearchHosts[$sourceHost]=$true
         $source.Provider=(@($source.Providers)-join '+')
         $searchEvidence+= $source
-        if($searchEvidence.Count -ge $maximumEvidenceSources){break}
+        # Preserve spare independent hosts for real page-fetch failures. Previously
+        # this stopped at three candidates, so the later eight-attempt fetch
+        # fallback could never reach a fourth source after PDF/403 failures.
+        if($searchEvidence.Count -ge [Math]::Min(8,($maximumEvidenceSources+5))){break}
     }
-    if($searchEvidence.Count -lt $minimumEvidenceSources){
+    if($searchEvidence.Count -lt 1){ # One relevant source permits exploratory learning; controller marks it provisional.
         if(Test-StreetWebSearchInfrastructureImpaired -HealthyResponses $searchHealthyResponseCount -InfrastructureFailures $searchInfrastructureFailureCount){
             throw ('WEB_SEARCH_INFRASTRUCTURE: Discovery could not establish the required fresh-source breadth because actual search transport/provider attempts failed materially. healthyResponses='+[string]$searchHealthyResponseCount+'; infrastructureFailures='+[string]$searchInfrastructureFailureCount+'; attempts='+[string]$searchAttemptCount+'; cooldownSkips='+[string]$searchCooldownSkipCount+'; usableFreshDistinctHosts='+[string]$searchEvidence.Count+'; freshCanonicalUrls='+[string]$candidateRows.Count+'. Source history was not blamed or weakened.')
         }
@@ -1144,7 +1223,7 @@ try {
         }
         throw ('SOURCE_POOL_EXHAUSTED: Diversified discovery could not find the required '+[string]$minimumEvidenceSources+' distinct-host evidence candidates after all bounded query forms while enforcing same-run dedup and the completed-source reuse cooldown. usableFresh='+[string]$searchEvidence.Count+'; freshCanonicalUrls='+[string]$candidateRows.Count+'; hotCooldownBlocked='+[string]$historyStatus.HotBlockedUrlCount+'; durableProvenanceRecords='+[string]$historyStatus.LedgerBlockedUrlCount+'; reusableCompletedHot='+[string]$historyStatus.ReusableCompletedUrlCount+'; recoverableAttemptOnlyUrls='+[string]$historyStatus.AttemptOnlyUrlCount+'; history='+$script:SourceHistoryPath)
     }
-    if($searchEvidence.Count -lt $targetEvidenceSources){Add-ResultRow -Stage 'Search diversity' -Status 'WARN' -Detail ('Minimum evidence breadth is satisfied ('+[string]$searchEvidence.Count+'), but the preferred target is '+[string]$targetEvidenceSources+'.')}
+    if($searchEvidence.Count -lt $targetEvidenceSources){Add-ResultRow -Stage 'Search diversity' -Status 'WARN' -Detail ('Discovery found '+[string]$searchEvidence.Count+' candidate source(s), below the preferred target '+[string]$targetEvidenceSources+'. One-source analysis is exploratory only; Louis must review and the controller must not promote it to accepted knowledge.')}
     $candidateUrls=@($searchEvidence|ForEach-Object{[string]$_.Url})
     Write-Utf8NoBom -Path (Join-Path $script:RunRoot 'candidate-urls.txt') -Text (($candidateUrls -join [Environment]::NewLine)+[Environment]::NewLine)
     Write-Utf8NoBom -Path (Join-Path $script:RunRoot 'search-evidence-summary.txt') -Text ((@($searchEvidence|ForEach-Object{$_.Url+' | '+$_.Host+' | qualityRank='+[string]$_.QualityRank+' | providers='+$_.Provider+' | excerptChars='+$_.Evidence.Length}) -join [Environment]::NewLine)+[Environment]::NewLine)
@@ -1164,6 +1243,7 @@ try {
     if (-not $cacheUsed -and (Test-Path -LiteralPath $script:FetchCapabilityCachePath -PathType Leaf)) {
         try {
             $cache = Get-Content -LiteralPath $script:FetchCapabilityCachePath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            if([bool]$cache.available){$cacheMinutes=[Math]::Max(90,$cacheMinutes)}
             $tested = [datetime]::Parse([string]$cache.testedAt).ToUniversalTime()
             if ((([datetime]::UtcNow - $tested).TotalMinutes -le $cacheMinutes) -and $null -ne $cache.PSObject.Properties['available']) {
                 $canarySuccess = [bool]$cache.available
@@ -1193,6 +1273,10 @@ try {
 
     $fetchedSources = @()
     $rawFetchSuccessCount = 0
+    # Hold search snippets in reserve while trying other real pages first.
+    # A failed article/PDF fetch must not consume the three-source budget.
+    $fetchFallbackSources=New-Object 'System.Collections.Generic.List[object]'
+    $openClawFetchRescueCalls=0
 
     if (-not $canarySuccess) {
         foreach ($searchSource in @($searchEvidence | Select-Object -First $maximumEvidenceSources)) {
@@ -1205,25 +1289,159 @@ try {
     } else {
         $fetchAttempt = 0
         foreach ($searchSource in @($searchEvidence)) {
-            if ($fetchedSources.Count -ge $maximumEvidenceSources) { break }
+            if ($fetchedSources.Count -ge $maximumEvidenceSources -or $rawFetchSuccessCount -ge $minimumEvidenceSources) { break }
             $fetchAttempt++
             if ($fetchAttempt -gt 8) { break }
             $url = [string]$searchSource.Url
             try{$friendlyHost=([System.Uri]$url).DnsSafeHost}catch{$friendlyHost=$url}
             Show-LiveStage -Action 'Reading article' -Detail $friendlyHost
             Add-ResultRow -Stage 'Real web_fetch' -Status 'INFO' -Detail ('Fetching research candidate ' + [string]$fetchAttempt + ': ' + $url)
-            $fetch = Invoke-StreetResearchPageFetchPortfolio -Url $url -MaximumCharacters $MaxEvidenceCharsPerSource -OpenClawFetch { Invoke-OpenClawFetchProbe -Url $url -ArtifactLabel ('fetch-' + $fetchAttempt.ToString('00')) -MaximumCharacters $MaxEvidenceCharsPerSource }
+            # OpenClaw web_fetch previously timed out for 120 seconds on each
+            # blocked/PDF URL. Use at most one bounded rescue per cycle, and
+            # do not send known PDF binaries to the HTML-only OpenClaw reader.
+            $openClawFetchAction=$null
+            if($openClawFetchRescueCalls -lt 1 -and $url -notmatch '(?i)\.pdf(?:[?#]|$)'){
+                $openClawFetchAction={ Invoke-OpenClawFetchProbe -Url $url -ArtifactLabel ('fetch-' + $fetchAttempt.ToString('00')) -MaximumCharacters $MaxEvidenceCharsPerSource }
+            }
+            $fetch = Invoke-StreetResearchPageFetchPortfolio -Url $url -MaximumCharacters $MaxEvidenceCharsPerSource -OpenClawFetch $openClawFetchAction
+            if(@($fetch.Attempts|Where-Object{[string]$_.Provider -match 'openclaw'}).Count -gt 0){$openClawFetchRescueCalls++}
             if ($fetch.Success) {
+                $pageCandidate=[pscustomobject]@{Url=[string]$searchSource.Url;Host=[string]$searchSource.Host;Evidence=[string]$fetch.Evidence}
+                if(-not(Test-StreetWebSearchSourceRelevant -Source $pageCandidate -Question $ResearchQuestion -ObjectivePack $objectivePack)){
+                    Add-ResultRow -Stage 'Real web_fetch' -Status 'WARN' -Detail ('Fetched page did not independently match the exact research question; skipping unrelated content instead of promoting its search snippet. host='+[string]$searchSource.Host)
+                    continue
+                }
                 $rawFetchSuccessCount++
                 $fetchedSources += [pscustomobject]@{Url=[string]$searchSource.Url;Host=[string]$searchSource.Host;Provider=[string]$fetch.Provider;Evidence=[string]$fetch.Evidence;Acquisition='page_fetch';Elapsed=$fetch.Elapsed}
                 Add-ResultRow -Stage 'Real web_fetch' -Status 'PASS' -Detail ('host=' + [string]$searchSource.Host + '; provider=' + [string]$fetch.Provider + '; evidenceChars=' + [string]$fetch.Evidence.Length + '; elapsed=' + ('{0:hh\:mm\:ss}' -f $fetch.Elapsed))
             } else {
-                Show-LiveStage -Action 'Using search excerpt' -Detail $friendlyHost
-                $fetchedSources += [pscustomobject]@{Url=[string]$searchSource.Url;Host=[string]$searchSource.Host;Provider=[string]$searchSource.Provider;Evidence=[string]$searchSource.Evidence;Acquisition=[string]$searchSource.Acquisition;Elapsed=[timespan]::Zero}
-                Add-ResultRow -Stage 'Real web_fetch' -Status 'WARN' -Detail ('Page fetch failed; retaining structured web_search evidence. ' + $fetch.Failure + '; url=' + $url)
+                Show-LiveStage -Action 'Trying next independent source' -Detail $friendlyHost
+                [void]$fetchFallbackSources.Add([pscustomobject]@{Url=[string]$searchSource.Url;Host=[string]$searchSource.Host;Provider=[string]$searchSource.Provider;Evidence=[string]$searchSource.Evidence;Acquisition=[string]$searchSource.Acquisition;Elapsed=[timespan]::Zero})
+                Add-ResultRow -Stage 'Real web_fetch' -Status 'WARN' -Detail ('Page fetch failed; trying another host before excerpt fallback. ' + $fetch.Failure + '; url=' + $url)
             }
         }
+        # Only after trying spare sources should a search snippet fill a gap.
+        # Never mislabel an excerpt as a fetched page.
+        foreach($fallbackSource in $fetchFallbackSources){
+            if($fetchedSources.Count -ge $maximumEvidenceSources){break}
+            $existingHosts=@($fetchedSources|ForEach-Object{[string]$_.Host})
+            if([string]$fallbackSource.Host -in $existingHosts){continue}
+            $fetchedSources+= $fallbackSource
+            Add-ResultRow -Stage 'Web evidence fallback' -Status 'WARN' -Detail ('Using search excerpt only for '+[string]$fallbackSource.Host+' after independent page-reading alternatives were tried.')
+        }
     }
+
+    # POSTFETCH_EVIDENCE_RESCUE_BEGIN
+    # A list of fresh URLs is not accepted evidence. Initial discovery deliberately
+    # stops at a candidate cap for throughput; after real page validation, search
+    # again if fewer than the required number of independent hosts survived.
+    $verifiedPageSources=@($fetchedSources|Where-Object{[string]$_.Acquisition -ceq 'page_fetch'})
+    $verifiedBeforeRescue=@($verifiedPageSources|ForEach-Object{[string]$_.Host}|Where-Object{$_}|Select-Object -Unique)
+    $usableBeforeRescue=@($fetchedSources|ForEach-Object{[string]$_.Host}|Where-Object{$_}|Select-Object -Unique)
+    if($canarySuccess -and $usableBeforeRescue.Count -lt $minimumEvidenceSources){
+        $rescueQueries=@($searchQueries|Select-Object -Skip $completedSearchQueries|Select-Object -First 3)
+        $rescueProviderSpecs=@(foreach($preferredId in @('parallel-free','duckduckgo','searxng-local')){
+            foreach($spec in @($providerPortfolio|Where-Object{[string]$_.Id -ceq $preferredId}|Select-Object -First 1)){$spec}
+        })
+        if($rescueQueries.Count -gt 0 -and $rescueProviderSpecs.Count -gt 0){
+            Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Only '+[string]$verifiedBeforeRescue.Count+' page-verified host(s) survived from '+[string]$searchEvidence.Count+' candidate(s), while '+[string]$usableBeforeRescue.Count+' host(s) were usable including labeled excerpts. Continuing with bounded Parallel Free/DuckDuckGo/SearXNG discovery; original evidence and source gates remain enforced.')
+            $script:EvidenceRescueSearchOrdinal=[int]$searchOrdinal
+            $rescueSearchCallback={
+                param($spec,[string]$query)
+                $providerId=[string]$spec.Id
+                $providerSlug=[string]$spec.Slug
+                $decision=Get-StreetProviderCircuitDecision -ProviderId $providerId -StateBase $script:ReliabilityStateBase
+                if(-not [bool]$decision.Allow){
+                    Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Skipping circuit-open provider '+$providerId+' until '+[string]$decision.CooldownUntilUtc)
+                    return @()
+                }
+                $script:EvidenceRescueSearchOrdinal++
+                $ordinal=[int]$script:EvidenceRescueSearchOrdinal
+                Show-LiveStage -Action ('Rescue search ('+$providerId+')') -Detail $query
+                Add-ResultRow -Stage 'Verified evidence rescue' -Status 'INFO' -Detail ('Searching with '+$providerId+'; query='+$query)
+                $capture=$null
+                try{
+                    if($providerId -ceq 'searxng-local'){
+                        $capture=Invoke-StreetSearXNGSearchCapture -Query $query -TimeoutSeconds 30 -MaximumResults 16
+                    }elseif([string]$spec.Source -ceq 'native-keyfree' -and $providerId -in @('parallel-free','duckduckgo')){
+                        $capture=Invoke-StreetKeyFreeSearchCapture -ProviderId $providerId -Query $query -TimeoutSeconds 18 -MaximumResults 12
+                    }else{
+                        # No paid-provider rescue. Verified plugin fallbacks retain the
+                        # same bounded OpenClaw interface as ordinary discovery.
+                        $capture=Invoke-StreetOpenClawCapture -Arguments @('infer','web','search','--provider',$providerSlug,'--query',$query,'--json')
+                    }
+                }catch{
+                    [void](Register-StreetProviderResult -ProviderId $providerId -Outcome TransportFailure -FailureClass 'TRANSPORT_FAILURE' -StateBase $script:ReliabilityStateBase)
+                    Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Provider '+$providerId+' raised a bounded transport error: '+$_.Exception.Message)
+                    return @()
+                }
+                Write-Utf8NoBom -Path (Join-Path $script:RunRoot ('rescue-search-'+$providerSlug+'-'+$ordinal.ToString('00')+'-raw.json')) -Text (([string]$capture.Output)+[Environment]::NewLine)
+                if(-not [bool]$capture.Success){
+                    $detail=Get-FetchFailureDetail -Capture $capture
+                    $failureClass=Get-StreetProviderFailureClass -Detail $detail -DefaultClass 'TRANSPORT_FAILURE'
+                    [void](Register-StreetProviderResult -ProviderId $providerId -Outcome TransportFailure -FailureClass $failureClass -StateBase $script:ReliabilityStateBase)
+                    Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Provider '+$providerId+' failed; failureClass='+$failureClass+'; '+$detail)
+                    return @()
+                }
+                $normalized=ConvertFrom-LooseJson -Text ([string]$capture.Output)
+                if($null -eq $normalized -or -not[bool](Get-ObjectPropertyValue -Object $normalized -Name 'ok')){
+                    [void](Register-StreetProviderResult -ProviderId $providerId -Outcome TransportFailure -FailureClass 'web-search-envelope' -StateBase $script:ReliabilityStateBase)
+                    Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Provider '+$providerId+' returned invalid normalized output.')
+                    return @()
+                }
+                [void](Register-StreetProviderResult -ProviderId $providerId -Outcome Success -StateBase $script:ReliabilityStateBase)
+                $outputs=Get-ObjectPropertyValue -Object $normalized -Name 'outputs'
+                if($null -eq $outputs){return @()}
+                Add-StreetDiscoveryOutputs -Outputs @($outputs) -Provider $providerId -Query $query -Ordinal $ordinal
+                return @($candidateMap.Values|Sort-Object @{Expression={-[int]$_.QualityRank}},@{Expression={-([string]$_.Evidence).Length}},@{Expression={[int]$_.FirstOrdinal}})
+            }
+            $rescueReadCallback={
+                param($candidate)
+                $url=[string]$candidate.Url
+                $rescueHost=[string]$candidate.Host
+                Show-LiveStage -Action 'Verifying rescue page' -Detail $rescueHost
+                $fetch=$null
+                try{
+                    # Do not spend another 120-second OpenClaw rescue on a blocked
+                    # page. Jina + direct HTTP already provide bounded page reading.
+                    $fetch=Invoke-StreetResearchPageFetchPortfolio -Url $url -MaximumCharacters $MaxEvidenceCharsPerSource -OpenClawFetch $null
+                }catch{
+                    Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Could not fetch rescue page '+$rescueHost+': '+$_.Exception.Message)
+                    return $null
+                }
+                if(-not[bool]$fetch.Success){
+                    Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Rescue page unavailable, not accepted as evidence: '+$rescueHost)
+                    return $null
+                }
+                $pageCandidate=[pscustomobject]@{Url=$url;Host=$rescueHost;Evidence=[string]$fetch.Evidence}
+                if(-not(Test-StreetWebSearchSourceRelevant -Source $pageCandidate -Question $ResearchQuestion -ObjectivePack $objectivePack)){
+                    Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail ('Rescue page rejected on independent content/topic check: '+$rescueHost)
+                    return $null
+                }
+                Add-ResultRow -Stage 'Verified evidence rescue' -Status 'PASS' -Detail ('Accepted verified rescue page from '+$rescueHost+'; provider='+[string]$candidate.Provider+'; chars='+[string]([string]$fetch.Evidence).Length)
+                return [pscustomobject]@{Url=$url;Host=$rescueHost;Provider=[string]$fetch.Provider;Evidence=[string]$fetch.Evidence;Acquisition='page_fetch';Elapsed=$fetch.Elapsed}
+            }
+            $needAdditionalSources=($usableBeforeRescue.Count -lt $minimumEvidenceSources)
+            $allowedSearchCalls=if($usableBeforeRescue.Count -ge 1){1}else{2}
+            $allowedReadCalls=if($usableBeforeRescue.Count -ge 1){2}else{4}
+            $verifiedRescue=Invoke-StreetVerifiedEvidenceRescue -ExistingSources @($verifiedPageSources) -PreviouslyTriedCandidates @($searchEvidence) -Queries $rescueQueries -Providers $rescueProviderSpecs -MinimumSources $minimumEvidenceSources -MaximumSources $maximumEvidenceSources -MaximumSearchCalls $allowedSearchCalls -MaximumReadCalls $allowedReadCalls -Search $rescueSearchCallback -Read $rescueReadCallback
+            # Prefer independently read pages. Retain prior clearly labeled
+            # search excerpts only as a fallback, without duplicating any host.
+            $recoveredEvidence=@($verifiedRescue.Sources)
+            foreach($previousExcerpt in @($fetchedSources|Where-Object{[string]$_.Acquisition -cne 'page_fetch'})){
+                if($recoveredEvidence.Count -ge $maximumEvidenceSources){break}
+                $seenVerifiedHosts=@($recoveredEvidence|ForEach-Object{[string]$_.Host})
+                if([string]$previousExcerpt.Host -in $seenVerifiedHosts){continue}
+                $recoveredEvidence+= $previousExcerpt
+            }
+            $fetchedSources=@($recoveredEvidence)
+            $rescueStatus=if([bool]$verifiedRescue.MinimumMet){'PASS'}else{'WARN'}
+            Add-ResultRow -Stage 'Verified evidence rescue' -Status $rescueStatus -Detail ('Verified host count='+[string]$verifiedRescue.DistinctHostCount+'; required='+[string]$minimumEvidenceSources+'; newAccepted='+[string]$verifiedRescue.NewSources+'; additionalQueries='+[string]$verifiedRescue.QueriesUsed+'; searches='+[string]$verifiedRescue.SearchCalls+'; pageReads='+[string]$verifiedRescue.ReadCalls+'; no evidence rule relaxed.')
+        }else{
+            Add-ResultRow -Stage 'Verified evidence rescue' -Status 'WARN' -Detail 'No unused diversified queries or key-free providers remain for post-fetch recovery; retaining source-limited outcome instead of inventing evidence.'
+        }
+    }
+    # POSTFETCH_EVIDENCE_RESCUE_END
 
     $retirementRecheck=Remove-StreetNewlyRetiredEvidenceSources -Sources $fetchedSources -HistoryPath $script:SourceHistoryPath
     $fetchedSources=[object[]]$retirementRecheck.Sources
@@ -1234,9 +1452,15 @@ try {
     $rawFetchSuccessCount=@($fetchedSources|Where-Object{[string]$_.Acquisition -eq 'page_fetch'}).Count
     $distinctFetchedHosts = @($fetchedSources | ForEach-Object { [string]$_.Host } | Select-Object -Unique)
     Show-LiveStage -Action 'Sources ready' -Detail ([string]$fetchedSources.Count+' sources across '+[string]$distinctFetchedHosts.Count+' hosts')
-    if ($fetchedSources.Count -lt $minimumEvidenceSources -or $distinctFetchedHosts.Count -lt $minimumEvidenceSources) {
+    if ($fetchedSources.Count -lt 1 -or ($fetchedSources.Count -gt 1 -and $distinctFetchedHosts.Count -lt $minimumEvidenceSources)) {
         if([int]$retirementRecheck.RemovedCount -gt 0){throw ('SOURCE_POOL_EXHAUSTED: Source retirement state changed after discovery; retired candidates were removed before Street inference instead of wasting a model turn. usableSources='+[string]$fetchedSources.Count+'; distinctHosts='+[string]$distinctFetchedHosts.Count+'; removedRetired='+[string]$retirementRecheck.RemovedCount+'.')}
-        throw ('Real web evidence did not produce the required '+[string]$minimumEvidenceSources+' usable sources from distinct hosts after fetch/search fallback. usableSources=' + [string]$fetchedSources.Count + '; distinctHosts=' + [string]$distinctFetchedHosts.Count)
+        throw ('SOURCE_POOL_EXHAUSTED: Real web evidence did not produce the required '+[string]$minimumEvidenceSources+' usable sources from distinct hosts after fetch/search fallback. usableSources=' + [string]$fetchedSources.Count + '; distinctHosts=' + [string]$distinctFetchedHosts.Count)
+    }
+    $provisionalSingleSource=($fetchedSources.Count -eq 1 -and $distinctFetchedHosts.Count -eq 1)
+    if($provisionalSingleSource){
+        $singleEvidence=[string]$fetchedSources[0].Evidence
+        if($singleEvidence.Trim().Length -lt 140){throw 'SOURCE_POOL_EXHAUSTED: Single-source observation was too thin to preserve even as provisional learning.'}
+        Add-ResultRow -Stage 'Web evidence set' -Status 'WARN' -Detail 'PROVISIONAL_SINGLE_SOURCE: one relevant traceable source will be studied, reviewed by Louis, and archived as NEEDS FURTHER REVIEW. This is not corroborated knowledge.'
     }
     $searchFallbackCount = @($fetchedSources | Where-Object { [string]$_.Acquisition -ne 'page_fetch' }).Count
     if ($rawFetchSuccessCount -ge 2) {
@@ -1244,7 +1468,7 @@ try {
         Add-ResultRow -Stage 'Web evidence set' -Status 'PASS' -Detail ('usable sources=' + [string]$fetchedSources.Count + '; direct page fetches=' + [string]$rawFetchSuccessCount + '; distinct hosts=' + [string]$distinctFetchedHosts.Count)
     } elseif ($canarySuccess) {
         $script:FetchMode = 'mixed: page-fetch capability proven; research pages supplemented by web_search excerpts'
-        Add-ResultRow -Stage 'Web evidence set' -Status 'PASS' -Detail ('Page-fetch capability is proven by canary; research evidence uses direct reads=' + [string]$rawFetchSuccessCount + ' and search excerpts=' + [string]$searchFallbackCount + ' across ' + [string]$distinctFetchedHosts.Count + ' hosts.')
+        Add-ResultRow -Stage 'Web evidence set' -Status $(if($provisionalSingleSource){'WARN'}else{'PASS'}) -Detail ('Page-fetch capability is proven by canary; research evidence uses direct reads=' + [string]$rawFetchSuccessCount + ' and search excerpts=' + [string]$searchFallbackCount + ' across ' + [string]$distinctFetchedHosts.Count + ' hosts.')
     } else {
         $script:FetchMode = 'degraded page reading; resilient web_search excerpt evidence'
         Add-ResultRow -Stage 'Web evidence set' -Status 'WARN' -Detail ('Direct page reading is unavailable, but real web_search returned usable structured evidence from ' + [string]$distinctFetchedHosts.Count + ' hosts. Street synthesis will continue with explicit excerpt-only limitations.')
@@ -1275,6 +1499,8 @@ try {
         researchQuestion=$ResearchQuestion
         sourceCount=[int]$sourceManifestRows.Count
         distinctHostCount=[int]$distinctFetchedHosts.Count
+        evidenceTier=$(if($provisionalSingleSource){'PROVISIONAL_SINGLE_SOURCE'}else{'CORROBORATED'})
+        needsFurtherReview=[bool]$provisionalSingleSource
         sources=@($sourceManifestRows|ForEach-Object{$_})
     }
     $sourceManifestPath=Join-Path $script:RunRoot 'SOURCE-MANIFEST.json'
@@ -1305,8 +1531,13 @@ try {
     }
     Write-Utf8NoBom -Path $reviewEvidencePath -Text (($reviewLines -join [Environment]::NewLine)+[Environment]::NewLine)
     $modelEvidenceChars=[Math]::Min($MaxEvidenceCharsPerSource,[int]$complexityPlan.EvidenceCharsPerSource)
-    $targetWords=if($null -ne $releaseProfile.PSObject.Properties['WebSynthesisTargetWords']){[int]$releaseProfile.WebSynthesisTargetWords}else{900}
-    $prompt = New-StreetResearchPrompt -FetchedSources $fetchedSources -EvidenceLedger $evidenceLedger -ModelEvidenceCharsPerSource $modelEvidenceChars -TargetWords $targetWords
+    $targetWords=if($null -ne $releaseProfile.PSObject.Properties['WebSynthesisTargetWords']){[int]$releaseProfile.WebSynthesisTargetWords}else{900};$targetWords=[Math]::Min(650,$targetWords)
+    # Use the exact RoleRunner context planner before invoking the model. The
+    # full 6000-char/provider evidence and controller ledger are retained above.
+    $packet=New-StreetBudgetedWebSynthesisPacket -FetchedSources $fetchedSources -EvidenceLedger $evidenceLedger -EvidenceCharsPerSource $modelEvidenceChars -TargetWords $targetWords -AttemptLabel 'street-synthesis-1' -ContextHint $contextHint
+    $modelEvidenceChars=[int]$packet.EvidenceCharsPerSource
+    $prompt=[string]$packet.Prompt
+    Add-ResultRow -Stage 'Synthesis context admission' -Status 'PASS' -Detail ('estimatedRequiredTokens='+[string]$packet.EstimatedRequiredTokens+' / safeMax='+[string]$packet.MaximumRequiredTokens+'; sourceChars='+[string]$modelEvidenceChars+'; modelLedgerChars='+[string]$packet.LedgerChars+'; attempts='+[string]$packet.Attempts+'; full source artifacts preserved.')
     . (Join-Path $resolvedRoot 'lib/EvidenceCoverage.ps1')
     $coverageRows=@(foreach($coverageSource in @($fetchedSources)){
         $selected=Limit-StreetEvidenceText -Text ([string]$coverageSource.Evidence) -MaximumCharacters $modelEvidenceChars
@@ -1347,10 +1578,12 @@ try {
     }
 
     Show-LiveStage -Action 'Checking' -Detail 'mission fit, evidence fidelity, limits, and controller-owned provenance'
-    $validation = Test-NativeStreetResearchOutput -Text $assistantText -EvidenceText $controllerEvidenceText -ControllerEvidenceSourceCount $fetchedSources.Count -ResearchQuestion $ResearchQuestion
+    $validation = Test-NativeStreetResearchOutput -Text $assistantText -EvidenceText $controllerEvidenceText -ControllerEvidenceSourceCount $fetchedSources.Count -ResearchQuestion $ResearchQuestion -Provisional:$provisionalSingleSource
     if (-not $validation.Success) {
             Add-ResultRow -Stage 'Street report validation' -Status 'WARN' -Detail ('First memo needs one bounded substantive repair: ' + (@($validation.Errors) -join '; '))
-            $retryPrompt = New-StreetResearchPrompt -FetchedSources $fetchedSources -PriorValidationErrors @($validation.Errors) -PriorMemo $assistantText -EvidenceLedger $evidenceLedger -ModelEvidenceCharsPerSource $modelEvidenceChars -TargetWords $targetWords
+            $repairPacket=New-StreetBudgetedWebSynthesisPacket -FetchedSources $fetchedSources -PriorValidationErrors @($validation.Errors) -PriorMemo $assistantText -EvidenceLedger $evidenceLedger -EvidenceCharsPerSource $modelEvidenceChars -TargetWords $targetWords -AttemptLabel 'street-synthesis-2' -ContextHint $contextHint
+            $retryPrompt=[string]$repairPacket.Prompt
+            Add-ResultRow -Stage 'Synthesis repair context admission' -Status 'PASS' -Detail ('estimatedRequiredTokens='+[string]$repairPacket.EstimatedRequiredTokens+' / safeMax='+[string]$repairPacket.MaximumRequiredTokens+'; sourceChars='+[string]$repairPacket.EvidenceCharsPerSource+'; modelLedgerChars='+[string]$repairPacket.LedgerChars+'; source manifest preserved.')
             $retryPromptPath = Join-Path $script:RunRoot 'street-synthesis-retry-prompt.txt'
             Write-Utf8NoBom -Path $retryPromptPath -Text ($retryPrompt + [Environment]::NewLine)
             $synthesis = Invoke-StreetSynthesis -PromptPath $retryPromptPath -AttemptLabel 'street-synthesis-2' -TimeoutSeconds $AgentTimeoutSeconds -ContextHint $contextHint
@@ -1373,7 +1606,7 @@ try {
                 Add-ResultRow -Stage 'DeepSeek runtime proof' -Status 'WARN' -Detail ('Retry completed on the expected model at the required context with mixed/CPU processor allocation. This is allowed. processor=' + [string]$processorState.Processor + '; context=' + [string]$processorState.ContextTokens + '; selectedContext=' + [string]$minimumContext)
             }
             Show-LiveStage -Action 'Checking' -Detail 'mission fit, evidence fidelity, limits, and controller-owned provenance'
-            $validation = Test-NativeStreetResearchOutput -Text $assistantText -EvidenceText $controllerEvidenceText -ControllerEvidenceSourceCount $fetchedSources.Count -ResearchQuestion $ResearchQuestion
+            $validation = Test-NativeStreetResearchOutput -Text $assistantText -EvidenceText $controllerEvidenceText -ControllerEvidenceSourceCount $fetchedSources.Count -ResearchQuestion $ResearchQuestion -Provisional:$provisionalSingleSource
     }
 
     if ($null -ne $validation.PSObject.Properties['Warnings'] -and @($validation.Warnings).Count -gt 0) {
@@ -1409,7 +1642,7 @@ try {
 
     $evidenceUrls=@($fetchedSources|ForEach-Object{[string]$_.Url}|Where-Object{$_}|Select-Object -Unique)
     $webEvidenceSources=@($evidenceUrls)+@($reviewEvidencePath,$sourceManifestPath,$sourceUrlsPath)
-    $webRecord=New-StreetArtifactCoreRecord -Role 'street' -ArtifactType 'web-research' -OutputClass 'working-brief' -RawPath $finalRawPath -Question $ResearchQuestion -EvidenceSources $webEvidenceSources -RawText $assistantText -NextAction 'Judge independently reviews this preserved Street report against REVIEW-EVIDENCE.md before any durable-learning promotion.' -Specialized ([pscustomobject]@{sourceCount=[int]$evidenceUrls.Count;sourceManifestPath=$sourceManifestPath;sourceUrlsPath=$sourceUrlsPath;sourceUrls=@($evidenceUrls)}) -Warnings @($validation.Warnings) -Status 'awaiting-louis'
+    $webRecord=New-StreetArtifactCoreRecord -Role 'street' -ArtifactType 'web-research' -OutputClass 'working-brief' -RawPath $finalRawPath -Question $ResearchQuestion -EvidenceSources $webEvidenceSources -RawText $assistantText -NextAction 'Judge independently reviews this preserved Street report against REVIEW-EVIDENCE.md before any durable-learning promotion.' -Specialized ([pscustomobject]@{sourceCount=[int]$evidenceUrls.Count;evidenceTier=$(if($provisionalSingleSource){'PROVISIONAL_SINGLE_SOURCE'}else{'CORROBORATED'});reviewRequired=[bool]$provisionalSingleSource;sourceManifestPath=$sourceManifestPath;sourceUrlsPath=$sourceUrlsPath;sourceUrls=@($evidenceUrls)}) -Warnings @($validation.Warnings) -Status 'awaiting-louis'
     [void](Write-StreetArtifactCoreRecord -Path (Join-Path $script:RunRoot 'FINAL-STREET-WEB-REPORT.record.json') -Record $webRecord)
     [void](Write-StreetPolishedArtifact -Path (Join-Path $script:RunRoot 'FINAL-STREET-WEB-REPORT.brief.md') -Record $webRecord -Title 'Street web working brief')
     if($QueueForReviewBacklog){

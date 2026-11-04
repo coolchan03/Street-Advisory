@@ -82,6 +82,39 @@ function Get-StreetDirectOllamaVisibleText {
     return ''
 }
 
+# Preserve a bounded Ollama HTTP error body. A bare 500 hides whether the runner
+# rejected a context allocation or failed to load a GPU backend. Do not log
+# prompts or dump unbounded server responses into the operator ledger.
+function Get-StreetDirectOllamaHttpFailureDetail {
+    param([Parameter(Mandatory=$true)][System.Exception]$Exception)
+    $cursor=$Exception
+    for($depth=0;$depth -lt 4 -and $null -ne $cursor;$depth++){
+        if($cursor -is [System.Net.WebException] -and $null -ne $cursor.Response){
+            $serverResponse=$cursor.Response
+            $status=if($serverResponse -is [System.Net.HttpWebResponse]){[int]$serverResponse.StatusCode}else{0}
+            $text=''
+            $stream=$null;$reader=$null
+            try{
+                $stream=$serverResponse.GetResponseStream()
+                if($null -ne $stream){
+                    $reader=New-Object IO.StreamReader($stream,[Text.Encoding]::UTF8)
+                    $buffer=New-Object char[] 2048
+                    $count=$reader.Read($buffer,0,$buffer.Length)
+                    if($count -gt 0){$text=(-join $buffer[0..($count-1)])}
+                }
+            }catch{}finally{
+                if($null -ne $reader){try{$reader.Dispose()}catch{}}
+                elseif($null -ne $stream){try{$stream.Dispose()}catch{}}
+            }
+            $text=($text -replace '[\x00-\x1F]+',' ').Trim()
+            if($text.Length -gt 700){$text=$text.Substring(0,700)}
+            return ('Ollama HTTP '+$status+$(if($text){'; server detail: '+$text}else{'; no response body'}))
+        }
+        $cursor=$cursor.InnerException
+    }
+    return ''
+}
+
 function Invoke-StreetDirectOllamaJsonStreamMonitored {
     param(
         [Parameter(Mandatory=$true)][string]$Uri,
@@ -181,7 +214,9 @@ function Invoke-StreetDirectOllamaJsonStreamMonitored {
         $controlAction='';if(Get-Command Get-StreetControlActionFromException -CommandType Function -ErrorAction SilentlyContinue){try{$controlAction=Get-StreetControlActionFromException -Exception $_.Exception}catch{}}
         if(-not[string]::IsNullOrWhiteSpace($controlAction)){throw}
         if($_.Exception -is [System.TimeoutException]){throw}
-        throw ('Direct Ollama streaming HTTP request failed: '+[string]$_.Exception.Message)
+        $httpDetail=Get-StreetDirectOllamaHttpFailureDetail -Exception $_.Exception
+        $detail=if([string]::IsNullOrWhiteSpace($httpDetail)){[string]$_.Exception.Message}else{$httpDetail+' | '+[string]$_.Exception.Message}
+        throw ('Direct Ollama streaming HTTP request failed: '+$detail)
     }finally{
         if($null -ne $requestStream){try{$requestStream.Dispose()}catch{}}
         if($null -ne $reader){try{$reader.Dispose()}catch{}}

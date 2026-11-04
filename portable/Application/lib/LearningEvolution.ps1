@@ -67,7 +67,13 @@ function Invoke-StreetEvolutionRequest {
         $errorText=[string]$stderr.GetAwaiter().GetResult()
         if($errorText.Length -gt 4000){$errorText=$errorText.Substring(0,4000)}
         [void]$stdout.GetAwaiter().GetResult()
-        if(-not(Test-Path -LiteralPath $outputPath -PathType Leaf)){throw ('Governed-learning response missing; exit='+$code+'; '+$errorText)}
+        if(-not(Test-Path -LiteralPath $outputPath -PathType Leaf)){
+            # An import-time portable Python stdlib read error occurs before the governed action runs.
+            # Distinguish this recoverable host I/O failure from an actual missing/broken configuration.
+            $pythonImportIo=([int]$code -eq 1 -and $errorText -match '(?s)\bimport json\b.*OSError:\s*\[Errno 22\]\s*Invalid argument:[^\r\n]*encoder\.py')
+            if($pythonImportIo){throw ('PYTHON_RUNTIME_TRANSIENT_IO: Python failed to read json/encoder.py before governed action startup; '+$errorText)}
+            throw ('Governed-learning response missing; exit='+$code+'; '+$errorText)
+        }
         # Safeguard: reject oversized helper output before reading it into memory.
         $response=Read-StreetJsonBounded -Path $outputPath -MaximumBytes 16777216 -Description 'governed-learning response'
         if([int]$response.schemaVersion -ne 1 -or [string]$response.requestId -cne $requestId -or $response.success -isnot [bool]){throw 'Stale or malformed governed-learning response.'}
@@ -81,18 +87,44 @@ function Invoke-StreetEvolutionRequest {
 
 function Test-StreetEvolutionTransport {
     param([ValidateRange(5,60)][int]$TimeoutSeconds=20)
-    $preflightRoot=Join-Path ([IO.Path]::GetTempPath()) ('StreetEvolutionPreflight-'+[guid]::NewGuid().ToString('N'))
-    try{
+    # R5 P3-01: a 20s one-shot snapshot timed out on a RAM-constrained
+    # portable/exFAT host, ending the entire learning cycle. The preflight
+    # is a read-only snapshot of a NEW isolated root, so a second attempt is
+    # safe. Raise only this diagnostic request's time allowance; do not
+    # extend model inference, change source data, or retry unsafe actions.
+    $fastSeconds=[Math]::Max(45,[int]$TimeoutSeconds)
+    $recoverySeconds=[Math]::Min(120,[Math]::Max(90,$fastSeconds*2))
+    $attempts=@($fastSeconds,$recoverySeconds)
+    $clock=[Diagnostics.Stopwatch]::StartNew()
+    $lastFailure=''
+    for($attempt=0;$attempt -lt $attempts.Count;$attempt++){
+        $preflightRoot=Join-Path ([IO.Path]::GetTempPath()) ('StreetEvolutionPreflight-'+[guid]::NewGuid().ToString('N'))
         $scope='preflight-'+[guid]::NewGuid().ToString('N')
-        $result=Invoke-StreetEvolutionRequest -Action 'snapshot' -Root $preflightRoot -Scope $scope -TimeoutSeconds $TimeoutSeconds
-        if($null -eq $result){throw 'snapshot returned no result'}
-        $python=$script:StreetEvolutionPython
-        return [pscustomobject]@{Success=$true;PythonPath=[string]$python.Path;PythonVersion=[string]$python.Version;Scope=$scope}
-    }catch{
-        throw ('GOVERNED_LEARNING_TRANSPORT: '+$_.Exception.Message)
-    }finally{
-        if(Test-Path -LiteralPath $preflightRoot -PathType Container){Remove-StreetEvolutionOwnedTempTree -Path $preflightRoot -Kind preflight}
+        try{
+            $result=Invoke-StreetEvolutionRequest -Action 'snapshot' -Root $preflightRoot -Scope $scope -TimeoutSeconds ([int]$attempts[$attempt])
+            if($null -eq $result){throw 'snapshot returned no result'}
+            $python=$script:StreetEvolutionPython
+            return [pscustomobject]@{
+                Success=$true;PythonPath=[string]$python.Path;PythonVersion=[string]$python.Version
+                Scope=$scope;RetryCount=$attempt;ElapsedSeconds=[Math]::Round($clock.Elapsed.TotalSeconds,1)
+                AdmissionTimeoutSeconds=[int]$attempts[$attempt]
+            }
+        }catch{
+            $lastFailure=[string]$_.Exception.Message
+            $transient=($lastFailure -match '(?i)Governed-learning helper timed out|^PYTHON_RUNTIME_TRANSIENT_IO:')
+            if($attempt -eq 0 -and $transient){
+                Write-Warning ('Governed-learning preflight was slow after '+$fastSeconds+'s; retrying ONE fresh, read-only P-drive snapshot with '+$recoverySeconds+'s deadline. Evidence preserved.')
+                Start-Sleep -Milliseconds 900
+                continue
+            }
+            throw ('GOVERNED_LEARNING_TRANSPORT: '+$lastFailure+'; attempts='+($attempt+1)+'; elapsedSeconds='+[Math]::Round($clock.Elapsed.TotalSeconds,1))
+        }finally{
+            if(Test-Path -LiteralPath $preflightRoot -PathType Container){
+                Remove-StreetEvolutionOwnedTempTree -Path $preflightRoot -Kind preflight
+            }
+        }
     }
+    throw ('GOVERNED_LEARNING_TRANSPORT: '+$lastFailure)
 }
 
 function Get-StreetEvolutionSnapshot {

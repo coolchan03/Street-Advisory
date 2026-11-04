@@ -59,6 +59,7 @@ $script:RunLogReady=$false
 $script:ReliabilitySessionId=[Guid]::NewGuid().ToString('N')
 $script:ReliabilityStateBase=Get-StreetAdvisoryHome
 $script:LastRuntimeFingerprint=''
+$script:PythonIoRecoveryAttempts=0
 
 function Write-RunLine([string]$Status,[string]$Text){
     $line=(Get-Date).ToString('HH:mm:ss')+' ['+$Status+'] '+$Text
@@ -106,6 +107,17 @@ function Test-StreetNonRetryableLearningFailure {
 
 function Get-StreetLearningFailureClassification {
     param([AllowEmptyString()][string]$Message='')
+    if($Message -match '^PYTHON_RUNTIME_TRANSIENT_IO:'){return 'TRANSIENT_PYTHON_IO'}
+    # A Windows removable-drive I/O failure during a Python stdlib import is not
+    # proof that the governed helper is misconfigured. The transport wrapper
+    # prepends "Governed-learning response missing" to the Python traceback,
+    # which otherwise triggers the deterministic fail-closed rule below.
+    # Match only the precise errno/path/traceback combination, not arbitrary
+    # Python failures, and reuse the existing bounded (10/30/90s) recovery.
+    if($Message -match '(?is)Governed-learning response missing;\s*exit=\d+;\s*Traceback' -and
+       $Message -match '(?im)^\s*OSError:\s*\[Errno 22\]\s*Invalid argument:.*P:\\+[^\r\n]*\\+Runtime\\+Python\\+Lib\\+[^\r\n]+\.py'){
+        return 'TRANSIENT_PYTHON_IO'
+    }
     if(Test-StreetNonRetryableLearningFailure -Message $Message){return 'DETERMINISTIC_CONFIGURATION'}
     if($Message -match '^(?:RESOURCE_PRESSURE_|MEMORY_LOW_EXTENDED_DEFERRED:|MEMORY_CRITICAL:|DISK_CRITICAL:)'){return 'RESOURCE_PRESSURE'}
     if(Test-StreetTransientHostRuntimeMessage -Message $Message){return 'TRANSIENT_HOST_RUNTIME'}
@@ -249,9 +261,14 @@ try{
         Save-StreetLearningState -Paths $Paths -State $State -ReleaseVersion ([string]$ReleaseProfile.Version)
     }
     Write-RunLine PASS ('Controller lock acquired at PID '+$PID+'.')
+    Write-RunLine INFO 'STARTUP_PHASE: state loaded and accepted work reconciled; entering supervised cycle preflight.'
+    [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'first-cycle-start' -Health 'RECOVERING')
     $hostRecoveryAttempt=0
     # Long-run survival: after the strict failure streak, unclassified/transient failures back off (bounded, escalating) instead of ending a 24h+ run.
     $script:LastRunHealthAt=(Get-Date).AddDays(-1)
+    # Cache cleanup is a low-priority, owner-aware P-only background task.
+    # Never synchronously delete thousands of USB files in the learning loop.
+    $script:LastCacheHousekeepingAt=(Get-Date).AddHours(-4)
     $runHealthInterval=if($null -ne $ReleaseProfile.PSObject.Properties['RunHealthIntervalSeconds']){[int]$ReleaseProfile.RunHealthIntervalSeconds}else{3600};if($runHealthInterval -lt 60){$runHealthInterval=60}
     $artifactRetentionDays=if($null -ne $ReleaseProfile.PSObject.Properties['ArtifactRetentionDays']){[int]$ReleaseProfile.ArtifactRetentionDays}else{30}
     $artifactRetentionKeep=if($null -ne $ReleaseProfile.PSObject.Properties['ArtifactRetentionKeepNewest']){[int]$ReleaseProfile.ArtifactRetentionKeepNewest}else{300}
@@ -263,7 +280,10 @@ try{
     do{
         if(Test-Path -LiteralPath $Paths.StopFile -PathType Leaf){Write-RunLine INFO 'Stop file detected; ending after the last committed cycle.';Remove-Item -LiteralPath $Paths.StopFile -Force -ErrorAction SilentlyContinue;break}
         try{
+            Write-RunLine INFO 'CYCLE_PHASE: preflight resource checks started.'
+            [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'cycle-preflight' -Health 'RECOVERING')
             $cyclePreflight=Invoke-StreetReliabilityPreflight -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode
+            Write-RunLine INFO ('CYCLE_PHASE: preflight finished; resourceHealth='+[string]$cyclePreflight.Health+'.')
             if([string]$cyclePreflight.Health -ne 'ACTIVE'){Write-RunLine WARN ('Reliability resource warning before model work: '+[string]$cyclePreflight.Health+'.')}
             $currentFingerprint=Get-StreetUnattendedRuntimeFingerprint -Transport $transport
             if([string]$currentFingerprint.Fingerprint -ne $script:LastRuntimeFingerprint){
@@ -274,11 +294,14 @@ try{
                 $currentFingerprint=Get-StreetUnattendedRuntimeFingerprint -Transport $transport
                 $script:LastRuntimeFingerprint=[string]$currentFingerprint.Fingerprint
             }
+            Write-RunLine INFO 'CYCLE_PHASE: selecting pending work (governed ledger).'
+            [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'select-work' -Health 'RECOVERING')
             $currentWorkId=Get-StreetCurrentPendingWorkId
+            Write-RunLine INFO ('CYCLE_PHASE: dispatching learning cycle; pendingWorkId='+[string]$currentWorkId+'.')
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'cycle-running' -WorkId $currentWorkId -Health 'BUSY')
             $result=Invoke-StreetLearningCycle -Paths $Paths -State $State -PackRoot $PackRoot -Mode $Mode -StreetAgentId $StreetAgentId -LouisAgentId $LouisAgentId -ManagerAgentId $ManagerAgentId -TimeoutSeconds ([int]$ReleaseProfile.AgentTimeoutSeconds) -CaineEvery $CaineEvery -MaxSectionPages ([int]$ReleaseProfile.MaxStudySectionPages) -MaxSectionTextChars ([int]$ReleaseProfile.MaxStudySourceChars) -Compact:$Compact
-            $State.consecutiveFailureCount=0;$State.lastFailureAt='';$State.lastFailureMessage='';$hostRecoveryAttempt=0
-            if([string]$result -eq 'source-limited-no-fresh-evidence'){$State.sourceLimitedStreak=[int]$State.sourceLimitedStreak+1}elseif([string]$result -eq 'web'){$State.sourceLimitedStreak=0}
+            $State.consecutiveFailureCount=0;$State.lastFailureAt='';$State.lastFailureMessage='';$hostRecoveryAttempt=0;$script:PythonIoRecoveryAttempts=0
+            if([string]$result -eq 'source-limited-no-fresh-evidence'){$State.sourceLimitedStreak=[int]$State.sourceLimitedStreak+1}elseif([string]$result -in @('web','web-provisional')){$State.sourceLimitedStreak=0}
             Save-StreetLearningState -Paths $Paths -State $State -ReleaseVersion ([string]$ReleaseProfile.Version)
             [void](Write-StreetControllerHeartbeat -StateBase $script:ReliabilityStateBase -Release ([string]$ReleaseProfile.Version) -SessionId $script:ReliabilitySessionId -Mode $Mode -Phase 'cycle-complete' -Health 'ACTIVE')
             # Hourly observability + housekeeping; both are best-effort and cannot affect the cycle result.
@@ -288,6 +311,22 @@ try{
                 if($null -ne $healthSnap){Write-RunLine $(if([string]$healthSnap.health -eq 'HEALTHY'){'INFO'}else{'WARN'}) ('RUN_HEALTH '+[string]$healthSnap.health+' | cycles total='+[string]$healthSnap.cycles.total+' last1h='+[string]$healthSnap.cycles.last1h+' last6h='+[string]$healthSnap.cycles.last6h+$(if($healthSnap.flags.Count -gt 0){' | '+(@($healthSnap.flags) -join '; ')}else{''}))}
                 $retentionRemoved=Invoke-StreetArtifactRetention -Paths $Paths -RetentionDays $artifactRetentionDays -KeepNewest $artifactRetentionKeep
                 if([int]$retentionRemoved -gt 0){Write-RunLine INFO ('Retention removed '+[string]$retentionRemoved+' raw web-research run folder(s) older than '+[string]$artifactRetentionDays+' days.')}
+            }
+            if(((Get-Date)-$script:LastCacheHousekeepingAt).TotalHours -ge 4){
+                $script:LastCacheHousekeepingAt=Get-Date
+                try{
+                    $gcScript=Join-Path $PackRoot 'tools\STREET-CACHE-HOUSEKEEPING.ps1'
+                    if(Test-Path -LiteralPath $gcScript -PathType Leaf){
+                        $runningGc=@(Get-CimInstance Win32_Process -ErrorAction Stop|Where-Object{
+                            $_.Name -eq 'powershell.exe' -and ([string]$_.CommandLine).Contains('STREET-CACHE-HOUSEKEEPING') -and ([string]$_.CommandLine).Contains($PackRoot)
+                        })
+                        if($runningGc.Count -eq 0){
+                            $gcArgs=@('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$gcScript+'"'),'-Apply','-NoPause')
+                            $gcProcess=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $gcArgs -WorkingDirectory $PackRoot -WindowStyle Hidden -PassThru -ErrorAction Stop
+                            Write-RunLine INFO ('Portable cache housekeeping launched asynchronously; PID='+[string]$gcProcess.Id+'; only aged owned session caches may be deleted.')
+                        }else{Write-RunLine INFO 'Portable cache housekeeping already running; duplicate cleanup skipped.'}
+                    }
+                }catch{Write-RunLine WARN ('Portable cache housekeeping deferred: '+$_.Exception.Message)}
             }
             if([string]$result -in @('source-limited-no-fresh-evidence','review-rejected-no-acceptance','semantic-rejected-no-acceptance','transient-infrastructure-retry','transient-infrastructure-rotated','provider-cooldown-wait')){
                 $noReportMessage=switch([string]$result){
@@ -300,6 +339,9 @@ try{
                 }
                 Write-RunLine INFO ($noReportMessage+' webCycles='+[string]$State.webCycleCount+'; source history and evidence rules preserved.')
                 if($Compact){[void](Write-StreetConsoleBestEffort -Text $noReportMessage -ForegroundColor 'Yellow')}
+            }elseif([string]$result -eq 'web-provisional'){
+                $failureCooldownRound=0
+                Write-RunLine PASS ('PROVISIONAL LEARNING PRESERVED: one-source observation needs further review; provisional='+[string]$State.provisionalWebCount+'; acceptedWeb='+[string]$State.webCycleCount+'; managerReviews='+[string]$State.managerReviewCount+'.')
             }else{
                 $failureCooldownRound=0
                 Write-RunLine PASS ('Committed cycle: '+$result+'. documentSections='+[string]$State.documentSectionCount+'; webCycles='+[string]$State.webCycleCount+'; managerReviews='+[string]$State.managerReviewCount+'.')
@@ -337,6 +379,15 @@ try{
             }
             $failureMessage=$_.Exception.Message
             $failureClass=Get-StreetLearningFailureClassification -Message $failureMessage
+            if($failureClass -eq 'TRANSIENT_PYTHON_IO'){
+                $script:PythonIoRecoveryAttempts++
+                if($script:PythonIoRecoveryAttempts -gt 3){throw 'PYTHON_RUNTIME_IO_PERSISTENT: P-drive Python file read failed repeatedly; inspect storage.'}
+                $delay=[int](10*[Math]::Pow(3,$script:PythonIoRecoveryAttempts-1))
+                Write-RunLine WARN ('PYTHON_RUNTIME_IO attempt '+$script:PythonIoRecoveryAttempts+'/3; preserved work; retry after '+$delay+' seconds.')
+                if($Once){throw}
+                if(-not(Wait-StreetControllerResponsive -Seconds $delay -StopFile $Paths.StopFile)){break}
+                continue
+            }
             if($failureClass -eq 'RESOURCE_PRESSURE'){
                 $resourceRetrySeconds=[int]$ReleaseProfile.ReliabilityResourcePressureRetrySeconds
                 if($resourceRetrySeconds -le 0){$resourceRetrySeconds=60}

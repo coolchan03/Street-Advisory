@@ -582,6 +582,11 @@ $portableReleaseProfile=Get-StreetAdvisoryReleaseProfile
 $dashboardReadyBaseSeconds=[int]$portableReleaseProfile.PortableDashboardReadyTimeoutSeconds
 $dashboardReadyMaximumSeconds=[int]$portableReleaseProfile.PortableDashboardReadyTimeoutMaximumSeconds
 $dashboardReadyTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds $dashboardReadyBaseSeconds -TimingScale $hostTimingScale -MaximumSeconds $dashboardReadyMaximumSeconds
+# Slow P-only/exFAT cold reads can take longer than the generic dashboard gate.
+# Keep a finite deadline, but do not kill a healthy, still-initializing console at 180s.
+if($env:STREET_ADVISORY_P_ONLY -eq '1' -and [int]$hostReadiness.SmallFileLatencyMs -ge 750){
+    $dashboardReadyTimeoutSeconds=[Math]::Max($dashboardReadyTimeoutSeconds,900)
+}
 $mediaIdentityCheckIntervalSeconds=[int][Math]::Min(30,[Math]::Max(5,[Math]::Ceiling(5.0*$hostTimingScale)))
 $dashboardPollMilliseconds=[int][Math]::Min(2000,[Math]::Max(200,[Math]::Ceiling(200.0*$hostTimingScale)))
 $hostReadinessPath=Join-Path $startupDiagnosticRoot 'HOST-READINESS-LATEST.json'
@@ -625,14 +630,24 @@ Set-StreetPortableStartupPhase -Phase 'legacy-state-migration' -Message 'Checkin
 $legacyMigration=Repair-StreetPortableLegacyHybridStateIfNeeded -PortableRoot $Root -Manifest $manifest -ShowProgress
 if([bool]$legacyMigration.Migrated){Write-Host ('Portable startup: '+[string]$legacyMigration.Detail) -ForegroundColor Green}
 Set-StreetPortableStartupPhase -Phase 'usb-authoritative-state' -Message 'Binding Street durable memory directly to USB and creating a disposable short OpenClaw execution session.'
+Set-StreetPortableStartupPhase -Phase 'usb-runtime-provenance' -Message 'Validating exact disposable OpenClaw library build and P-drive work base.'
 $ephemeralRuntimeProvenance=Assert-StreetPortableEphemeralRuntimeProvenance -Rebind
 Write-Host ('Portable startup: disposable OpenClaw runtime provenance PASS | build='+[string]$ephemeralRuntimeProvenance.ControlBuild+' | workBase='+[string]$ephemeralRuntimeProvenance.WorkBase+' | source='+[string]$ephemeralRuntimeProvenance.LibraryPath) -ForegroundColor DarkCyan
+Set-StreetPortableStartupPhase -Phase 'usb-legacy-cache-check' -Message 'Checking legacy ownership markers; old disposable sessions are deferred for offline cleanup rather than recursively deleted during startup.'
 $legacyCacheGate=Resolve-StreetPortableLegacyOpenClawCacheForDisposableMode -PortableRoot $Root -Manifest $manifest
 Write-Host ('Portable startup: '+[string]$legacyCacheGate.Detail) -ForegroundColor DarkCyan
+Set-StreetPortableStartupPhase -Phase 'usb-runtime-session-create' -Message 'Creating bounded P-only runtime session ownership record.'
 $usbSession=Start-StreetPortableUsbStateSession -PortableRoot $Root -Manifest $manifest
 $runtimeDir=[string]$usbSession.RuntimeRoot
 $ollamaProfileRoot=[IO.Path]::GetFullPath((Join-Path ([string]$hostTempSession.Root) 'ollama-profile'))
 $openClawOriginal=$openclaw
+# A P-only launch maps LOCALAPPDATA into the same exFAT volume as the sealed
+# OpenClaw runtime. Do not mirror tens of thousands of files from P back to P
+# for a supposed NTFS performance cache: execute the sealed P runtime directly.
+if([IO.Path]::GetPathRoot([string]$env:LOCALAPPDATA).Equals([IO.Path]::GetPathRoot($Root),[StringComparison]::OrdinalIgnoreCase)){
+    $env:STREET_ADVISORY_PORTABLE_DISABLE_RUNTIME_STAGE='1'
+    Write-Host 'Portable startup: P-only mode, redundant same-volume OpenClaw runtime staging disabled.' -ForegroundColor DarkCyan
+}
 
 if($useOpenClawEphemeralState){
     Set-StreetPortableStartupPhase -Phase 'openclaw-disposable-session' -Message 'Creating a fresh short host-local OpenClaw execution session from the USB config seed; no cache/session tree is synchronized.'
@@ -1295,7 +1310,7 @@ function Register-StreetPortableModelTierFailure {
     Write-Host 'Portable startup: private OpenClaw gateway ready.' -ForegroundColor Green
     Set-StreetPortableStartupPhase -Phase 'runtime-handoff' -Message 'Verifying private Ollama and OpenClaw loopback readiness with a bounded stabilization window.'
     Write-Host 'Portable startup: verifying private Ollama and OpenClaw readiness...' -ForegroundColor Cyan
-    $handoffDeadlineSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 12 -TimingScale $hostTimingScale -MaximumSeconds 60
+    $handoffDeadlineSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 60 -TimingScale $hostTimingScale -MaximumSeconds 180
     if($FocusedGatewayStreetCertification){$handoffDeadlineSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds ([Math]::Min(30,$handoffDeadlineSeconds)) -ReserveSeconds 315 -MinimumSeconds 8 -Phase 'runtime handoff'}
     Write-Host ('Portable startup: verifying private Ollama and OpenClaw readiness ('+[string]$handoffDeadlineSeconds+'s stabilization window)...') -ForegroundColor Cyan
     $handoffClock=[Diagnostics.Stopwatch]::StartNew();$handoffAttempt=0;$handoff=$null
@@ -1407,23 +1422,26 @@ function Register-StreetPortableModelTierFailure {
     $dashboard=Join-Path $appRoot 'Street-Advisory-Dashboard.ps1'
     if(-not(Test-Path -LiteralPath $dashboard -PathType Leaf)){throw 'Street-Advisory-Dashboard.ps1 is missing from portable Application.'}
     $dashboardReadyFile=Join-Path $runtimeDir 'dashboard-first-menu.ready'
+    $dashboardProgressFile=Join-Path $runtimeDir 'dashboard-startup.progress.txt'
     $env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_FILE=$dashboardReadyFile
     $dashboardRestartCount=0
-    $dashboardSharedConsole=(-not $CertificationMode)
+    # Always give the operator a real, separately visible interactive dashboard console.
+    # The launcher retains private-service ownership and closes/hides after handoff.
+    $dashboardSharedConsole=$false
     do{
         if(Test-Path -LiteralPath $dashboardReadyFile -PathType Leaf){Remove-Item -LiteralPath $dashboardReadyFile -Force -ErrorAction Stop}
+        if(Test-Path -LiteralPath $dashboardProgressFile -PathType Leaf){Remove-Item -LiteralPath $dashboardProgressFile -Force -ErrorAction SilentlyContinue}
         $dashboardReadyNonce=[guid]::NewGuid().ToString('N')
         $env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_NONCE=$dashboardReadyNonce
         # F40: use the shared PowerShell child launcher so the dashboard is placed
         # in Street's kill-on-parent-close Job Object. This also removes a second
         # hand-written ProcessStartInfo implementation from the portable path.
-        # F137: one window. The dashboard now runs inside this same console instead of opening
-        # a second PowerShell window (hiding the launcher window does not work under Windows
-        # Terminal, the Windows 11 default). It is still placed in Street's kill-on-parent-close
-        # Job Object. Certification smoke keeps the original separate-window path.
-        if($dashboardSharedConsole){
+        # The shared-console -NoNewWindow mode could leave the dashboard alive without
+        # completing its input/first-menu handshake. Use a visible dedicated console for
+        # normal operation; certification retains its isolated hidden smoke console.
+        if(-not $CertificationMode){
             $dashboardArgText=(@(Get-StreetPowerShellFileArguments -ScriptPath $dashboard -Arguments @())|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
-            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -NoNewWindow -PassThru -ErrorAction Stop
+            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -WindowStyle Normal -PassThru -ErrorAction Stop
             $null=$dashboardProc.Handle  # cache the handle so ExitCode is available after exit
             Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue  # one-shot: a dashboard restart must not start the exam again
             try{[void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)}catch{Write-Warning ('Portable startup: dashboard Job Object containment was not applied: '+$_.Exception.Message)}
@@ -1470,6 +1488,9 @@ function Register-StreetPortableModelTierFailure {
                             }catch{}
                         }
                     }
+                }
+                if(-not $CertificationMode -and (Test-Path -LiteralPath $dashboardProgressFile -PathType Leaf)){
+                    try{$progressTail=@(Get-Content -LiteralPath $dashboardProgressFile -Tail 8 -ErrorAction Stop);$dashboardChildDetail+=' startup milestones: '+($progressTail -join ' | ')}catch{}
                 }
                 throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.'+$dashboardChildDetail)
             }

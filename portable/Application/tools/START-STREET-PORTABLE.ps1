@@ -625,14 +625,24 @@ Set-StreetPortableStartupPhase -Phase 'legacy-state-migration' -Message 'Checkin
 $legacyMigration=Repair-StreetPortableLegacyHybridStateIfNeeded -PortableRoot $Root -Manifest $manifest -ShowProgress
 if([bool]$legacyMigration.Migrated){Write-Host ('Portable startup: '+[string]$legacyMigration.Detail) -ForegroundColor Green}
 Set-StreetPortableStartupPhase -Phase 'usb-authoritative-state' -Message 'Binding Street durable memory directly to USB and creating a disposable short OpenClaw execution session.'
+Set-StreetPortableStartupPhase -Phase 'usb-runtime-provenance' -Message 'Validating exact disposable OpenClaw library build and P-drive work base.'
 $ephemeralRuntimeProvenance=Assert-StreetPortableEphemeralRuntimeProvenance -Rebind
 Write-Host ('Portable startup: disposable OpenClaw runtime provenance PASS | build='+[string]$ephemeralRuntimeProvenance.ControlBuild+' | workBase='+[string]$ephemeralRuntimeProvenance.WorkBase+' | source='+[string]$ephemeralRuntimeProvenance.LibraryPath) -ForegroundColor DarkCyan
+Set-StreetPortableStartupPhase -Phase 'usb-legacy-cache-check' -Message 'Checking legacy ownership markers; old disposable sessions are deferred for offline cleanup rather than recursively deleted during startup.'
 $legacyCacheGate=Resolve-StreetPortableLegacyOpenClawCacheForDisposableMode -PortableRoot $Root -Manifest $manifest
 Write-Host ('Portable startup: '+[string]$legacyCacheGate.Detail) -ForegroundColor DarkCyan
+Set-StreetPortableStartupPhase -Phase 'usb-runtime-session-create' -Message 'Creating bounded P-only runtime session ownership record.'
 $usbSession=Start-StreetPortableUsbStateSession -PortableRoot $Root -Manifest $manifest
 $runtimeDir=[string]$usbSession.RuntimeRoot
 $ollamaProfileRoot=[IO.Path]::GetFullPath((Join-Path ([string]$hostTempSession.Root) 'ollama-profile'))
 $openClawOriginal=$openclaw
+# A P-only launch maps LOCALAPPDATA into the same exFAT volume as the sealed
+# OpenClaw runtime. Do not mirror tens of thousands of files from P back to P
+# for a supposed NTFS performance cache: execute the sealed P runtime directly.
+if([IO.Path]::GetPathRoot([string]$env:LOCALAPPDATA).Equals([IO.Path]::GetPathRoot($Root),[StringComparison]::OrdinalIgnoreCase)){
+    $env:STREET_ADVISORY_PORTABLE_DISABLE_RUNTIME_STAGE='1'
+    Write-Host 'Portable startup: P-only mode, redundant same-volume OpenClaw runtime staging disabled.' -ForegroundColor DarkCyan
+}
 
 if($useOpenClawEphemeralState){
     Set-StreetPortableStartupPhase -Phase 'openclaw-disposable-session' -Message 'Creating a fresh short host-local OpenClaw execution session from the USB config seed; no cache/session tree is synchronized.'

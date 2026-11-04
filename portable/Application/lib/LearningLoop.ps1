@@ -43,6 +43,7 @@ function Get-StreetLearningPaths {
         Knowledge = Join-Path $learningRoot 'knowledge'
         KnowledgeRecords = Join-Path $learningRoot 'knowledge\records'
         AcceptedWork = Join-Path $learningRoot 'accepted-work'
+        ProvisionalWeb = Join-Path $learningRoot 'provisional-web'
         KnowledgeLifecycleIndex = Join-Path $learningRoot 'knowledge\lifecycle-index.json'
         State = Join-Path $learningRoot 'state.json'
         Lock = Join-Path $learningRoot 'unattended.lock.json'
@@ -54,7 +55,7 @@ function Get-StreetLearningPaths {
     if(-not(Get-Command Assert-StreetNoReparsePointAncestors -CommandType Function -ErrorAction SilentlyContinue)){throw 'PathCompat.ps1 must be loaded before LearningLoop.ps1.'}
     # Validate each parent before creating descendants. The old create-all-then-check
     # order could traverse an already-existing junction/symlink before detecting it.
-    foreach($folder in @($paths.AppRoot,$paths.LearningRoot,$paths.DropboxRoot,$paths.Documents,$paths.Web,$paths.Reviews,$paths.Feedback,$paths.Knowledge,$paths.KnowledgeRecords,$paths.AcceptedWork)|Select-Object -Unique){
+    foreach($folder in @($paths.AppRoot,$paths.LearningRoot,$paths.DropboxRoot,$paths.Documents,$paths.Web,$paths.Reviews,$paths.Feedback,$paths.Knowledge,$paths.KnowledgeRecords,$paths.AcceptedWork,$paths.ProvisionalWeb)|Select-Object -Unique){
         [void](Assert-StreetNoReparsePointAncestors -Path $folder -AllowMissingLeaf -Description 'Street Advisory learning/dropbox storage')
         New-Item -ItemType Directory -Path $folder -Force|Out-Null
         [void](Assert-StreetNoReparsePointAncestors -Path $folder -Description 'Street Advisory learning/dropbox storage')
@@ -124,6 +125,7 @@ function Read-StreetLearningState {
             recentCommittedIds = @()
             sourceLimitedWebQuestions = @()
             webCycleCount = 0
+            provisionalWebCount = 0
             documentSectionCount = 0
             managerReviewCount = 0
             lastManagerReviewedWorkCount = 0
@@ -161,7 +163,7 @@ function Read-StreetLearningState {
             }
             $state.$streetListName=$streetFlat.ToArray()
         }
-        foreach($counterName in @('webCycleCount','documentSectionCount','managerReviewCount','lastManagerReviewedWorkCount','lastManagerReviewedFeedbackCount','consecutiveFailureCount','webInfrastructureRetryCount')){
+        foreach($counterName in @('webCycleCount','provisionalWebCount','documentSectionCount','managerReviewCount','lastManagerReviewedWorkCount','lastManagerReviewedFeedbackCount','consecutiveFailureCount','webInfrastructureRetryCount')){
             if($null -eq $state.PSObject.Properties[$counterName]){$state|Add-Member -NotePropertyName $counterName -NotePropertyValue 0 -Force}
         }
         foreach($textProperty in @('lastFailureAt','lastFailureMessage','webInfrastructureRetryQuestion','webProviderCooldownUntilUtc','pendingManagerRoutingReviewPath','pendingManagerRoutingTaskId')){
@@ -216,6 +218,7 @@ function Read-StreetLearningState {
 function Save-StreetLearningState {
     param([Parameter(Mandatory=$true)]$Paths,[Parameter(Mandatory=$true)]$State,[string]$ReleaseVersion='')
     if($null -eq $State.PSObject.Properties['generation']){$State|Add-Member -NotePropertyName generation -NotePropertyValue 0 -Force}
+    if($null -eq $State.PSObject.Properties['provisionalWebCount']){$State|Add-Member -NotePropertyName provisionalWebCount -NotePropertyValue 0 -Force}
     if($null -eq $State.PSObject.Properties['sourceLimitedStreak']){$State|Add-Member -NotePropertyName sourceLimitedStreak -NotePropertyValue 0 -Force}
     if($null -eq $State.PSObject.Properties['webProviderCooldownUntilUtc']){$State|Add-Member -NotePropertyName webProviderCooldownUntilUtc -NotePropertyValue '' -Force}
     if($null -eq $State.PSObject.Properties['recentCommittedIds']){$State|Add-Member -NotePropertyName recentCommittedIds -NotePropertyValue @() -Force}
@@ -490,14 +493,17 @@ function Invoke-StreetLearningNative {
                 }
                 try{$rawExitCode=$child.ExitCode;if($null -eq $rawExitCode){throw 'Process returned no exit code.'};$exitCode=[int]$rawExitCode}catch{throw ('EXIT_CODE_UNAVAILABLE: native learning child completed but its numeric exit code could not be read. '+$_.Exception.Message)}
             }else{
-                $LASTEXITCODE=$null
+                # Native commands set the global automatic exit-code variable. Clearing a
+                # function-local LASTEXITCODE shadows it and falsely reports exit 125
+                # even when the child exited zero and committed its success pointer.
+                $global:LASTEXITCODE=$null
                 & $Executable @Arguments 2>&1 | ForEach-Object {
                     $line=[string]$_
                     $lines.Add($line)
                     if(-not $Quiet){Write-Host $line}
                 }
-                if($null -eq $LASTEXITCODE){throw 'EXIT_CODE_UNAVAILABLE: native learning child returned no exit status.'}
-                $exitCode=[int]$LASTEXITCODE
+                if($null -eq $global:LASTEXITCODE){throw 'EXIT_CODE_UNAVAILABLE: native learning child returned no exit status.'}
+                $exitCode=[int]$global:LASTEXITCODE
             }
         }catch{
             $lines.Add('ERROR: '+$_.Exception.Message)
@@ -2886,6 +2892,8 @@ function Get-StreetWebSourceAuditUrls {
     if($null -eq $manifest.PSObject.Properties['schemaVersion'] -or [int]$manifest.schemaVersion -ne 1){throw ('Unsupported managed web source-manifest schema: '+[string]$manifest.schemaVersion)}
     $manifestUrls=@($manifest.sources|ForEach-Object{[string]$_.url}|Where-Object{$_ -match '^https?://'}|Select-Object -Unique)
     $requiredHosts=[int](Get-StreetAdvisoryReleaseProfile).WebEvidenceSourceMinimum
+    $isProvisional=($manifest.evidenceTier -eq 'PROVISIONAL_SINGLE_SOURCE' -and $manifest.needsFurtherReview -eq $true -and [int]$manifest.sourceCount -eq 1 -and [int]$manifest.distinctHostCount -eq 1)
+    if($isProvisional){$requiredHosts=1}
     $hosts=@($manifestUrls | ForEach-Object {
         $sourceUri=[uri]$_
         if($sourceUri.Scheme -notin @('http','https') -or [string]::IsNullOrWhiteSpace($sourceUri.DnsSafeHost)){throw 'Invalid managed web evidence URL.'}
@@ -3085,7 +3093,7 @@ function Invoke-StreetWebLearningCycle {
                 Update-StreetOpenQuestion -Paths $Paths -Question $question -Reasons @('source-limited: '+[string]$stopReason)
                 $nextQuestion=Advance-StreetLearningWebQuestion -State $State -CurrentQuestion $question -Paths $Paths -StreetAgentId $StreetAgentId -TimeoutSeconds $TimeoutSeconds -SkipCuriosity
                 if($Compact){Write-Host ((Get-Date).ToString('HH:mm:ss')+'  Fresh URL pool exhausted; rotating topic instead of repeating search: '+$nextQuestion) -ForegroundColor Yellow}
-                if($sourceExhaustionSkips -ge $maxSourceExhaustionSkips -or -not [string]::IsNullOrWhiteSpace($PeerNoteId)){
+                if($sourceExhaustionSkips -ge $maxSourceExhaustionSkips -or -not [string]::IsNullOrWhiteSpace($PeerNoteId) -or (Test-Path -LiteralPath $Paths.StopFile -PathType Leaf)){
                     return [pscustomobject]@{Success=$false;Skipped=$true;Reason='SOURCE_LIMITED_NO_FRESH_EVIDENCE';PeerNoteId=$PeerNoteId;TopicsRotated=$sourceExhaustionSkips;NextQuestion=$nextQuestion;LastDetail=$stopReason}
                 }
                 continue
@@ -3228,6 +3236,7 @@ function Invoke-StreetLearningCycle {
     }
 
     $webOutcome=Invoke-StreetWebLearningCycle -Paths $Paths -State $State -PackRoot $PackRoot -StreetAgentId $StreetAgentId -LouisAgentId $LouisAgentId -TimeoutSeconds $TimeoutSeconds -Compact:$Compact
+    if($null -ne $webOutcome -and $null -ne $webOutcome.PSObject.Properties['Provisional'] -and [bool]$webOutcome.Provisional){return 'web-provisional'}
     if($null -ne $webOutcome -and $null -ne $webOutcome.PSObject.Properties['Skipped'] -and [bool]$webOutcome.Skipped -and [string]$webOutcome.Reason -eq 'REVIEW_REJECTED'){return 'review-rejected-no-acceptance'}
     if($null -ne $webOutcome -and $null -ne $webOutcome.PSObject.Properties['Skipped'] -and [bool]$webOutcome.Skipped -and [string]$webOutcome.Reason -eq 'SOURCE_LIMITED_NO_FRESH_EVIDENCE'){
         return 'source-limited-no-fresh-evidence'

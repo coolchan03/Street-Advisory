@@ -916,7 +916,7 @@ if __name__=='__main__':
 '@
     [IO.File]::WriteAllText($helperPath,$helperSource,(New-Object Text.UTF8Encoding($false)))
     Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
-    $run=Invoke-StreetPortableCommandCapture -FilePath $python -Arguments @($helperPath,$Action,$state,$resultPath) -TimeoutSeconds 45
+    $run=Invoke-StreetPortableCommandCapture -FilePath $python -Arguments @($helperPath,$Action,$state,$resultPath) -TimeoutSeconds 180
     if(-not[bool]$run.Success){
         $detail=([string]$run.Output).Trim()
         if([string]::IsNullOrWhiteSpace($detail)){$detail='exit code '+[string]$run.ExitCode}

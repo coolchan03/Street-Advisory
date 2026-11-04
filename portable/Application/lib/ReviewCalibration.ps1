@@ -343,6 +343,18 @@ function Get-StreetCalibrationLouisVerdict {
     if([string]::IsNullOrWhiteSpace($Text)){return 'UNKNOWN'}
     if(Get-Command Get-LouisReviewVerdict -CommandType Function -ErrorAction SilentlyContinue){$v=Get-LouisReviewVerdict -Text $Text;if($v -in @('ACCEPT','ACCEPT_WITH_CAUTION','REVISE')){return $v}}
     $tail=if($Text.Length -gt 1800){$Text.Substring($Text.Length-1800)}else{$Text}
+    # Review models often emit a separate bold Markdown verdict such as
+    # **ACCEPT_WITH_CAUTION** beneath an 'Overall Judgment' heading. This is a
+    # complete, explicit verdict, not a failed review; preserve fail-closed UNKNOWN
+    # for text with no standalone final decision.
+    $standalone=[regex]::Matches($tail,'(?im)^\s*(?:#{1,6}\s*)?(?:[-*+]\s+|\d+[.)]\s+)?(?:\*{1,2})?\s*(?<v>ACCEPT_WITH_CAUTION|PASS_WITH_CAUTION|PASS WITH CAUTION|ACCEPT|REVISE|PASS|FAIL)\s*(?:\*{1,2})?\s*$')
+    if($standalone.Count -gt 0){
+        $last=([string]$standalone[$standalone.Count-1].Groups['v'].Value).ToUpperInvariant() -replace '[\s_]+','_'
+        if($last -eq 'PASS'){return 'ACCEPT'}
+        if($last -eq 'PASS_WITH_CAUTION'){return 'ACCEPT_WITH_CAUTION'}
+        if($last -eq 'FAIL'){return 'REVISE'}
+        return $last
+    }
     $m=[regex]::Matches($tail,'(?im)(?:^|[.!?]\s+)(?:(?:overall\s*(?:decision|verdict|judgment)?\s*(?:is|=|:|-)\s*)|(?:overall[, ]+)?(?:I\s+(?:would\s+|recommend\s+)?|my\s+(?:verdict|decision)\s+is\s+|the\s+(?:report|work|audit)\s+should\s+))(?<v>PASS(?:\s+WITH\s+CAUTION)?|CAUTION|FAIL|ACCEPT(?:\s+WITH\s+CAUTION)?|REVISE)\b')
     if($m.Count -eq 0){return 'UNKNOWN'}
     $v=([string]$m[$m.Count-1].Groups['v'].Value).ToUpperInvariant() -replace '\s+',' '

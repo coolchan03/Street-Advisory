@@ -8,22 +8,35 @@ function Read-StreetReleaseProfileTextBounded {
         [ValidateRange(1,16777216)][int]$MaximumBytes=1048576,
         [string]$Description='Street release/profile input'
     )
-    if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){throw ($Description+' is missing: '+$Path)}
-    $stream=$null
-    try{
-        $stream=[System.IO.File]::Open($Path,[System.IO.FileMode]::Open,[System.IO.FileAccess]::Read,[System.IO.FileShare]::ReadWrite)
-        $length=[int64]$stream.Length
-        if($length -gt [int64]$MaximumBytes){throw ('RELEASE_PROFILE_INPUT_TOO_LARGE: '+$Description+' is '+[string]$length+' bytes; maximum is '+[string]$MaximumBytes+'. Path='+$Path)}
-        $bytes=[byte[]]::new([int]$length)
-        $offset=0
-        while($offset -lt $bytes.Length){
-            $read=$stream.Read($bytes,$offset,$bytes.Length-$offset)
-            if($read -le 0){break}
-            $offset+=$read
-        }
-        if($offset -ne $bytes.Length){throw ('RELEASE_PROFILE_INPUT_SHORT_READ: '+$Description+' changed or became unreadable while being read. Path='+$Path)}
-        return [System.Text.Encoding]::UTF8.GetString($bytes)
-    }finally{if($null -ne $stream){$stream.Dispose()}}
+    # F145: Open the real file handle; Test-Path can return a transient false
+    # on a busy P: portable volume. Never use cached or unverified profile bytes.
+    for($attempt=1;$attempt -le 6;$attempt++){
+        $stream=$null
+        try{
+            $share=[System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+            $stream=[System.IO.File]::Open($Path,[System.IO.FileMode]::Open,[System.IO.FileAccess]::Read,$share)
+            $length=[int64]$stream.Length
+            if($length -gt [int64]$MaximumBytes){throw ('RELEASE_PROFILE_INPUT_TOO_LARGE: '+$Description+' is '+[string]$length+' bytes; maximum is '+[string]$MaximumBytes+'. Path='+$Path)}
+            $bytes=[byte[]]::new([int]$length)
+            $offset=0
+            while($offset -lt $bytes.Length){
+                $read=$stream.Read($bytes,$offset,$bytes.Length-$offset)
+                if($read -le 0){break}
+                $offset+=$read
+            }
+            if($offset -ne $bytes.Length){throw ([IO.IOException]::new('RELEASE_PROFILE_INPUT_SHORT_READ: '+$Description+' changed while reading '+$Path))}
+            return [Text.Encoding]::UTF8.GetString($bytes)
+        }catch{
+            $failure=$_.Exception
+            if($failure.InnerException -is [IO.IOException]){$failure=$failure.InnerException}
+            if($failure -isnot [IO.IOException]){throw}
+            if($attempt -ge 6){
+                if($failure -is [IO.FileNotFoundException] -or $failure -is [IO.DirectoryNotFoundException]){throw ($Description+' is missing: '+$Path)}
+                throw ($Description+' is unavailable after bounded I/O retries at '+$Path+': '+$failure.Message)
+            }
+            Start-Sleep -Milliseconds ([Math]::Min(2500,250*$attempt*$attempt))
+        }finally{if($null -ne $stream){$stream.Dispose()}}
+    }
 }
 
 function Read-StreetReleaseProfileJsonBounded {
@@ -507,7 +520,8 @@ function ConvertTo-StreetAdvisoryModelProfile {
 
 function Get-StreetAdvisoryModelDefaultProfile {
     $path=Get-StreetAdvisoryModelDefaultProfilePath
-    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Packaged model default profile is missing: '+$path)}
+    # Read the actual file handle with bounded retries; a transient Test-Path false
+    # must not turn a present, immutable packaged profile into a startup failure.
     $obj=$null
     try{$obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 1048576 -Description 'packaged model default profile'}catch{throw ('Packaged model default profile is invalid or oversized: '+$_.Exception.Message)}
     return (ConvertTo-StreetAdvisoryModelProfile -Config $obj -ConfigPath $path -ProfileSource 'package-default')
@@ -542,9 +556,14 @@ function Get-StreetAdvisoryModelProfile {
     if([string]::IsNullOrWhiteSpace($path)){$path=Get-StreetAdvisoryModelConfigPath}
     $path=[System.IO.Path]::GetFullPath($path)
     if($Initialize){$path=Initialize-StreetAdvisoryModelConfig -ConfigPath $path}
-    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return (Get-StreetAdvisoryModelDefaultProfile)}
     $obj=$null
-    try{$obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 1048576 -Description 'model configuration'}catch{throw ('Model configuration is invalid or oversized at '+$path+': '+$_.Exception.Message)}
+    try{$obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 1048576 -Description 'model configuration'}
+    catch{
+        # Only a persistently absent external config selects the packaged default.
+        # An inaccessible/invalid existing config remains fail-closed, never silently downgraded.
+        if(([string]$_.Exception.Message).StartsWith('model configuration is missing: ',[StringComparison]::Ordinal)){return (Get-StreetAdvisoryModelDefaultProfile)}
+        throw ('Model configuration is invalid or oversized at '+$path+': '+$_.Exception.Message)
+    }
     return (ConvertTo-StreetAdvisoryModelProfile -Config $obj -ConfigPath $path -ProfileSource 'external-config')
 }
 
@@ -898,9 +917,19 @@ function Get-StreetAdvisoryObjectivePack {
     if([string]::IsNullOrWhiteSpace($id)){$learner=Get-StreetAdvisoryLearnerProfile;$id=[string]$learner.ObjectiveId}
     $packagePath=Get-StreetAdvisoryObjectivePackPath -ObjectiveId $id
     $customPath=Get-StreetAdvisoryCustomObjectivePackPath -ObjectiveId $id
-    $path='';$source=''
-    if(Test-Path -LiteralPath $packagePath -PathType Leaf){$path=$packagePath;$source='package'}elseif(Test-Path -LiteralPath $customPath -PathType Leaf){$path=$customPath;$source='custom'}else{throw ('Configured learner objective pack is not installed: '+$id+' | checked package and portable custom-objective stores.')}
-    try{$obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 4194304 -Description 'learner objective pack'}catch{throw ('Objective pack is invalid or oversized at '+$path+': '+$_.Exception.Message)}
+    $path=$packagePath;$source='package';$obj=$null
+    try{$obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 4194304 -Description 'learner objective pack'}
+    catch{
+        if(-not ([string]$_.Exception.Message).StartsWith('learner objective pack is missing: ',[StringComparison]::Ordinal)){
+            throw ('Objective pack is invalid or oversized at '+$path+': '+$_.Exception.Message)
+        }
+        $path=$customPath;$source='custom'
+        try{$obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 4194304 -Description 'learner objective pack'}
+        catch{
+            if(([string]$_.Exception.Message).StartsWith('learner objective pack is missing: ',[StringComparison]::Ordinal)){throw ('Configured learner objective pack is not installed: '+$id+' | checked package and portable custom-objective stores.')}
+            throw ('Objective pack is invalid or oversized at '+$path+': '+$_.Exception.Message)
+        }
+    }
     $resolved=ConvertTo-StreetAdvisoryObjectivePack -Config $obj -ConfigPath $path -Source $source
     if([string]$resolved.ObjectiveId -ne $id){throw ('Objective pack identity mismatch: requested '+$id+' but file declares '+[string]$resolved.ObjectiveId+'.')}
     return $resolved
@@ -990,7 +1019,6 @@ function ConvertTo-StreetAdvisoryLearnerProfile {
 
 function Get-StreetAdvisoryLearnerDefaultProfile {
     $path=Get-StreetAdvisoryLearnerDefaultProfilePath
-    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Packaged learner default profile is missing: '+$path)}
     $obj=$null
     try{$obj=Read-StreetReleaseProfileJsonBounded -Path $path -MaximumBytes 1048576 -Description 'packaged learner default profile'}catch{throw ('Packaged learner default profile is invalid or oversized: '+$_.Exception.Message)}
     return (ConvertTo-StreetAdvisoryLearnerProfile -Config $obj -ConfigPath $path -Source 'package-default')

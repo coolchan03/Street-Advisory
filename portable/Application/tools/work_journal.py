@@ -13,13 +13,13 @@ import uuid
 from learning_ledger import LedgerError, atomic_json, canonical, clean_text, read_json, safe_path, sha, store_lock, utc_now
 
 JournalError=LedgerError
-TERMINAL={'committed','source-limited','rejected','cancelled'}
+TERMINAL={'committed','provisional','source-limited','rejected','cancelled'}
 NEXT={
     'reserved':{'learner-complete','source-limited','rejected','cancelled'},
     'learner-complete':{'judge-complete','revision-needed','rejected'},
     'revision-needed':{'learner-complete','rejected'},
-    'judge-complete':{'manager-complete','ready-to-commit','rejected'},
-    'manager-complete':{'ready-to-commit','rejected'},
+    'judge-complete':{'manager-complete','ready-to-commit','provisional','rejected'},
+    'manager-complete':{'ready-to-commit','provisional','rejected'},
     'ready-to-commit':{'committed'},
 }
 
@@ -125,6 +125,20 @@ class WorkJournal:
                 raise JournalError('Judge completion needs an explicit acceptance decision')
             if status=='manager-complete' and details.get('managerGate') not in ('PASS','PASS WITH CAUTION'):
                 raise JournalError('Manager completion needs an explicit approval gate')
+            if status=='provisional':
+                # Single-source learning is a terminal reviewed note, never a
+                # published/accepted capsule. The immutable journal hashes it.
+                if row['details'].get('judgeDecision') not in ('ACCEPT','ACCEPT_WITH_CAUTION'):
+                    raise JournalError('Provisional learning requires an explicit Louis acceptance')
+                if row['peerNoteId'] and row['details'].get('managerGate') not in ('PASS','PASS WITH CAUTION'):
+                    raise JournalError('Peer-derived provisional notes require Caine approval')
+                relative='provisional-web/'+row['id']+'.json'
+                if files!=[relative] or details.get('provisionalRecord')!=relative:
+                    raise JournalError('Provisional note must have an explicitly preserved independent artifact')
+                note=read_json(self._artifact(relative),512*1024)
+                if (note.get('workId')!=row['id'] or note.get('reviewStatus')!='NEEDS_FURTHER_REVIEW'
+                        or note.get('sourceCount')!=1 or note.get('assurance')!='PROVISIONAL_SINGLE_SOURCE'):
+                    raise JournalError('Unreviewed or multi-source provisional note does not match the journal')
             if status=='ready-to-commit':
                 if row['peerNoteId'] and row['details'].get('managerGate') not in ('PASS','PASS WITH CAUTION'):
                     raise JournalError('Peer-derived work cannot bypass Manager review')

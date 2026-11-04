@@ -25,6 +25,17 @@ function Initialize-StreetPortablePOnlyEnvironment {
     }
     $user=Join-Path $base 'U'
     $env:STREET_ADVISORY_P_ONLY='1'
+    # Opt the bundled OpenClaw fs-safe writer into its locked content-verification
+    # mode only under this portable root. Nothing outside P is altered.
+    $env:STREET_ADVISORY_FSSAFE_PORTABLE_ROOT=$root
+    $fsSafe=Join-Path $root 'Runtime\OpenClaw\node_modules\openclaw\node_modules\@openclaw\fs-safe\dist\root-impl.js'
+    if(-not(Test-Path -LiteralPath $fsSafe -PathType Leaf)){throw 'P_ONLY_FSSAFE_COMPAT_MISSING'}
+    $fsSafeSource=[IO.File]::ReadAllText($fsSafe,[Text.Encoding]::UTF8)
+    if(-not $fsSafeSource.Contains('STREET_ADVISORY_FSSAFE_PORTABLE_ROOT') -or -not $fsSafeSource.Contains('params.renameIdentity !== "verify-content-with-lock"')){throw 'P_ONLY_FSSAFE_COMPAT_UNPATCHED: run Application\tools\REPAIR-STREET-OPENCLAW-PONLY-FSSAFE.ps1 -Apply, then reseal and verify.'}
+    $atomicPath=Join-Path $root 'Runtime\OpenClaw\node_modules\openclaw\node_modules\@openclaw\fs-safe\dist\replace-file.js'
+    if(-not(Test-Path -LiteralPath $atomicPath -PathType Leaf)){throw 'P_ONLY_ATOMIC_COMPAT_MISSING'}
+    $atomicSource=[IO.File]::ReadAllText($atomicPath,[Text.Encoding]::UTF8)
+    if(-not $atomicSource.Contains('function withStreetPortableAtomicIdentity(options)') -or -not $atomicSource.Contains('options = withStreetPortableAtomicIdentity(options);')){throw 'P_ONLY_ATOMIC_COMPAT_UNPATCHED: run Application\tools\REPAIR-STREET-OPENCLAW-PONLY-ATOMIC.ps1 -Apply, then reseal and verify.'}
     $env:STREET_ADVISORY_PORTABLE_HOST_CACHE_ROOT=$base
     $env:USERPROFILE=$user
     $env:HOME=$user

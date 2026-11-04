@@ -17,21 +17,31 @@ function Read-StreetPortableJsonBounded {
     catch{throw ($Description+' is invalid JSON: '+$Path+' | '+$_.Exception.Message)}
 }
 
+# F145: transient removable-volume enumeration and Win32 handle exhaustion must
+# not appear as permanent device removal. Read actual bytes again after a bounded
+# delay; never trust old identity bytes or bypass any token/PID comparison.
+function Read-StreetPortableIdentityJsonRetried {
+    param([Parameter(Mandatory=$true)][string]$Path,[int64]$MaximumBytes=262144,[string]$Description='portable identity')
+    for($attempt=1;$attempt -le 10;$attempt++){
+        try{return (Read-StreetPortableJsonBounded -Path $Path -MaximumBytes $MaximumBytes -Description $Description)}
+        catch{
+            $detail=[string]$_.Exception.Message
+            if($detail -match '(?i)invalid JSON|exceeds [0-9]+ bytes'){throw}
+            if($attempt -ge 10){throw}
+            Start-Sleep -Milliseconds ([Math]::Min(3500,250*$attempt*$attempt))
+        }
+    }
+}
+
 function Assert-StreetPortableMediaIdentity {
     param(
         [Parameter(Mandatory=$true)][string]$PortableRoot,
         [Parameter(Mandatory=$true)][string]$PortableInstanceId
     )
     $root=[IO.Path]::GetFullPath($PortableRoot)
-    if(-not(Test-Path -LiteralPath $root -PathType Container)){
-        throw ('PORTABLE_MEDIA_DISCONNECTED_OR_CHANGED: portable root is no longer available: '+$root)
-    }
     $manifestPath=Join-Path $root 'portable-runtime.json'
-    if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){
-        throw ('PORTABLE_MEDIA_DISCONNECTED_OR_CHANGED: portable-runtime.json is unavailable at '+$root)
-    }
-    try{$manifest=Read-StreetPortableJsonBounded -Path $manifestPath -MaximumBytes 262144 -Description 'portable runtime identity manifest'}
-    catch{throw ('PORTABLE_MEDIA_DISCONNECTED_OR_CHANGED: portable identity manifest could not be read at '+$root+'. '+$_.Exception.Message)}
+    try{$manifest=Read-StreetPortableIdentityJsonRetried -Path $manifestPath -MaximumBytes 262144 -Description 'portable runtime identity manifest'}
+    catch{throw ('PORTABLE_MEDIA_DISCONNECTED_OR_CHANGED: portable identity manifest could not be read after bounded retries at '+$root+'. '+$_.Exception.Message)}
     $currentId=[string]$manifest.portableInstanceId
     if([string]::IsNullOrWhiteSpace($currentId) -or $currentId -cne $PortableInstanceId){
         throw ('PORTABLE_MEDIA_DISCONNECTED_OR_CHANGED: expected portableInstanceId '+$PortableInstanceId+' but found '+$currentId+'.')
@@ -42,9 +52,8 @@ function Assert-StreetPortableMediaIdentity {
     $expectedLaunchToken=[string]$env:STREET_ADVISORY_PORTABLE_LAUNCH_TOKEN
     if(-not[string]::IsNullOrWhiteSpace($expectedLaunchToken)){
         $lockPath=Join-Path $root '.portable-runtime\portable-launcher.lock.json'
-        if(-not(Test-Path -LiteralPath $lockPath -PathType Leaf)){throw 'PORTABLE_MEDIA_SESSION_CONTINUITY_LOST: active launcher lock metadata disappeared from the portable appliance.'}
-        try{$lock=Read-StreetPortableJsonBounded -Path $lockPath -MaximumBytes 65536 -Description 'portable launcher continuity lock'}
-        catch{throw ('PORTABLE_MEDIA_SESSION_CONTINUITY_LOST: launcher continuity lock could not be read. '+$_.Exception.Message)}
+        try{$lock=Read-StreetPortableIdentityJsonRetried -Path $lockPath -MaximumBytes 65536 -Description 'portable launcher continuity lock'}
+        catch{throw ('PORTABLE_MEDIA_SESSION_CONTINUITY_LOST: launcher continuity lock could not be read after bounded retries. '+$_.Exception.Message)}
         if([int]$lock.schemaVersion -ne 2 -or [string]$lock.mode -cne 'portable-launcher' -or [string]$lock.token -cne $expectedLaunchToken){
             throw 'PORTABLE_MEDIA_SESSION_CONTINUITY_LOST: launcher lock token no longer matches this running portable session.'
         }
@@ -1331,6 +1340,12 @@ function Invoke-StreetPortableGatewayControl {
             $lastGatewayProbe=Invoke-StreetPortableGatewayHttpProbe -Port $port -Mode startup -TimeoutSeconds 2
             if([bool]$lastGatewayProbe.Ready){$ready=$true;break}
             $elapsed=[int][Math]::Floor($clock.Elapsed.TotalSeconds)
+            # A fatal OpenClaw exit can leave its PowerShell bridge alive. Detect an
+            # explicit terminal error in this owned session instead of spending 20m polling /startupz.
+            if($elapsed -ge 10 -and ($elapsed % 10) -le 2){
+                $fatalTail=Get-StreetPortableGatewayDiagnosticTail -SessionDirectory $session.Directory -Port $port -Process $proc -TailLines 8
+                if([string]$fatalTail -match '(?i)Gateway failed to start:'){throw ('OPENCLAW_GATEWAY_TERMINAL_START_FAILURE: '+[string]$fatalTail)}
+            }
             if($elapsed -ge 5 -and ($lastGatewayNotice -lt 0 -or ($elapsed-$lastGatewayNotice) -ge 5)){
                 $waitDetail=('elapsed '+$elapsed+'s / '+[int]$gatewayLimit+'s | '+[string]$lastGatewayProbe.Detail+' | '+(Get-StreetPortableGatewayDiagnosticTail -SessionDirectory $session.Directory -Port $port -Process $proc -TailLines 4))
                 Write-Host ('Portable startup: OpenClaw gateway still starting | '+$waitDetail) -ForegroundColor DarkCyan

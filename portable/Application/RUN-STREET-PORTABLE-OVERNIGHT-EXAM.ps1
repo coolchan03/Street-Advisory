@@ -411,28 +411,74 @@ function Invoke-ExamGatewayCheck {
     return @{Status='PASS';Detail=('gateway healthy on 127.0.0.1:'+$GatewayPort+'; OpenClaw web page served ('+$page.Body.Length+' bytes)')}
 }
 
+function Get-ExamJsonStdout {
+    param([Parameter(Mandatory=$true)]$Capture)
+    $file=[string]$Capture.Log
+    if([string]::IsNullOrWhiteSpace($file)){throw 'EXAM_JSON_STDOUT_NOT_FOUND'}
+    # Node can flush redirected stdout briefly after the bounded CLI is killed.
+    # Retry the REAL stdout JSON, never the concatenated stdout+stderr text.
+    $last=''
+    for($attempt=1;$attempt -le 12;$attempt++){
+        try{
+            if(-not(Test-Path -LiteralPath $file -PathType Leaf)){throw 'stdout file missing'}
+            $info=Get-Item -LiteralPath $file -ErrorAction Stop
+            if($info.Length -le 2 -or $info.Length -gt 4194304){throw ('stdout size invalid: '+$info.Length)}
+            $jsonText=[IO.File]::ReadAllText($file,[Text.Encoding]::UTF8)
+            return ($jsonText|ConvertFrom-Json -ErrorAction Stop)
+        }catch{
+            $last=$_.Exception.Message
+            if($attempt -lt 12){Start-Sleep -Milliseconds 350}
+        }
+    }
+    throw ('EXAM_JSON_STDOUT_INVALID_AFTER_RETRY: '+$last)
+}
+
+# The installed OpenClaw CLI sometimes prints complete JSON and leaves Node
+# handles alive. Capture stdout through a Node PIPE so Windows does not lock
+# the diagnostic file. Exit 0 = CLI closed; exit 3 = valid JSON but forced stop.
+function Invoke-ExamOpenClawRegistry {
+    param([ValidateSet('agents','plugins')][string]$Kind)
+    if([string]::IsNullOrWhiteSpace($OpenClawPath) -or -not(Test-Path -LiteralPath $OpenClawPath -PathType Leaf)){
+        throw 'PORTABLE_OPENCLAW_COMMAND_MISSING'
+    }
+    $node=Join-Path $DriveRoot 'Runtime\Node\node.exe'
+    $wrapper=Join-Path $PackRoot 'tools\OPENCLAW-CLI-BOUNDED-PROBE.cjs'
+    if(-not(Test-Path -LiteralPath $node -PathType Leaf) -or -not(Test-Path -LiteralPath $wrapper -PathType Leaf)){
+        throw 'PORTABLE_OPENCLAW_BOUNDED_PROBE_MISSING'
+    }
+    return (Invoke-ExamChild -FilePath $node -Arguments @($wrapper,$Kind,$OpenClawPath) -TimeoutSeconds 205 -LogName ('openclaw-'+$Kind))
+}
 function Invoke-ExamAgentsList {
-    $r=Invoke-ExamOpenClaw -Arguments @('agents','list','--json') -TimeoutSeconds 600 -LogName 'openclaw-agents'
-    if($r.TimedOut){return @{Status='FAIL';Detail='openclaw agents list ran past 10 minutes'}}
-    if($r.ExitCode -ne 0){return @{Status='WARN';Detail=('could not list agents (exit '+$r.ExitCode+'); the three agent turns below are the real test | '+$r.Tail)}}
-    $missing=@(@('street','louis','caine')|Where-Object{$r.Output -notmatch ('(?i)\b'+$_+'\b')})
-    if($missing.Count -gt 0){return @{Status='FAIL';Detail=('OpenClaw is missing agents: '+($missing -join ',')+' | '+$r.Tail)}}
-    return @{Status='PASS';Detail='OpenClaw lists street, louis and caine'}
+    $r=Invoke-ExamOpenClawRegistry -Kind 'agents'
+    if($r.TimedOut){return @{Status='FAIL';Detail='OpenClaw agents registry probe exceeded its bounded deadline';Log=$r.Log}}
+    try{
+        $agents=@(Get-ExamJsonStdout -Capture $r)
+        $ids=@($agents|ForEach-Object{[string]$_.id})
+        $missing=@(@('street','louis','caine')|Where-Object{$ids -notcontains $_})
+        if($missing.Count -gt 0){return @{Status='FAIL';Detail=('OpenClaw agent registry missing '+($missing -join ', '));Log=$r.Log}}
+    }catch{
+        return @{Status='FAIL';Detail=('OpenClaw agents registry output invalid: '+$_.Exception.Message);Log=$r.Log}
+    }
+    if($r.ExitCode -eq 3){return @{Status='WARN';Detail='all three agents verified in JSON, but the OpenClaw CLI kept a live handle and was stopped by the bounded probe';Log=$r.Log}}
+    if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=('agent listing failed; exit='+$r.ExitCode+' | '+$r.Tail);Log=$r.Log}}
+    return @{Status='PASS';Detail='OpenClaw CLI exited cleanly and lists street, louis, caine';Log=$r.Log}
 }
-
 function Invoke-ExamPluginCheck {
-    $r=Invoke-ExamOpenClaw -Arguments @('plugins','list','--json') -TimeoutSeconds 300 -LogName 'openclaw-plugins'
-    if($r.TimedOut){return @{Status='FAIL';Detail='openclaw plugins list ran past 5 minutes'}}
-    if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=('openclaw plugins list failed (exit '+$r.ExitCode+') | '+$r.Tail)}}
-    $required=@('browser','web-readability','memory-wiki')
-    $missing=@($required|Where-Object{$r.Output -notmatch ('(?i)'+[regex]::Escape($_))})
-    if($missing.Count -gt 0){return @{Status='FAIL';Detail=('required OpenClaw plugins were not listed: '+($missing -join ', ')+' | '+$r.Tail)}}
-    $optional=New-Object 'System.Collections.Generic.List[string]'
-    foreach($name in @('exa','brave','tavily','firecrawl')){if($r.Output -match ('(?i)'+[regex]::Escape($name))){$optional.Add($name)}}
-    $optionalText=if($optional.Count -gt 0){$optional -join ','}else{'none'}
-    return @{Status='PASS';Detail=('required plugins loaded: browser, web-readability, memory-wiki | optional search plugins present: '+$optionalText)}
+    $r=Invoke-ExamOpenClawRegistry -Kind 'plugins'
+    if($r.TimedOut){return @{Status='FAIL';Detail='OpenClaw plugin registry probe exceeded its bounded deadline';Log=$r.Log}}
+    try{
+        $payload=Get-ExamJsonStdout -Capture $r
+        $loaded=@($payload.plugins|Where-Object{[string]$_.status -eq 'loaded' -and [bool]$_.enabled}|ForEach-Object{[string]$_.id})
+        $required=@('browser','web-readability','memory-wiki')
+        $missing=@($required|Where-Object{$loaded -notcontains $_})
+        if($missing.Count -gt 0){return @{Status='FAIL';Detail=('required OpenClaw plugins not loaded: '+($missing -join ', '));Log=$r.Log}}
+    }catch{
+        return @{Status='FAIL';Detail=('OpenClaw plugin registry output invalid: '+$_.Exception.Message);Log=$r.Log}
+    }
+    if($r.ExitCode -eq 3){return @{Status='WARN';Detail='required plugins verified loaded in JSON, but the OpenClaw CLI kept a live handle and was stopped by the bounded probe';Log=$r.Log}}
+    if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=('plugin listing failed; exit='+$r.ExitCode+' | '+$r.Tail);Log=$r.Log}}
+    return @{Status='PASS';Detail='required plugins loaded and OpenClaw CLI exited cleanly';Log=$r.Log}
 }
-
 function Invoke-ExamWebSearch {
     $query='law firm fixed fee pricing benchmark'
     $searxLease=$null
@@ -490,7 +536,8 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
             default {throw ('UNKNOWN_SEMANTIC_AGENT: '+$Agent)}
         }
     }
-    $sessionBase='agent:'+$Agent+':exam-'+$Agent+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
+    # Chat Completions is stateless by default; do not force a private
+    # agent:-prefixed internal session namespace from an external HTTP caller.
     $url='http://127.0.0.1:'+$GatewayPort+'/v1/chat/completions'
     $last=''
     for($attempt=1;$attempt -le 2;$attempt++){
@@ -502,7 +549,6 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
             $request.Method='POST';$request.Proxy=$null;$request.KeepAlive=$false
             $request.ContentType='application/json';$request.Accept='application/json'
             $request.Timeout=900000;$request.ReadWriteTimeout=900000
-            $request.Headers['x-openclaw-session-key']=($sessionBase+'-'+$attempt)
             $request.ContentLength=$bytes.Length
             $stream=$request.GetRequestStream();try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
             $response=[Net.HttpWebResponse]$request.GetResponse()
@@ -534,6 +580,20 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
             # assertions and must not be duplicated here with a brittle exact phrase.
             $preview=$normalized;if($preview.Length -gt 180){$preview=$preview.Substring(0,180)+'...'}
             return @{Status='PASS';Detail=($Agent+' named Gateway route returned non-empty assistant content (attempt '+$attempt+'; exact marker not required) | preview='+$preview)}
+        }catch [Net.WebException]{
+            $last=$_.Exception.Message
+            $errorResponse=$_.Exception.Response
+            if($null -ne $errorResponse){
+                try{
+                    $errorStatus=[int]([Net.HttpWebResponse]$errorResponse).StatusCode
+                    $errorReader=New-Object IO.StreamReader($errorResponse.GetResponseStream(),[Text.Encoding]::UTF8)
+                    try{$errorBody=$errorReader.ReadToEnd()}finally{$errorReader.Dispose()}
+                    if($errorBody.Length -gt 1200){$errorBody=$errorBody.Substring(0,1200)}
+                    $last='HTTP '+$errorStatus+' | '+$errorBody
+                }catch{$last+=' | response body unavailable'}
+                finally{try{$errorResponse.Dispose()}catch{}}
+            }
+            if($attempt -lt 2){Start-Sleep -Seconds 2}
         }catch{
             $last=$_.Exception.Message
             if($attempt -lt 2){Start-Sleep -Seconds 2}
@@ -568,6 +628,20 @@ function Invoke-ExamLearningCycle([string]$Label){
         return @{Status='SKIP';Detail=('learning skipped because the production disk-critical guard would block it: availableBytes='+[string]$drive.AvailableFreeSpace+' criticalBytes='+[string]$criticalBytes)}
     }
     if(Test-ExamLearningControllerRunning){return @{Status='WARN';Detail='another learning controller is already running; exam did not start a second one'}}
+    # Do not provoke a known memory-pressure collapse by launching a full
+    # 16K model turn with under 1.5 GiB of free RAM. Retry on later soaks.
+    $minLearningRamBytes=[int64](1.5GB)
+    $freeLearningRam=[int64]0
+    for($sample=1;$sample -le 12;$sample++){
+        $os=Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+        if($null -eq $os){break}
+        $freeLearningRam=[int64]$os.FreePhysicalMemory*1024
+        if($freeLearningRam -ge $minLearningRamBytes){break}
+        if($sample -lt 12){if($sample -eq 1){Write-ExamLine ('    awaiting RAM headroom before full learning; measured '+[math]::Round($freeLearningRam/1GB,2)+' GiB') 'Yellow'};Start-Sleep -Seconds 30}
+    }
+    if($freeLearningRam -gt 0 -and $freeLearningRam -lt $minLearningRamBytes){
+        return @{Status='WARN';Detail=('learning deferred by bounded memory admission; availableGiB='+[math]::Round($freeLearningRam/1GB,2)+' requiredGiB='+[math]::Round($minLearningRamBytes/1GB,2)+'; future soak cycles retry; not a learner pass')}
+    }
     $statePath=Join-Path $StreetHome 'learning\state.json'
     $beforeWeb=0;$beforeManager=0
     try{
@@ -674,6 +748,15 @@ try{
     Invoke-ExamStage 'P2-04' 'OpenClaw agents' {Invoke-ExamAgentsList}
     Invoke-ExamStage 'P2-05' 'Web search' {Invoke-ExamWebSearch}
     Invoke-ExamStage 'P2-06' 'Web page fetch' {Invoke-ExamWebFetch}
+    Invoke-ExamStage 'P2-06M' 'Gateway advertised agent models' {
+        $models=Invoke-ExamHttp -Uri ('http://127.0.0.1:'+$GatewayPort+'/v1/models') -TimeoutSeconds 30
+        if($models.StatusCode -ne 200){return @{Status='FAIL';Detail=('Gateway model registry HTTP '+$models.StatusCode)}}
+        $data=$models.Body|ConvertFrom-Json -ErrorAction Stop
+        $ids=@($data.data|ForEach-Object{[string]$_.id})
+        $missing=@(@('openclaw/street','openclaw/louis','openclaw/caine')|Where-Object{$ids -notcontains $_})
+        if($missing.Count){return @{Status='FAIL';Detail=('Gateway /v1/models is missing '+($missing -join ', '))}}
+        return @{Status='PASS';Detail='Gateway advertises all three agents as HTTP model targets'}
+    }
     Invoke-ExamStage 'P2-07' 'Learner agent turn (street)' {Invoke-ExamAgentTurn 'street'}
     Invoke-ExamStage 'P2-08' 'Judge agent turn (louis)' {Invoke-ExamAgentTurn 'louis'}
     Invoke-ExamStage 'P2-09' 'Manager agent turn (caine)' {Invoke-ExamAgentTurn 'caine'}
@@ -697,6 +780,13 @@ try{
             return @{Status='FAIL';Detail=('live calibration failed: '+$r.Tail);Log=$r.Log}
         }
     }
+    Invoke-ExamStage 'P3-05' 'Recovery, context budgeting and Judge regression suite' {
+        $testPath=Join-Path $PackRoot 'tests\TEST-STREET-OVERNIGHT-REPAIR-REGRESSIONS.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $testPath -Arguments @() -TimeoutSeconds 600 -LogName 'exam-repair-regressions'
+        if($r.TimedOut){return @{Status='FAIL';Detail='focused regression suite exceeded 10 minutes';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'EXAM_REPAIR_REGRESSION_PASS'){return @{Status='FAIL';Detail=('focused regression suite failed: '+$r.Tail);Log=$r.Log}}
+        return @{Status='PASS';Detail='context admission, Louis verdict, and checkpoint recovery tests passed';Log=$r.Log}
+    } -Always
     # Phase 4 - soak until the end time (keeps 20 minutes for the final checks)
     $cycle=0
     foreach($row in @($script:State.stages)){if([string]$row.id -match '^S(\d+)-'){$cycle=[Math]::Max($cycle,[int]$Matches[1])}}

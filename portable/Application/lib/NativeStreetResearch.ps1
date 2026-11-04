@@ -29,15 +29,28 @@ function Test-StreetDirectPricingEconomicsText {
     return $false
 }
 
+function Test-StreetQuantifiedPricingMethod {
+    param([AllowEmptyString()][string]$Text)
+    # Sourced numeric inputs are welcome, but never required: when providers
+    # offer no valid benchmark, a transparent variable-based method is safer
+    # than inventing an estimate to meet a quality target.
+    if([string]::IsNullOrWhiteSpace($Text)){return $false}
+    $method='(?is)\b(?:fee|price|budget|cost|profit|contribution|margin|realization|variance|rate|hourly)\b.{0,155}(?:=|\b(?:divid(?:ed|ing)\s+by|multipl(?:ied|ying)\s+by|subtract(?:ed|ing)?|equals|calculated\s+as|computed\s+as|difference\s+between|ratio\s+of)\b)'
+    $reverse='(?is)\b(?:divid(?:e|ed|ing)|multipl(?:y|ied|ying)|subtract(?:ed|ing)?|calculate|compute)\b.{0,90}\b(?:fee|price|budget|cost|profit|contribution|margin|realization|variance|rate|hours?)\b'
+    $formula='(?im)^\s*(?:[-*]\s*)?(?:[A-Za-z ]{0,55}\b(?:fee|price|budget|cost|profit|margin|rate|contribution|variance)\b.{0,65})\s*[=:]\s*[^\r\n]{5,180}[+*/-][^\r\n]{2,180}'
+    return ([regex]::IsMatch($Text,$method) -or [regex]::IsMatch($Text,$reverse) -or [regex]::IsMatch($Text,$formula))
+}
+
 function Test-NativeStreetResearchOutput {
-    param([AllowEmptyString()][string]$Text,[AllowEmptyString()][string]$EvidenceText='', [int]$ControllerEvidenceSourceCount=0,[AllowEmptyString()][string]$ResearchQuestion='')
+    param([AllowEmptyString()][string]$Text,[AllowEmptyString()][string]$EvidenceText='', [int]$ControllerEvidenceSourceCount=0,[AllowEmptyString()][string]$ResearchQuestion='',[switch]$Provisional)
     $errors=New-Object 'System.Collections.Generic.List[string]'
     $warnings=New-Object 'System.Collections.Generic.List[string]'
     $mathAudit=$null
     if([string]::IsNullOrWhiteSpace($Text)){$errors.Add('Report is empty.')}
-    elseif($Text.Length -lt 220){$errors.Add('Report is too short to contain a reviewable multi-source analysis (minimum 220 characters).')}
+    elseif($Text.Length -lt 220){$errors.Add('Report is too short to contain a reviewable evidence-grounded analysis (minimum 220 characters).')}
     elseif($Text.Length -lt 650){$warnings.Add('Report is unusually concise; this is allowed if the evidence/source, finding, uncertainty, and mission-relevant reasoning are still reviewable.')}
 
+    if($Provisional){$warnings.Add('PROVISIONAL_SINGLE_SOURCE: This analysis is tentative and NEEDS FURTHER REVIEW using another independent source. It cannot be published as accepted knowledge.')}
     $wordCount=@([regex]::Matches([string]$Text,'\b[\p{L}\p{N}][\p{L}\p{N}\-''/]*\b')).Count
     if(-not [string]::IsNullOrWhiteSpace($Text)){
         if($Text -match '(?im)^\s*(LLM request failed|LLM request timed out|Provider request failed)'){$errors.Add('Report contains a model/provider failure payload.')}
@@ -48,7 +61,10 @@ function Test-NativeStreetResearchOutput {
         $hasDomain=$domainRegex.IsMatch($domainContext)
         $hasEconomics=Test-StreetDirectPricingEconomicsText -Text $Text
         if(-not($hasDomain -and $hasEconomics)){$objectiveName=if($null -ne $objective){[string]$objective.DisplayName}else{'the active learning objective'};$errors.Add('Report is not directly useful to '+$objectiveName+' through the objective pack''s required concrete mission signals; generic adjacent-topic language is insufficient.')}
-        if(-not[string]::IsNullOrWhiteSpace($ResearchQuestion) -and -not(Test-StreetResearchAnswerAlignment -Question $ResearchQuestion -Answer $Text)){$errors.Add('Report drifted from the controller-assigned research question even though it remained inside the broader active objective.')}
+        if($null -ne $objective -and [string]$objective.ObjectiveId -eq 'law-firm-pricing-profitability' -and -not(Test-StreetQuantifiedPricingMethod -Text $Text)){
+            if($Provisional){$warnings.Add('PROVISIONAL_SINGLE_SOURCE: Financial method was not established; capture this as an open question, not an unsupported calculation.')}elseif($ResearchQuestion -match '(?i)\b(?:calculat(?:e|ion)|comput(?:e|ation)|quantif(?:y|ication)|forecast|estimate|formula|budget variance|margin percentage|rate comparison|financial model)\b'){$errors.Add('FINANCIAL_EVIDENCE_GAP: quantitative research question requires a transparent input-to-output method or an explicit statement that the calculation is unsupported by available inputs.')}else{$warnings.Add('FINANCIAL_METHOD_NOT_APPLICABLE: this qualitative question can be judged on supported analysis and explicit limitations without an invented formula.')}
+        }
+        if(-not[string]::IsNullOrWhiteSpace($ResearchQuestion) -and -not(Test-StreetResearchAnswerAlignment -Question $ResearchQuestion -Answer $Text)){if($Provisional){$warnings.Add('PROVISIONAL_SINGLE_SOURCE: The source addresses only part of the assigned question; preserve topic gaps for independent follow-up.')}else{$errors.Add('Report drifted from the controller-assigned research question even though it remained inside the broader active objective.')}}
 
         # A Street report must be the analyst memo itself. A bounded repair can otherwise
         # drift into a meta-review that lists what the memo still needs while mentioning
@@ -539,9 +555,12 @@ function Get-StreetQuestionDerivedSearchQuery {
     $use=New-Object 'System.Collections.Generic.List[string]'
     foreach($term in $terms){
         $t=([string]$term).Trim()
-        if([string]::IsNullOrWhiteSpace($t) -or $t -in @('should','could','would','using','improve','evaluate','identify','distinguish','investigate','what','which','whether','why','often','set','examine','separately','law','firm','firms','for','pricing')){continue}
+        if([string]::IsNullOrWhiteSpace($t) -or $t -in @('should','could','would','using','improve','evaluate','identify','distinguish','investigate','what','which','whether','why','often','set','examine','separately','law','firm','firms','for','pricing','around','remain','visible','reviewable','assumption','assumptions','during','assess','assessing','review','reviewing','control','ownership','make','making','better')){continue}
+        # Search engines performed poorly when 11 conversational/process terms
+        # drowned out the actual law-firm economics topic. Preserve the topic,
+        # not a word-for-word paraphrase of the controller's long question.
         if(-not $use.Contains($t)){$use.Add($t)}
-        if($use.Count -ge 11){break}
+        if($use.Count -ge 7){break}
     }
     $objective=Get-StreetResearchObjectivePack
     $prefix=if($Question -match '(?i)\blaw\s+firms?\b'){'law firm'}elseif($null -ne $objective){[string]$objective.DefaultSearchAnchor}else{''}
@@ -670,6 +689,8 @@ function Get-StreetSearchRelevanceTerms {
         variances='variance';segments='segment';segmentation='segment';payments='payment';invoices='invoice'
         billing='bill';billed='bill';invoicing='invoice';realized='realization';realised='realization';realisation='realization'
         attorneys='attorney';lawyers='lawyer';firms='firm';matters='matter';clients='client';hours='hour'
+        collars='collar';collaring='collar';savings='saving';sharing='share';shares='share';overruns='overrun'
+        disclosures='disclose';disclosure='disclose';disclosing='disclose';litigations='litigation';fixed='fixed'
     }
     $stop=@('about','after','against','because','before','being','between','could','from','have','into','law','legal',
         'firm','matter','client','more','should','their','these','those','through','using','what','when','where','which',
@@ -700,7 +721,19 @@ function Test-StreetSearchCandidateRelevance {
     $economic=@('price','bill','rate','realization','discount','profit','profitability','margin','contribution','fee',
         'budget','scope','staffing','leverage','timekeeper','wip','receivable','collection','cash','writeoff','writedown',
         'rfp','proposal','cost','forecast','estimate','invoice','payment')
-    return (@($shared|Where-Object{$_ -in $economic}).Count -ge 1)
+    if(@($shared|Where-Object{$_ -in $economic}).Count -lt 1){return $false}
+    # Generic pricing/profitability overlap is insufficient for a specific
+    # question such as litigation forecasts, fee collars or document expiry.
+    # Require specific topical overlap before a source can enter the evidence
+    # packet. This prevents high-ranked but off-question .gov/.edu hits from
+    # displacing useful lower-ranked articles.
+    $specific=@($questionTerms|Where-Object{$_ -notin $economic -and $_ -notin @('business','service','services','model','strategy','decision','approach','practice','financial')})
+    if($specific.Count -gt 0){
+        $sharedSpecific=@($shared|Where-Object{$_ -in $specific}).Count
+        $minimumSpecific=if($specific.Count -ge 4){2}else{1}
+        if($sharedSpecific -lt $minimumSpecific){return $false}
+    }
+    return $true
 }
 
 function Read-StreetWebResultPointer {
