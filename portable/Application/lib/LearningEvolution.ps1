@@ -390,15 +390,25 @@ function Invoke-StreetLearningEvolutionIfDue {
         if('questions' -in $due -and [bool](Invoke-StreetEvolutionRequest -Action claim -Arguments @{task='questions';interval_hours=24})){
             try{
                 $revision=@($scheduled.questions|Where-Object{[string]$_.status -eq 'revision-needed' -and [int]$_.version -lt 3}|Select-Object -First 1)
-                $maximum=8
-                if($revision.Count -gt 0){if(Invoke-StreetQuestionRevision -ProposalId ([string]$revision[0].id)){$maximum=7}}
-                Invoke-StreetQuestionProposalBatch -Paths $Paths -Review -Maximum $maximum
+                # Optional curriculum must not monopolize the research controller
+                # with a revision, proposal generation, Judge and Manager in one pass.
+                # Process one learner turn now; leave reviews for the separately
+                # scheduled question-review task after a subsequent research cycle.
+                if($revision.Count -gt 0){
+                    [void](Write-StreetOperatorLog -Component CURRICULUM -Status INFO -Text 'Scheduled curriculum: revising one question; proposal generation deferred.')
+                    [void](Invoke-StreetQuestionRevision -ProposalId ([string]$revision[0].id))
+                }else{
+                    [void](Write-StreetOperatorLog -Component CURRICULUM -Status INFO -Text 'Scheduled curriculum: generating at most 2 questions; Judge and Manager review deferred to a later cycle.')
+                    Invoke-StreetQuestionProposalBatch -Paths $Paths -Maximum 2
+                }
             }
             catch{[void](Invoke-StreetEvolutionRequest -Action retry_later -Arguments @{task='questions';hours=6});throw}
             return
         }
         if('question-review' -in $due -and [bool](Invoke-StreetEvolutionRequest -Action claim -Arguments @{task='question-review';interval_hours=6})){
-            Invoke-StreetQuestionReviewBatch
+            [void](Write-StreetOperatorLog -Component CURRICULUM -Status INFO -Text 'Scheduled curriculum: bounded Judge/Manager review of at most 2 question proposals; other maintenance deferred.')
+            Invoke-StreetQuestionReviewBatch -Maximum 2
+            return
         }
         if('peer-review' -in $due -and [bool](Invoke-StreetEvolutionRequest -Action claim -Arguments @{task='peer-review';interval_hours=6})){
             Invoke-StreetNextPeerResearch -Paths $Paths -State $State -PackRoot $PackRoot
