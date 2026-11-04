@@ -146,8 +146,21 @@ function Invoke-StreetResearchPageFetchPortfolio {
     $attempts.Add($direct)
     if([bool]$direct.Success){$direct|Add-Member -NotePropertyName Attempts -NotePropertyValue @($attempts.ToArray()) -Force;return $direct}
 
-    if($null -ne $OpenClawFetch){
+    # When independent Jina and direct HTTP attempts both get explicit access
+    # denials, avoid spending the entire OpenClaw 120-second rescue budget on
+    # the same inaccessible page. Preserve the candidate's labeled search
+    # excerpt and try another independent host; this is not a URL retirement.
+    $jinaDenied=([string]$jina.Failure -match '(?i)HTTP[ ]+(?:401|403|451)(?:[^0-9]|$)')
+    $directDenied=([string]$direct.Failure -match '(?i)HTTP[ ]+(?:401|403|451)(?:[^0-9]|$)')
+    if($null -ne $OpenClawFetch -and $jinaDenied -and $directDenied){
+        $attempts.Add([pscustomobject]@{Success=$false;Provider='access-denial-short-circuit';Evidence='';Failure='Both page-reading routes reported HTTP access denial; OpenClaw tertiary fetch deferred to another host.';Elapsed=[timespan]::Zero})
+    }elseif($null -ne $OpenClawFetch){
         try{$oc=& $OpenClawFetch}catch{$oc=[pscustomobject]@{Success=$false;Provider='openclaw-web-fetch';Evidence='';Failure=$_.Exception.Message;Elapsed=[timespan]::Zero}}
+        if($null -eq $oc){$oc=[pscustomobject]@{Success=$false;Provider='openclaw-web-fetch';Evidence='';Failure='OpenClaw fetch returned no result.';Elapsed=[timespan]::Zero}}
+        # Always identify the route actually attempted, including exit=124 and
+        # provider=unspecified timeouts. The caller uses this to enforce one
+        # OpenClaw fetch rescue per research cycle.
+        $oc|Add-Member -NotePropertyName Provider -NotePropertyValue 'openclaw-web-fetch' -Force
         $attempts.Add($oc)
         if([bool]$oc.Success){
             if(Test-StreetResearchReadableEvidenceText -Text ([string]$oc.Evidence)){$oc|Add-Member -NotePropertyName Attempts -NotePropertyValue @($attempts.ToArray()) -Force;return $oc}

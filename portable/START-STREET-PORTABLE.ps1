@@ -1345,6 +1345,19 @@ function Register-StreetPortableModelTierFailure {
         Set-StreetPortableStartupPhase -Phase 'internet-research-canary' -Message 'Checking the actual OpenClaw web-search capability without making local AI depend on it.'
         if([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY -eq 'false'){
             Write-Warning 'INTERNET RESEARCH DEGRADED: startup already identified an unavailable optional web/plugin dependency. LOCAL AI remains ready.'
+        }elseif(-not $CertificationMode -and [string]$env:STREET_ADVISORY_FORCE_STARTUP_WEB_CANARY -ne '1'){
+            # A cold OpenClaw CLI canary repeatedly consumed the full 360-second startup
+            # budget even when the gateway and HTTPS had already passed. Defer this
+            # optional provider probe to the research cycle's bounded, verified
+            # SearXNG/Parallel Free/DuckDuckGo portfolio. Never override explicit false.
+            if([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY -eq 'true'){
+                $env:STREET_ADVISORY_INTERNET_RESEARCH_READY='unknown'
+            }
+            $webCanaryLog=Join-Path $startupDiagnosticRoot 'WEB-CANARY-LATEST.txt'
+            try{
+                [IO.File]::WriteAllText($webCanaryLog,((Get-Date).ToString('o')+' | deferred=True | reason=optional cold-CLI canary skipped during normal startup; real web research retains per-provider verification.'+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)))
+            }catch{}
+            Write-Host 'INTERNET RESEARCH: live provider probe deferred to the first research cycle; local AI and bounded provider checks remain available.' -ForegroundColor DarkCyan
         }else{
             # F134: the canary is a cold OpenClaw CLI start that loads every web plugin
             # off USB; 30s was shorter than that load alone, so it timed out on every
