@@ -58,6 +58,12 @@ function Start-StreetPortableOwnedOllama {
         OLLAMA_NUM_PARALLEL='1'
         OLLAMA_MAX_LOADED_MODELS='1'
     }
+    # T3 + Intel Iris Xe: use compressed K/V cache only after focused memory
+    # and evidence tests; CPU recovery and higher tiers retain their defaults.
+    if(-not $CpuOnly -and $PreferIntelVulkan -and ([string]$env:STREET_ADVISORY_MODEL_TIER).Trim().ToUpperInvariant() -ceq 'T3'){
+        $ollamaEnvironment.OLLAMA_FLASH_ATTENTION='1'
+        $ollamaEnvironment.OLLAMA_KV_CACHE_TYPE='q8_0'
+    }
     # A hung GPU discovery can leave Ollama listening but unable to answer even
     # /api/version. Only the recovery child receives these tested CPU settings;
     # normal launches retain GPU acceleration.

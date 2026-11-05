@@ -154,6 +154,10 @@ function Invoke-StreetResearchPageFetchPortfolio {
     $directDenied=([string]$direct.Failure -match '(?i)HTTP[ ]+(?:401|403|451)(?:[^0-9]|$)')
     if($null -ne $OpenClawFetch -and $jinaDenied -and $directDenied){
         $attempts.Add([pscustomobject]@{Success=$false;Provider='access-denial-short-circuit';Evidence='';Failure='Both page-reading routes reported HTTP access denial; OpenClaw tertiary fetch deferred to another host.';Elapsed=[timespan]::Zero})
+    }elseif($null -ne $OpenClawFetch -and ([string]$direct.Failure -match '(?i)(?:binary/non-text response content-type\s+application/pdf(?:[;\s]|$)|raw PDF response is not readable page evidence)')){
+        # Direct HTTP can identify a PDF even when the URL ends in .ashx or another suffix.
+        # The OpenClaw text rescue cannot turn raw PDF bytes into readable page evidence.
+        $attempts.Add([pscustomobject]@{Success=$false;Provider='pdf-content-short-circuit';Evidence='';Failure='Direct HTTP identified an unreadable PDF; OpenClaw text fetch skipped, with labeled search evidence still eligible.';Elapsed=[timespan]::Zero})
     }elseif($null -ne $OpenClawFetch){
         try{$oc=& $OpenClawFetch}catch{$oc=[pscustomobject]@{Success=$false;Provider='openclaw-web-fetch';Evidence='';Failure=$_.Exception.Message;Elapsed=[timespan]::Zero}}
         if($null -eq $oc){$oc=[pscustomobject]@{Success=$false;Provider='openclaw-web-fetch';Evidence='';Failure='OpenClaw fetch returned no result.';Elapsed=[timespan]::Zero}}
