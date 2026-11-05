@@ -47,7 +47,7 @@
                                       "providerModel":  "ollama/street-t3",
                                       "contextTokens":  16384,
                                       "thinkingDefault":  "off",
-                                      "keepAlive":  "15m"
+                                      "keepAlive":  "5m"
                                   }
                   },
                   {

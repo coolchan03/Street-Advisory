@@ -173,7 +173,7 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         # F130: successful URLs remain in the immutable provenance ledger, but ordinary
         # completed sources become eligible again after a bounded cooldown so mature
         # learners do not permanently exhaust evergreen research results.
-        WebCompletedUrlReuseCooldownDays = 30
+        WebCompletedUrlReuseCooldownDays = 7
         # Credentialed search engines are rescue capacity, not a per-query multiplier.
         # Each credentialed provider is limited independently in a rolling 24-hour window.
         # Exa + Brave + Tavily therefore provide at most 300 emergency searches per rolling day.
