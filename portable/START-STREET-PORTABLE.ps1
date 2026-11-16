@@ -1329,6 +1329,9 @@ function Register-StreetPortableModelTierFailure {
     $gatewayRouteProbe=Test-StreetPortableGatewayAgentRoutes -RequiredAgents $requiredGatewayAgents -TimeoutSeconds 5
     if(-not[bool]$gatewayRouteProbe.Success){throw ('PORTABLE_GATEWAY_AGENT_ROUTE_UNAVAILABLE: '+[string]$gatewayRouteProbe.Detail)}
     Write-Host ('Portable startup: Gateway Chat Completions agent-route preflight PASS | '+[string]$gatewayRouteProbe.Detail) -ForegroundColor Green
+    # The URL is available only after the owned Gateway and agent routes have
+    # passed readiness. It is loopback-only; do not print a LAN/WAN address.
+    Write-Host ('Portable OpenClaw: READY on '+(Get-StreetPortableOpenClawDashboardUrl -Port 18790)+' | browser dashboard (this computer only)') -ForegroundColor Green
     if($null -ne $openClawLocalSession){$openClawLocalRuntimeAccepted=$true}
     if($FocusedGatewayStreetCertification){
         Write-Host 'FOCUSED RETEST: Gateway handoff passed; skipping config commit and web canary because they are outside the failed Street agent-turn path.' -ForegroundColor Yellow

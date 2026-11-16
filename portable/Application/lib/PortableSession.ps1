@@ -955,6 +955,14 @@ function Save-StreetPortableGatewayFailureEvidence {
     }catch{return ''}
 }
 
+# The portable Gateway intentionally binds only loopback. Never replace this
+# browser URL with a LAN address unless a separately authenticated remote mode
+# is implemented and verified. This URL is safe to print (no bootstrap token).
+function Get-StreetPortableOpenClawDashboardUrl {
+    param([ValidateRange(1,65535)][int]$Port=18790)
+    return ('http://127.0.0.1:'+[string]$Port+'/')
+}
+
 function Invoke-StreetPortableGatewayHttpProbe {
     param(
         [int]$Port=18790,

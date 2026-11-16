@@ -713,7 +713,14 @@ function Show-RuntimeOverview {
             $portableNames=@($portableRunning.Models|ForEach-Object{[string]$_.Name})
             Write-Host ('Portable runtime: private Ollama READY on 127.0.0.1:11435'+$(if($portableNames.Count -gt 0){' | loaded '+($portableNames -join ', ')}else{' | model idle'})) -ForegroundColor Green
         }else{Write-Host ('Portable runtime: private Ollama probe failed - '+[string]$portableRunning.Error) -ForegroundColor Red}
-        try{$portableGateway=Invoke-StreetPortableGatewayHttpProbe -Port 18790 -Mode liveness -TimeoutSeconds 2;if([bool]$portableGateway.Ready){Write-Host ('Portable OpenClaw: READY | '+[string]$portableGateway.Detail) -ForegroundColor Green}else{Write-Host ('Portable OpenClaw: health probe not ready - '+[string]$portableGateway.Detail) -ForegroundColor Red}}catch{Write-Host ('Portable OpenClaw: health probe failed - '+$_.Exception.Message) -ForegroundColor Red}
+        try{
+            $portableGateway=Invoke-StreetPortableGatewayHttpProbe -Port 18790 -Mode liveness -TimeoutSeconds 2
+            if([bool]$portableGateway.Ready){
+                $browserUrl=Get-StreetPortableOpenClawDashboardUrl -Port 18790
+                Write-Host ('Portable OpenClaw: READY on '+$browserUrl+' | browser dashboard (this computer only)') -ForegroundColor Green
+                Write-Host ('OpenClaw gateway health: '+[string]$portableGateway.Detail) -ForegroundColor DarkGray
+            }else{Write-Host ('Portable OpenClaw: health probe not ready - '+[string]$portableGateway.Detail) -ForegroundColor Red}
+        }catch{Write-Host ('Portable OpenClaw: health probe failed - '+$_.Exception.Message) -ForegroundColor Red}
         Write-Host 'Portable topology: launcher-owned private services; machine-wide CIM/process topology scan skipped.' -ForegroundColor DarkGray
         return
     }
