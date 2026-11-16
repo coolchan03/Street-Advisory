@@ -4,6 +4,8 @@ if(-not(Get-Command Get-StreetAdvisoryFeedbackSummaryBlock -CommandType Function
 . (Join-Path $PSScriptRoot 'EvidenceCoverage.ps1')
 . (Join-Path $PSScriptRoot 'AcceptedWorkStore.ps1')
 . (Join-Path $PSScriptRoot 'PendingWeb.ps1')
+. (Join-Path $PSScriptRoot 'ExpertMemoryLearning.ps1')
+. (Join-Path $PSScriptRoot 'LearningAssessment.ps1')
 if(-not(Get-Command Read-StreetRecoverableJson -CommandType Function -ErrorAction SilentlyContinue)){. (Join-Path $PSScriptRoot 'ReliabilityGuard.ps1')}
 
 function Get-StreetLearningPaths {
@@ -1326,6 +1328,10 @@ function Get-StreetCaineFinalAssertionCandidates {
         '(?im)^[ \t]*(?:[-+*][ \t]*)?(?:#{1,6}[ \t]*)?(?:\*\*|__|`)?[ \t]*(?:FINAL[ _-]*(?:GATE|DECISION))(?:\*\*|__|`)?[ \t]*:[ \t]*(?:\*\*|__|`)?[ \t]*$[\r\n]+[ \t]*(?:[-+*][ \t]*)?(?:\*\*|__|`)?[ \t]*(?<value>'+$enum+')\b'
     )
     foreach($pattern in $finalLabelPatterns){foreach($m in [regex]::Matches($naturalTail,$pattern)){$v=ConvertTo-StreetCaineGateValue -Value ([string]$m.Groups['value'].Value);if($v){$candidates+=[pscustomobject]@{Value=$v;Index=[int]$m.Index;Kind='final-label'}}}}
+    # Caine often leads with "PASS WITH CAUTION: explanation" rather than a footer.
+    # Treat this as a final label only at the start; later contradictions still win.
+    $opening=[regex]::Match($naturalTail,'(?i)\A[ \t]*(?:\*\*|__|`)?[ \t]*(?<value>PASS(?:[ _-]+WITH[ _-]+CAUTION)?|FAIL)[ \t]*(?:\*\*|__|`)?[ \t]*:[ \t]*(?=\S)')
+    if($opening.Success){$openingGate=ConvertTo-StreetCaineGateValue -Value ([string]$opening.Groups['value'].Value);if($openingGate){$candidates+=[pscustomobject]@{Value=$openingGate;Index=[int]$opening.Index;Kind='final-label'}}}
     # FINAL_GATE/FINAL DECISION can appear after prose on the same line.
     # Normalize meaning, not layout; small local models do not need a rigid footer.
     $inlineFinalPattern='(?i)\bFINAL[ _-]*(?:GATE|DECISION)\b[ \t]*(?:\*\*|__|`)?[ \t]*(?:is|=|:|-)[ \t]*(?:\*\*|__|`)?[ \t]*(?:(?:DECISION|VERDICT|RECOMMENDATION|ACTION|OUTCOME|RESULT|CONCLUSION)(?:\*\*|__|`)?[ \t]*:[ \t]*(?:\*\*|__|`)?[ \t]*)?(?<value>'+$enum+')\b'
@@ -1518,7 +1524,11 @@ $ReviewText
 "@
     $watch=[System.Diagnostics.Stopwatch]::StartNew()
     $turn=Invoke-StreetAdvisoryAgentTurn -AgentId $LouisAgentId -Prompt $prompt -TimeoutSeconds $TimeoutSeconds -SessionLabel $SessionLabel
-    $watch.Stop();$completion=if($turn.Success){([string]$turn.AssistantText).Trim()}else{''};$gate=if($turn.Success){Get-StreetCaineFinalGateDeterministic -Text $completion}else{'UNKNOWN'}
+    $watch.Stop();$completion=if($turn.Success){([string]$turn.AssistantText).Trim()}else{''}
+    # Louis is extracting a MANAGER decision. A leaked Judge-only REVISE
+    # cannot become a fabricated systemic Manager FAIL; defer ambiguous routing.
+    $judgeDecisionLeak=($completion -match '(?i)\bREVISE\b')
+    $gate=if($turn.Success -and -not $judgeDecisionLeak){Get-StreetCaineFinalGateDeterministic -Text $completion}else{'UNKNOWN'}
     return [pscustomobject]@{Success=($turn.Success -and $gate -in @('PASS','PASS WITH CAUTION','FAIL'));Gate=$gate;ModelUsed=$true;CompletionText=$completion;Turn=$turn;ElapsedMilliseconds=[int64]$watch.ElapsedMilliseconds;Strategy='louis-extractor'}
 }
 
@@ -1757,6 +1767,16 @@ function Write-StreetAcceptedKnowledgeCapsule {
     if(Get-Command Register-StreetKnowledgeLifecycleCapsule -CommandType Function -ErrorAction SilentlyContinue){
         try{[void](Register-StreetKnowledgeLifecycleCapsule -Capsule $capsule -Paths $Paths -LearnerProfile $learnerProfile)}catch{Write-Warning ('Accepted knowledge capsule was preserved, but lifecycle-index registration failed and can be rebuilt later. '+$_.Exception.Message)}
     }
+    # Persist the new accepted capsule in the bounded, scoped retrieval index.
+    # Refresh is independent of acceptance: a refresh problem must never undo or
+    # falsely certify canonical source-backed learning.
+    try{[void](Invoke-StreetExpertMemoryRefreshIfStale -Paths $Paths)}
+    catch{Write-Warning ('EXPERT_MEMORY_REFRESH_DEFERRED: '+$_.Exception.Message)}
+    # A separately graded, unseen recall/application test is queued only AFTER
+    # a valid, Louis-accepted canonical capsule was committed. The assessment
+    # is not a second factual certification and never modifies the capsule.
+    try{[void](Register-StreetLearningAssessment -Paths $Paths -CapsulePath ([string]$writeResult.Path))}
+    catch{Write-Warning ('LEARNING_ASSESSMENT_QUEUE_DEFERRED: '+$_.Exception.Message)}
     return $writeResult
 }
 
@@ -2649,6 +2669,8 @@ function Invoke-StreetPeriodicCaineReview {
     }
     $recent=@($items|Sort-Object When -Descending|Select-Object -First ([math]::Min(2,$Window)))
     $feedbackBlock=if(Get-Command Get-StreetAdvisoryFeedbackSummaryBlock -CommandType Function -ErrorAction SilentlyContinue){Get-StreetAdvisoryFeedbackSummaryBlock -SummaryPath ([string]$Paths.FeedbackSummary) -MaximumCharacters 3500 -MaximumRecent 5}else{''}
+    $assessmentPerformance=Get-StreetAssessmentManagerBrief -Paths $Paths
+    if(-not [string]::IsNullOrWhiteSpace($assessmentPerformance)){$feedbackBlock=([string]$feedbackBlock)+[Environment]::NewLine+$assessmentPerformance}
     if($recent.Count -eq 0 -and [string]::IsNullOrWhiteSpace($feedbackBlock)){return $null}
     $taskKeys=@($recent|ForEach-Object{[string]$_.When+'|'+[string]$_.Text})
     if(-not[string]::IsNullOrWhiteSpace($feedbackBlock)){$taskKeys+=@('feedback|'+$feedbackBlock)}
@@ -3006,6 +3028,10 @@ function Invoke-StreetWebLearningCycle {
     if($null -eq $State.PSObject.Properties['webInfrastructureRetryQuestion']){$State|Add-Member -NotePropertyName webInfrastructureRetryQuestion -NotePropertyValue '' -Force}
     if($null -eq $State.PSObject.Properties['webInfrastructureRetryCount']){$State|Add-Member -NotePropertyName webInfrastructureRetryCount -NotePropertyValue 0 -Force}
     if($null -eq $State.PSObject.Properties['webProviderCooldownUntilUtc']){$State|Add-Member -NotePropertyName webProviderCooldownUntilUtc -NotePropertyValue '' -Force}
+    # Repair stale cache left by a previous successful learning commit or
+    # interrupted session. This is only a retrieval index, never web evidence.
+    try{[void](Invoke-StreetExpertMemoryRefreshIfStale -Paths $Paths)}
+    catch{Write-Warning ('EXPERT_MEMORY_STARTUP_REFRESH_DEFERRED: '+$_.Exception.Message)}
     $pending=@(Get-StreetPendingWebWork -Paths $Paths)
     $work=if($pending.Count -gt 0){$pending[0]}else{$null}
     if($null -ne $work){$PeerNoteId=[string]$work.peerNoteId}
@@ -3036,6 +3062,23 @@ function Invoke-StreetWebLearningCycle {
         }
     }
     if(-not $nextQuestionIsNovel){$State.nextWebQuestion=$defaultQuestion;$State.webTopicCursor=[int]$defaultSeed.NextCursor;$State.lastWebQuestionSelectionMode='seed-cycle-recovery'}
+    # Indexed memory informs question novelty only. It is NEVER injected into
+    # the independent model evidence packet or Louis's factual source set.
+    if($null -eq $work -and [string]::IsNullOrWhiteSpace($QuestionOverride) -and [string]::IsNullOrWhiteSpace($PeerNoteId) -and [string]$State.lastWebQuestionSelectionMode -ne 'open-question-revisit'){
+        $knownQuestions=New-Object 'System.Collections.Generic.List[string]'
+        for($memoryAttempt=1;$memoryAttempt -le 3;$memoryAttempt++){
+            $candidateQuestion=[string]$State.nextWebQuestion
+            if(-not(Test-StreetExpertMemoryQuestionPreviouslyAccepted -Paths $Paths -Question $candidateQuestion)){break}
+            $knownQuestions.Add($candidateQuestion)
+            $alternate=Select-StreetCuriositySeedQuestion -RecentQuestions (@($State.recentWebQuestions)+@($knownQuestions.ToArray())) -SourceLimitedQuestions @($activeSourceLimitedQuestions) -SelectionMode Random
+            $replacement=[string]$alternate.Question
+            if([string]::IsNullOrWhiteSpace($replacement) -or $replacement -ceq $candidateQuestion){break}
+            $State.nextWebQuestion=$replacement
+            $State.webTopicCursor=[int]$alternate.NextCursor
+            $State.lastWebQuestionSelectionMode='indexed-prior-coverage-gap'
+            Write-Host ('Expert Memory: an exact previously accepted question was found; trying a new research question: '+$replacement) -ForegroundColor Cyan
+        }
+    }
     $webScript=Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1'
     $webReportRoot=Join-Path (Split-Path -Parent $Paths.LearningRoot) 'dashboard\web-research'
     $pointerRoot=Join-Path $Paths.LearningRoot 'web-child-results'
@@ -3211,6 +3254,12 @@ function Invoke-StreetLearningCycle {
         return 'manager-review'
     }
 
+    # Limit a learning turn to one independently checkpointed assessment
+    # stage; completed Stage 1 -> 2 -> 3 results remain resumable on P:.
+    if(Get-Command Invoke-StreetLearningAssessmentStep -CommandType Function -ErrorAction SilentlyContinue){
+        $assessment=Invoke-StreetLearningAssessmentStep -Paths $Paths -StreetAgentId $StreetAgentId -LouisAgentId $LouisAgentId -TimeoutSeconds $TimeoutSeconds -Compact:$Compact
+        if($null -ne $assessment -and [bool]$assessment.Handled){return [string]$assessment.Outcome}
+    }
     if($Mode -ne 'WebOnly'){
         [void](Add-StreetIncomingDocuments -Paths $Paths -State $State -PackRoot $PackRoot -ManagerAgentId $ManagerAgentId -TimeoutSeconds $TimeoutSeconds -MaxSectionPages $MaxSectionPages -MaxSectionTextChars $MaxSectionTextChars)
         $next=Get-NextStreetPendingSection -State $State
@@ -3254,11 +3303,11 @@ function Invoke-StreetLearningCycle {
 
 function Test-StreetLearningOrchestrationContract {
     param([Parameter(Mandatory=$true)][string]$PackRoot)
-    $required=@('Get-StreetLearningPaths','Read-StreetLearningState','Save-StreetLearningState','Add-StreetIncomingDocuments','Invoke-StreetSectionStudy','Complete-StreetDocumentStudy','Invoke-StreetWebLearningCycle','Invoke-StreetPeriodicCaineReview','Test-StreetPeriodicManagerReviewDue','Update-StreetCoreKnowledgeIndex','Write-StreetAcceptedKnowledgeCapsule','Invoke-StreetLearningCycle','Enter-StreetLearningLock','Exit-StreetLearningLock')
+    $required=@('Get-StreetLearningPaths','Read-StreetLearningState','Save-StreetLearningState','Add-StreetIncomingDocuments','Invoke-StreetSectionStudy','Complete-StreetDocumentStudy','Invoke-StreetWebLearningCycle','Invoke-StreetPeriodicCaineReview','Test-StreetPeriodicManagerReviewDue','Update-StreetCoreKnowledgeIndex','Write-StreetAcceptedKnowledgeCapsule','Invoke-StreetLearningCycle','Enter-StreetLearningLock','Exit-StreetLearningLock','Invoke-StreetLearningAssessmentStep','Register-StreetLearningAssessment','Get-StreetLearningAssessmentStatus')
     $missing=@($required | Where-Object { -not (Get-Command $_ -CommandType Function -ErrorAction SilentlyContinue) })
     if($missing.Count -gt 0){return [pscustomobject]@{Success=$false;Detail=('Missing learning functions: '+($missing -join ', '))}}
     $bookTool=Join-Path $PackRoot 'tools\book_pdf_tools.py'
     $webScript=Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1'
     if(-not(Test-Path -LiteralPath $bookTool -PathType Leaf) -or -not(Test-Path -LiteralPath $webScript -PathType Leaf)){return [pscustomobject]@{Success=$false;Detail='Document planner or proven web controller is missing.'}}
-    return [pscustomobject]@{Success=$true;Detail='Document-first queue, semantic planning, preserved section study, Judge review, Manager periodic/final review, canonical normalized records, accepted knowledge capsules, durable knowledge views, and web fallback functions are loaded.'}
+    return [pscustomobject]@{Success=$true;Detail='Document-first queue, semantic planning, preserved section study, Judge review, Manager periodic/final review, canonical normalized records, accepted knowledge capsules, durable knowledge views, and web fallback functions, independent recall testing, correction, and spaced retests are loaded.'}
 }
