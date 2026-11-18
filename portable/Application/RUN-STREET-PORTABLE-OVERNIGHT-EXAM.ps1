@@ -605,12 +605,9 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
 }
 
 function Invoke-ExamSyncPreview {
-    $hostHome=Join-Path ([string]$env:LOCALAPPDATA) 'StreetAdvisoryAI'
-    if(-not(Test-Path -LiteralPath (Join-Path $hostHome 'learning') -PathType Container)){return @{Status='SKIP';Detail='no Street data on this PC to compare with (normal once the PC copy is removed)'}}
-    $r=Invoke-ExamPowerShellFile -Script (Join-Path $DriveRoot 'SYNC-STREET-PORTABLE.ps1') -Arguments @('-Preview','-KnowledgeOnly','-HostStreetHome',$hostHome,'-NoPause') -TimeoutSeconds 1800 -LogName 'sync-preview'
-    if($r.TimedOut){return @{Status='WARN';Detail='knowledge sync preview ran past 30 minutes';Log=$r.Log}}
-    if($r.ExitCode -in @(0,2)){return @{Status='PASS';Detail=('knowledge-only sync preview completed (exit '+$r.ExitCode+'; nothing was written)');Log=$r.Log}}
-    return @{Status='WARN';Detail=('knowledge sync preview exit '+$r.ExitCode+' | '+$r.Tail);Log=$r.Log}
+    # Cross-device sync is intentionally deferred. No host (C:) paths are
+    # inspected, even for a preview. This is not a sync success certification.
+    return @{Status='SKIP';Detail='Knowledge synchronization deliberately deferred; no host path was read or written and the portable overlap guard is unchanged.'}
 }
 
 function Invoke-ExamLearningCycle([string]$Label){

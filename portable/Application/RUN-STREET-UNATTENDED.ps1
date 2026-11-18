@@ -339,6 +339,11 @@ try{
                 }
                 Write-RunLine INFO ($noReportMessage+' webCycles='+[string]$State.webCycleCount+'; source history and evidence rules preserved.')
                 if($Compact){[void](Write-StreetConsoleBestEffort -Text $noReportMessage -ForegroundColor 'Yellow')}
+            }elseif(([string]$result).StartsWith('assessment-',[StringComparison]::OrdinalIgnoreCase)){
+                $failureCooldownRound=0
+                $examLevel=if([string]$result -eq 'assessment-deferred'){'WARN'}else{'PASS'}
+                Write-RunLine $examLevel ('RETRIEVAL PRACTICE: '+$result+'. No new knowledge capsule promoted by this assessment step.')
+                if($Compact){[void](Write-StreetConsoleBestEffort -Text ('Retention exam: '+$result) -ForegroundColor 'Cyan')}
             }elseif([string]$result -eq 'web-provisional'){
                 $failureCooldownRound=0
                 Write-RunLine PASS ('PROVISIONAL LEARNING PRESERVED: one-source observation needs further review; provisional='+[string]$State.provisionalWebCount+'; acceptedWeb='+[string]$State.webCycleCount+'; managerReviews='+[string]$State.managerReviewCount+'.')

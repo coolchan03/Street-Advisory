@@ -167,6 +167,9 @@ def queue_one(path):
         "intervalLevel": 0, "attempts": 0, "successes": 0, "failures": 0,
         "question": "", "reference": "", "rubric": "", "answer": "",
         "feedback": "", "misconception": "", "correction": "",
+        "assistedStatus": "", "assistedNextDueUtc": "", "assistedAnswer": "",
+        "assistedLastScore": None, "assistedAttempts": 0, "assistedPasses": 0,
+        "assistedHistory": [],
         "questionHistory": [], "history": [], "consecutiveErrors": 0,
         "lastError": "", "lastScore": None, "lastTestUtc": None,
         "trustLabel": "ai_graded_retention_not_external_fact_verification",
@@ -204,6 +207,15 @@ def due_task():
         try:
             item = read_task(path.stem)
             if item.get("phase") in ("hold", "retired") or not active_task(item):
+                continue
+            assisted = item.get("assistedStatus", "")
+            if assisted in ("pending_answer", "pending_grade"):
+                additional = dict(item)
+                additional["phase"] = ("assisted_question_ready" if assisted == "pending_answer"
+                                       else "assisted_answer_ready")
+                additional["nextDueUtc"] = item.get("assistedNextDueUtc") or iso()
+                if parse_date(additional["nextDueUtc"]) <= NOW():
+                    ready.append(additional)
                 continue
             if parse_date(item["nextDueUtc"]) <= NOW():
                 ready.append(item)
@@ -270,7 +282,9 @@ def record_event(task_id, event, content):
         question, reference, rubric = parse_question(content, task.get("questionHistory", []))
         task.update({"question": question, "reference": reference,
                      "rubric": rubric, "answer": "", "phase": "question_ready",
-                     "correction": "", "lastError": "", "consecutiveErrors": 0})
+                     "correction": "", "lastError": "", "consecutiveErrors": 0,
+                     "assistedStatus": "", "assistedAnswer": "",
+                     "assistedNextDueUtc": ""})
         task["questionHistory"] = (task.get("questionHistory", []) + [question])[-100:]
     elif event == "answer" and phase == "question_ready":
         if not 60 <= len(content.strip()) <= 10_000:
@@ -289,6 +303,7 @@ def record_event(task_id, event, content):
             "answer": task["answer"], "score": score, "passed": passed,
             "feedback": feedback, "misconception": misconception,
             "gradeBasis": "separately_generated_reference_and_rubric",
+            "testMode": "closed_book_no_retrieval",
         }])[-100:]
         if passed:
             task["successes"] += 1
@@ -302,8 +317,32 @@ def record_event(task_id, event, content):
             task["intervalLevel"] = 0
             task["phase"] = "remediate"
             task["nextDueUtc"] = iso()
+        # Schedule a second, separate mode against the SAME unseen question.
+        # It never alters closed-book mastery, passes, failures, or spaced intervals.
+        task["assistedStatus"] = "pending_answer"
+        task["assistedAnswer"] = ""
+        task["assistedLastScore"] = None
+        task["assistedNextDueUtc"] = iso()
         task["lastError"] = ""
         task["consecutiveErrors"] = 0
+    elif event == "assisted_answer" and phase in ("passed", "remediate") and task.get("assistedStatus") == "pending_answer":
+        if not 60 <= len(content.strip()) <= 10_000:
+            raise AssessmentError("Memory-assisted answer missing or oversized")
+        task["assistedAnswer"] = content.strip()
+        task["assistedStatus"] = "pending_grade"
+    elif event == "assisted_grade" and phase in ("passed", "remediate") and task.get("assistedStatus") == "pending_grade":
+        passed, score, feedback, misconception = parse_grade(content)
+        task["assistedAttempts"] = int(task.get("assistedAttempts", 0)) + 1
+        task["assistedPasses"] = int(task.get("assistedPasses", 0)) + int(passed)
+        task["assistedLastScore"] = score
+        task["assistedHistory"] = (task.get("assistedHistory", []) + [{
+            "timestampUtc": iso(), "question": task["question"],
+            "answer": task["assistedAnswer"], "score": score, "passed": passed,
+            "feedback": feedback, "misconception": misconception,
+            "gradeBasis": "same_hidden_reference_and_rubric",
+            "testMode": "memory_assisted_application_not_fact_verification",
+        }])[-100:]
+        task["assistedStatus"] = "complete"
     elif event == "remediation" and phase == "remediate":
         if not (60 <= len(content.strip()) <= 7500):
             raise AssessmentError("Correction report missing or too long")
@@ -329,7 +368,10 @@ def defer(task_id, reason):
     task["lastError"] = reason
     task["consecutiveErrors"] = min(100, int(task.get("consecutiveErrors", 0)) + 1)
     hours = 6 if task["consecutiveErrors"] >= 2 else 1
-    task["nextDueUtc"] = iso(NOW()+dt.timedelta(hours=hours))
+    if task.get("assistedStatus") in ("pending_answer", "pending_grade"):
+        task["assistedNextDueUtc"] = iso(NOW()+dt.timedelta(hours=hours))
+    else:
+        task["nextDueUtc"] = iso(NOW()+dt.timedelta(hours=hours))
     task["updatedUtc"] = iso()
     write_json(task_file(task_id), task)
     ledger("deferred", task_id, {"reason": reason, "retryHours": hours})
@@ -348,7 +390,9 @@ def stats():
                 continue
     attempted = [t for t in tasks if t["lastScore"] is not None]
     scores = [int(t["lastScore"]) for t in attempted]
-    due = [t for t in tasks if parse_date(t["nextDueUtc"]) <= NOW()]
+    due = [t for t in tasks if parse_date(t["nextDueUtc"]) <= NOW() or
+           (t.get("assistedStatus") in ("pending_answer", "pending_grade") and
+            parse_date(t.get("assistedNextDueUtc") or iso()) <= NOW())]
     upcoming = sorted((t["nextDueUtc"] for t in tasks if parse_date(t["nextDueUtc"]) > NOW()))
     return {
         "schemaVersion": 1,
@@ -362,6 +406,10 @@ def stats():
         "averageLastScore": round(sum(scores)/len(scores), 1) if scores else None,
         "nextDueUtc": upcoming[0] if upcoming else None,
         "remediationPending": sum(t.get("phase") == "remediate" for t in tasks),
+        "assistedPending": sum(t.get("assistedStatus") in ("pending_answer", "pending_grade") for t in tasks),
+        "assistedAttempts": sum(int(t.get("assistedAttempts", 0)) for t in tasks),
+        "assistedPasses": sum(int(t.get("assistedPasses", 0)) for t in tasks),
+        "assistedAverageScore": (round(sum(scores2) / len(scores2), 1) if (scores2 := [int(t["assistedLastScore"]) for t in tasks if t.get("assistedLastScore") is not None]) else None),
         "trustLabel": "ai_graded_retention_not_external_fact_verification",
     }
 

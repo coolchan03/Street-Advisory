@@ -1484,9 +1484,6 @@ function Register-StreetPortableModelTierFailure {
                 throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.'+$dashboardChildDetail)
             }
             $dashboardHandoffConfirmed=$true
-            # First-menu readiness is established. Subsequent interruption
-            # happened during an active dashboard session, not menu startup.
-            Set-StreetPortableStartupPhase -Phase 'dashboard-active' -Message 'Dashboard first-menu handshake verified; monitoring active dashboard until it closes.'
             if(-not $dashboardSharedConsole){
                 Write-Host 'Portable startup: dashboard first-menu handoff confirmed.' -ForegroundColor Green
                 Write-Host 'Portable startup: hiding this launcher window while the dashboard is open; it reappears when Street closes.' -ForegroundColor DarkGray

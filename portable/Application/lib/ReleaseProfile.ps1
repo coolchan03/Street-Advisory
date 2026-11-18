@@ -373,8 +373,8 @@ function Get-StreetAdvisoryBaseReleaseProfile {
         # F68: the physical F67 run reached the dashboard child but the original 30-second
         # first-menu deadline killed an otherwise-live dashboard during USB/source initialization.
         # Keep a shared bounded contract rather than a magic launcher literal.
-        PortableDashboardReadyTimeoutSeconds = 120
-        PortableDashboardReadyTimeoutMaximumSeconds = 300
+        PortableDashboardReadyTimeoutSeconds = 420
+        PortableDashboardReadyTimeoutMaximumSeconds = 900
         OpenClawWebCommandTimeoutSeconds = 120
         OpenClawUtilityStopGraceSeconds = 10
         OpenClawUtilityRecoveryRetrySeconds = 10

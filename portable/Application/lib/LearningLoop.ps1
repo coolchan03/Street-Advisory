@@ -5,6 +5,7 @@ if(-not(Get-Command Get-StreetAdvisoryFeedbackSummaryBlock -CommandType Function
 . (Join-Path $PSScriptRoot 'AcceptedWorkStore.ps1')
 . (Join-Path $PSScriptRoot 'PendingWeb.ps1')
 . (Join-Path $PSScriptRoot 'ExpertMemoryLearning.ps1')
+. (Join-Path $PSScriptRoot 'ResearchMemory.ps1')
 . (Join-Path $PSScriptRoot 'LearningAssessment.ps1')
 if(-not(Get-Command Read-StreetRecoverableJson -CommandType Function -ErrorAction SilentlyContinue)){. (Join-Path $PSScriptRoot 'ReliabilityGuard.ps1')}
 
@@ -3068,7 +3069,12 @@ function Invoke-StreetWebLearningCycle {
         $knownQuestions=New-Object 'System.Collections.Generic.List[string]'
         for($memoryAttempt=1;$memoryAttempt -le 3;$memoryAttempt++){
             $candidateQuestion=[string]$State.nextWebQuestion
-            if(-not(Test-StreetExpertMemoryQuestionPreviouslyAccepted -Paths $Paths -Question $candidateQuestion)){break}
+            # v26: query the complete accepted deep-capsule index via bounded hot cards.
+            # Similar past topics guide novelty only; fresh synthesis and Louis still use
+            # solely independently fetched evidence. Fall back to the pinned legacy index.
+            $alreadyCovered=Test-StreetTwoTierMemoryQuestionCovered -Paths $Paths -Question $candidateQuestion
+            if(-not $alreadyCovered){$alreadyCovered=Test-StreetExpertMemoryQuestionPreviouslyAccepted -Paths $Paths -Question $candidateQuestion}
+            if(-not $alreadyCovered){break}
             $knownQuestions.Add($candidateQuestion)
             $alternate=Select-StreetCuriositySeedQuestion -RecentQuestions (@($State.recentWebQuestions)+@($knownQuestions.ToArray())) -SourceLimitedQuestions @($activeSourceLimitedQuestions) -SelectionMode Random
             $replacement=[string]$alternate.Question
@@ -3076,7 +3082,7 @@ function Invoke-StreetWebLearningCycle {
             $State.nextWebQuestion=$replacement
             $State.webTopicCursor=[int]$alternate.NextCursor
             $State.lastWebQuestionSelectionMode='indexed-prior-coverage-gap'
-            Write-Host ('Expert Memory: an exact previously accepted question was found; trying a new research question: '+$replacement) -ForegroundColor Cyan
+            Write-Host ('Two-tier memory: a substantially overlapping accepted topic was found; trying another research question: '+$replacement) -ForegroundColor Cyan
         }
     }
     $webScript=Join-Path $PackRoot 'RUN-STREET-WEB-RESEARCH.ps1'
