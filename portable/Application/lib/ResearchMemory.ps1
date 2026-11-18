@@ -23,9 +23,9 @@ function Invoke-StreetTwoTierMemoryLookup {
             [void](Assert-StreetNoReparsePointAncestors -Path $py -Description 'P-drive learning memory Python')
             [void](Assert-StreetNoReparsePointAncestors -Path $tool -Description 'P-drive learning memory helper')
         }
-        $profile=Get-StreetAdvisoryLearnerProfile
-        $objective=([string]$profile.ObjectiveId).Trim()
-        $scope=[string](Get-StreetAdvisoryLearnerStateScopeKey -LearnerProfile $profile)
+        $learnerProfile=Get-StreetAdvisoryLearnerProfile
+        $objective=([string]$learnerProfile.ObjectiveId).Trim()
+        $scope=[string](Get-StreetAdvisoryLearnerStateScopeKey -LearnerProfile $learnerProfile)
         if([string]::IsNullOrWhiteSpace($objective) -or [string]::IsNullOrWhiteSpace($scope)){return $empty}
         $stdout=@(& $py '-B' $tool 'search' '--root' $root '--query' $Question '--objective' $objective '--scope' $scope '--purpose' $Purpose '--limit' ([string]$Limit) 2>$null)
         if([int]$LASTEXITCODE -ne 0){return $empty}

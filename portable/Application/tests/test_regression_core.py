@@ -3427,7 +3427,7 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                              "        self.assertIn('Test-StreetWebRetirementIndexed', block)\n"
                                              "        call = src.index('Remove-StreetNewlyRetiredEvidenceSources -Sources "
                                              "$fetchedSources')\n"
-                                             "        model = src.index('New-StreetResearchPrompt -FetchedSources $fetchedSources')\n"
+                                             "        model = src.index('Invoke-StreetSynthesis -PromptPath $promptPath')\n"
                                              '        self.assertLess(call, model)\n'
                                              '\n'
                                              '    def test_focused_gate_includes_retirement_consistency_regression(self):\n'

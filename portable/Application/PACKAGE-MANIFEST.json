@@ -4,8 +4,8 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "GITHUB_SOURCE_ONLY_EXCLUDES_HOST_MODULE_CACHE_FROM_P_SEALED_20261118-074204",
-    "payloadFileCount":  342,
+    "auditStatus":  "GITHUB_SOURCE_ONLY_EXCLUDES_HOST_MODULE_CACHE_FROM_P_SEALED_20261118",
+    "payloadFileCount":  343,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "files":  [
@@ -491,8 +491,8 @@
                   },
                   {
                       "path":  "lib\\LearningLoop.ps1",
-                      "size":  286600,
-                      "sha256":  "b08c72f0a6da1af5aa0a458d8f8882e5db9f295a4c733d5e1473130b7b7df3d1"
+                      "size":  286758,
+                      "sha256":  "b405b2d87f71b5af70b63be298a50f37018e006b8983518ed3069e84f9a2c00f"
                   },
                   {
                       "path":  "lib\\LegacyKnowledge.ps1",
@@ -681,8 +681,8 @@
                   },
                   {
                       "path":  "lib\\ResearchMemory.ps1",
-                      "size":  4970,
-                      "sha256":  "ab82f55e20665aa6d6362a6e14e1d1dbe7e0d988d006a9adecb6ae9b8d4748eb"
+                      "size":  4991,
+                      "sha256":  "39056e98b73be8ebf7d1ccf9ee365e9134181c10c4be8d826402380a65d13463"
                   },
                   {
                       "path":  "lib\\ResearchProviderFallback.ps1",
@@ -1041,8 +1041,8 @@
                   },
                   {
                       "path":  "tests\\test_regression_core.py",
-                      "size":  342027,
-                      "sha256":  "c26f8381427c0cbcec3b8612374c591a66935ae0d33ef7cb1178023b255caf79"
+                      "size":  342017,
+                      "sha256":  "faee62541ac47c5c7ee5b71bc2baa8fe03b71ba5e6c45bf6d95c16e0668751be"
                   },
                   {
                       "path":  "tests\\test_regression_portability.py",
@@ -1083,6 +1083,11 @@
                       "path":  "tests\\test_work_journal.py",
                       "size":  10395,
                       "sha256":  "cdf6b559b377472a2eb379e557c5aeb1b1119b8d12d3b9a3611818b095bee7fe"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-LEARNING-STARTUP-GATE.ps1",
+                      "size":  3230,
+                      "sha256":  "7160365ef6ee88cad5d22ddf274aed92a4a6ea95030e2ec8d8f6e0815a90f100"
                   },
                   {
                       "path":  "tests\\TEST-STREET-MODEL-MANAGER.ps1",

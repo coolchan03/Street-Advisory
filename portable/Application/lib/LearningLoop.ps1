@@ -1,3 +1,4 @@
+if(-not(Get-Command Get-StreetAdvisoryLearnerProfile -CommandType Function -ErrorAction SilentlyContinue)){. (Join-Path $PSScriptRoot 'ReleaseProfile.ps1')}
 if(-not(Get-Command Get-StreetPythonCommand -CommandType Function -ErrorAction SilentlyContinue)){. (Join-Path $PSScriptRoot 'HostAdapter.ps1')}
 if(-not(Get-Command Invoke-StreetEvolutionRequest -CommandType Function -ErrorAction SilentlyContinue)){. (Join-Path $PSScriptRoot 'LearningEvolution.ps1')}
 if(-not(Get-Command Get-StreetAdvisoryFeedbackSummaryBlock -CommandType Function -ErrorAction SilentlyContinue)){. (Join-Path $PSScriptRoot 'AdvisoryMethodology.ps1')}
