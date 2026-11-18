@@ -169,6 +169,10 @@ function Get-StreetAdvisoryControllerOutputBudget {
     if($label -eq 'curiosity-question-quick'){return [Math]::Min($maxTokens,512)}
     if($label -match '(?:decision-only|gate-only|missing-only|routing)$'){return [Math]::Min($maxTokens,1024)}
     if($label -match '^legacy-(?:louis-(?:batch-)?review|caine-review)$'){return [Math]::Min($maxTokens,1536)}
+    # The substantive periodic Manager review must fit a judgment AND bounded
+    # staged coaching. 1536 tokens exhausted before the model could finish.
+    # Routing-only helpers above remain capped at 1024 tokens.
+    if($role -eq 'caine' -and $label -match '^periodic-caine(?:-precondition-correction)?$'){return [Math]::Min($maxTokens,3072)}
     if($label -match '^(?:regular-louis-batch|regular-caine-gate|periodic-caine|manual-louis-review|manual-caine-review|unattended-(?:pdf|web)-louis|street-school-)'){return [Math]::Min($maxTokens,1536)}
     if($label -match '^semantic-plan'){return [Math]::Min($maxTokens,2048)}
     return $maxTokens

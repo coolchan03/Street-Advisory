@@ -59,4 +59,38 @@ if([string]::IsNullOrWhiteSpace($assessmentContext) -or $assessmentContext.Lengt
 Write-Output ('MEMORY_BRIDGE_PASS objective='+[string]$learnerProfile.ObjectiveId+
     ' scope='+[string]$learnerScope+' indexCards='+[int]$lookup.CardCount+
     ' selected='+@($lookup.Cards).Count+' contextChars='+$assessmentContext.Length)
+# Keep the actual Manager output budget large enough for a judgment and
+# separate improvement coaching, without widening the routing-only helper.
+$runnerPath=Join-Path $app 'lib\RoleRunner.ps1'
+$runnerTokens=$null;$runnerErrors=$null
+$runnerAst=[System.Management.Automation.Language.Parser]::ParseFile(
+    $runnerPath,[ref]$runnerTokens,[ref]$runnerErrors)
+if(@($runnerErrors).Count -ne 0){throw 'MANAGER_ROLE_RUNNER_SOURCE_PARSE_FAILED'}
+$policyFunction=$runnerAst.Find({
+    param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Get-StreetAdvisoryControllerOutputBudget'
+},$true)
+if($null -eq $policyFunction){throw 'MANAGER_OUTPUT_BUDGET_FUNCTION_MISSING'}
+. ([scriptblock]::Create($policyFunction.Extent.Text))
+function Get-StreetAdvisoryRoleForAgentId {param([string]$AgentId);return $AgentId.ToLowerInvariant()}
+$budgetRelease=[pscustomobject]@{CaineMaxOutputTokens=4096;LouisMaxOutputTokens=2048}
+foreach($case in @(
+    @{AgentId='caine';Label='periodic-caine';Expected=3072},
+    @{AgentId='caine';Label='periodic-caine-precondition-correction';Expected=3072},
+    @{AgentId='caine';Label='periodic-caine-gate-only';Expected=1024},
+    @{AgentId='caine';Label='regular-caine-gate';Expected=1536},
+    @{AgentId='louis';Label='unattended-web-louis';Expected=1536}
+)){
+    $actual=[int](Get-StreetAdvisoryControllerOutputBudget -AgentId $case.AgentId -SessionLabel $case.Label -ReleaseProfile $budgetRelease)
+    if($actual -ne [int]$case.Expected){throw ('MANAGER_OUTPUT_BUDGET_REGRESSION '+$case.Label+': '+$actual)}
+}
+$learningSource=Get-Content -LiteralPath (Join-Path $app 'lib\LearningLoop.ps1') -Raw
+if(-not $learningSource.Contains('IMPORTANT DISTINCTION BETWEEN HISTORICAL AUDIT AND CURRENT ROUTINE GATE:')){
+    throw 'HISTORICAL_MANAGER_AUDIT_ISOLATION_MISSING'
+}
+if(-not $learningSource.Contains('if($periodicGate -eq '+"'FAIL'"+')')){
+    throw 'MANAGER_FAIL_CLOSED_GUARD_MISSING'
+}
+Write-Output 'MANAGER_BUDGET_AND_REVIEW_GATES_PASS'
 Write-Output 'STREET_LEARNING_STARTUP_GATE_PASS'

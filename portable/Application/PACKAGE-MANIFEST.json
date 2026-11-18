@@ -491,8 +491,8 @@
                   },
                   {
                       "path":  "lib\\LearningLoop.ps1",
-                      "size":  286758,
-                      "sha256":  "b405b2d87f71b5af70b63be298a50f37018e006b8983518ed3069e84f9a2c00f"
+                      "size":  288130,
+                      "sha256":  "c707d9fc08621f044e683b5e77cf89e37232f1f1f2c790d8284c75f171fb4cbd"
                   },
                   {
                       "path":  "lib\\LegacyKnowledge.ps1",
@@ -701,8 +701,8 @@
                   },
                   {
                       "path":  "lib\\RoleRunner.ps1",
-                      "size":  52872,
-                      "sha256":  "7d1f24fbcb2d8ab47773689985af5d9d74750219d3b2a353f6273c302d670cdc"
+                      "size":  53219,
+                      "sha256":  "06caa64dca0f616c01e20f8792173ea6836298845ede3a8eba14922c6914ffcc"
                   },
                   {
                       "path":  "lib\\RunHealth.ps1",
@@ -1086,8 +1086,8 @@
                   },
                   {
                       "path":  "tests\\TEST-STREET-LEARNING-STARTUP-GATE.ps1",
-                      "size":  3230,
-                      "sha256":  "7160365ef6ee88cad5d22ddf274aed92a4a6ea95030e2ec8d8f6e0815a90f100"
+                      "size":  5248,
+                      "sha256":  "2282d70d6e1479fdb46ace00f3bda293588d6dcace7fc4a4d0b1083e5a2a5d6a"
                   },
                   {
                       "path":  "tests\\TEST-STREET-MODEL-MANAGER.ps1",

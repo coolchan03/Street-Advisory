@@ -2685,11 +2685,20 @@ function Invoke-StreetPeriodicCaineReview {
     $improvementInstructions=''
     if($null -ne $pendingImprovement){
         $auditText=Read-StreetUtf8Text -Path ([string]$pendingImprovement.AuditPath)
-        $auditText=Limit-StreetLearningText -Text $auditText -MaximumCharacters 12000
+        # Supply a bounded historical audit excerpt so one old failure cannot
+        # crowd out the current independent routine work in a 16k model context.
+        # The full original audit remains immutable on P: for later inspection.
+        $auditText=Limit-StreetLearningText -Text $auditText -MaximumCharacters 6000
         $improvementInstructions=@"
 
 STAGED IMPROVEMENT PASS (required this round):
 A preserved weekly Caine deep audit is waiting for a separate improvement review. Do NOT redo that audit. Review its findings together with the controller metrics and recent routine work. Caine's permanent role already makes him responsible for measured improvement. Apply the detailed protocol below only on this staged review; it is intentionally not injected into every Caine turn.
+
+IMPORTANT DISTINCTION BETWEEN HISTORICAL AUDIT AND CURRENT ROUTINE GATE:
+- The preserved deep audit is an older, already-reviewed diagnostic artifact, not another newly completed learner report and not by itself a second independent occurrence of a defect. It may quote an earlier FAIL or rejected work. Do not copy that old verdict into the current routine Manager gate.
+- A single historical rejected report, one missed error, or aggregate error flags without a verified recurring pattern warrant explicit coaching and caution, not a claim that the current system repeatedly failed.
+- FAIL the current routine gate only if separate current reviewed work demonstrates recurring material defects, or the packet contains a concrete unresolved systemic control failure requiring a stop. Cite the distinct evidence supporting that conclusion. Do not fabricate recurrence or erase any historical failure.
+- When recent work does not establish such a systemic problem, make the routine gate PASS WITH CAUTION, preserve the original audit finding, and supply bounded corrective coaching; never promote the previously failed work.
 
 CONTROLLED IMPROVEMENT PROTOCOL (loaded only for this staged review):
 1. Separate the observed symptom from the likely root cause.
