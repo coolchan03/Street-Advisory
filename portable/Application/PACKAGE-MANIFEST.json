@@ -4,8 +4,8 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "GITHUB_SOURCE_ONLY_EXCLUDES_HOST_MODULE_CACHE_FROM_P_SEALED_20261118",
-    "payloadFileCount":  343,
+    "auditStatus":  "PORTABLE_DRIVE_SEALED_20261122-101334",
+    "payloadFileCount":  356,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "files":  [
@@ -401,8 +401,8 @@
                   },
                   {
                       "path":  "lib\\DeterministicMath.ps1",
-                      "size":  8896,
-                      "sha256":  "e2ed7e265e29624445a9f946d6c993c7586a2bd7e7cf88f2f959ef6e06efecfa"
+                      "size":  8919,
+                      "sha256":  "e23e84dd6b0cf0240525a2db3451ac369b9131de62c82a74e13a7e98a9dd56b2"
                   },
                   {
                       "path":  "lib\\DiagnosticReports.ps1",
@@ -428,6 +428,11 @@
                       "path":  "lib\\EvidenceLedger.ps1",
                       "size":  23541,
                       "sha256":  "d4de1a7440d90600a12858df5e8bbf749fe49cfebb64f36a4aa68498421557ae"
+                  },
+                  {
+                      "path":  "lib\\ExamLearningHandoff.ps1",
+                      "size":  4003,
+                      "sha256":  "1969dd2b25f8f04cf01c53fe7a8b8df1b89e1e85b5630f39360ad48146d0640c"
                   },
                   {
                       "path":  "lib\\ExpertMemoryChat.ps1",
@@ -491,8 +496,8 @@
                   },
                   {
                       "path":  "lib\\LearningLoop.ps1",
-                      "size":  288130,
-                      "sha256":  "c707d9fc08621f044e683b5e77cf89e37232f1f1f2c790d8284c75f171fb4cbd"
+                      "size":  295980,
+                      "sha256":  "e498d3893bca9ce705f0d453eeb43a7fb4f568738ed419aff26681ea26fd0e69"
                   },
                   {
                       "path":  "lib\\LegacyKnowledge.ps1",
@@ -661,13 +666,13 @@
                   },
                   {
                       "path":  "lib\\ReleaseProfile.ps1",
-                      "size":  85011,
-                      "sha256":  "24948878de3f108f6519b52d81730310befa3c9d004969bb77f2f7800e22d08a"
+                      "size":  85044,
+                      "sha256":  "b7a1b2016d46529aaceb343d9497b77d712aca87f7eeb233b979877fcd6a7e1f"
                   },
                   {
                       "path":  "lib\\ReliabilityGuard.ps1",
-                      "size":  42649,
-                      "sha256":  "c4e179add03e83118b8ccb9a49e8233adc2ffe7034bc9096376489740473a166"
+                      "size":  42746,
+                      "sha256":  "f229e0609e50c34f3c7201c3f51aa4faf8d63e5fc19f5e90f44b693084d31d53"
                   },
                   {
                       "path":  "lib\\RemoteKnowledge.ps1",
@@ -696,8 +701,8 @@
                   },
                   {
                       "path":  "lib\\ReviewCalibration.ps1",
-                      "size":  56878,
-                      "sha256":  "c92f8791d81e5a962d0e5565dcb3c8d13b46da0c6cde66fdf35d268075be0d25"
+                      "size":  58906,
+                      "sha256":  "f1c2862f631c64739315d98d076aaec5e025398470fd00d54a1ecb1941a383ab"
                   },
                   {
                       "path":  "lib\\RoleRunner.ps1",
@@ -760,6 +765,11 @@
                       "sha256":  "0928c9ab88382714877b95928fe77b22aa508767fcf7db3153e25752966fa8a7"
                   },
                   {
+                      "path":  "Microsoft\\Windows\\PowerShell\\ModuleAnalysisCache",
+                      "size":  70537,
+                      "sha256":  "4c74f8a3ba81e16a844feda294a870776b1246f3ac73321ec9fbbfe24e76e82c"
+                  },
+                  {
                       "path":  "PREPARE-STREET-TEXTBOOKS.ps1",
                       "size":  9955,
                       "sha256":  "8f99c61690edbac83a59554339b9fa2547b8909342b2faba7d9890963954a332"
@@ -768,6 +778,26 @@
                       "path":  "README.md",
                       "size":  40466,
                       "sha256":  "9a22390506dc06ced33851cf9b70ef72c792c3795630195a5c49ebdb2701a560"
+                  },
+                  {
+                      "path":  "RELEASE-NOTES-v25.9-F146.md",
+                      "size":  2104,
+                      "sha256":  "cf140520c7e8e0ecef086e500204921ee029b2cd4da394629422f07065c7e55c"
+                  },
+                  {
+                      "path":  "RELEASE-NOTES-v25.9-F147.md",
+                      "size":  2148,
+                      "sha256":  "0338457fab6c3da245d5a004954d60dd8f0b76c7f89ce40547eaf19d5d531d1c"
+                  },
+                  {
+                      "path":  "RELEASE-NOTES-v26.0-F148.md",
+                      "size":  1774,
+                      "sha256":  "56872bc4abfd0aa3a2d4cd1f1f7c607a1a11d83599e898871038522f11ac86a5"
+                  },
+                  {
+                      "path":  "RELEASE-NOTES-v26.1-F149.md",
+                      "size":  2167,
+                      "sha256":  "438b4cb7e34489f0f911eefee82a3f9d40ea9d61721477dcaf7a5e28237de401"
                   },
                   {
                       "path":  "REQUEST-STREET-STOP.ps1",
@@ -811,8 +841,8 @@
                   },
                   {
                       "path":  "RUN-STREET-PORTABLE-OVERNIGHT-EXAM.ps1",
-                      "size":  57433,
-                      "sha256":  "2e44ff3ec82b25a236fc77e8dbbca32644933ddd26da05e4a5ac9e3ee522340c"
+                      "size":  70108,
+                      "sha256":  "bca9170ed448fcb8096f6e0c4bef24bdb0d6985751515fe329edb35072c4ddd8"
                   },
                   {
                       "path":  "RUN-STREET-QUICK-CERTIFICATION.bat",
@@ -866,8 +896,8 @@
                   },
                   {
                       "path":  "RUN-STREET-UNATTENDED.ps1",
-                      "size":  52920,
-                      "sha256":  "340cc27af4b676675bc2814b5fd5d9b35c53bd7afc53179be469e548dd52437a"
+                      "size":  52973,
+                      "sha256":  "8ea90337e1438ca9545d54851089a8b59494b5fa03630c2684b605690ba8e463"
                   },
                   {
                       "path":  "RUN-STREET-v19.0-R18-CONTROLLER-RELIABILITY-RETEST.ps1",
@@ -936,8 +966,8 @@
                   },
                   {
                       "path":  "Street-Advisory-Dashboard.ps1",
-                      "size":  133354,
-                      "sha256":  "9a65c540e4d3873db624e682aaefcd96ed1f49e177902cefbefc57d3e9160f6e"
+                      "size":  135648,
+                      "sha256":  "37022f29c97c38486eaa3cd6d3a638c0efc6d97f581763e4c3c71d194858aa80"
                   },
                   {
                       "path":  "STREET-PORTABLE.bat",
@@ -987,7 +1017,12 @@
                   {
                       "path":  "tests\\test_f144_capacity_preflights.py",
                       "size":  2750,
-                      "sha256":  "355b3c3f03c378a0f20bef8151dce26cf198f19db83fd1f2c0d5942a3230ec60"
+                      "sha256":  "d558be3e853b7a273bf75495b66d63fe354a5fbe29ad27c4e8c7ea266ec9f470"
+                  },
+                  {
+                      "path":  "tests\\test_f149_assessment_grades.py",
+                      "size":  2048,
+                      "sha256":  "371de4ff7506d123148140e7d4235b2500e48ec7b28661f590847fddb0c431d3"
                   },
                   {
                       "path":  "tests\\test_knowledge_bridge.py",
@@ -1001,8 +1036,8 @@
                   },
                   {
                       "path":  "tests\\test_learning_upgrade.py",
-                      "size":  7824,
-                      "sha256":  "d427e9f6f4aa5de9d09506e65a821b1ac794f864b48768ecaf547c65c87f914a"
+                      "size":  9148,
+                      "sha256":  "320b5c631521f051b6e6605489e4c1a47ccb8abba98b96c2747787c0cb578b7e"
                   },
                   {
                       "path":  "tests\\test_legacy_openclaw_cache_compatibility.py",
@@ -1031,8 +1066,8 @@
                   },
                   {
                       "path":  "tests\\test_quick_certification.py",
-                      "size":  46156,
-                      "sha256":  "c414f90fcd42dde9b3047a8407c0b5fef91fbc492b8ac1f110c39ec0625a58d2"
+                      "size":  46178,
+                      "sha256":  "6ba922008599cfbacb6e1e36a0b5ee3a0b125e431322ad26182c651f2ea49301"
                   },
                   {
                       "path":  "tests\\test_regression_certification.py",
@@ -1041,8 +1076,8 @@
                   },
                   {
                       "path":  "tests\\test_regression_core.py",
-                      "size":  342017,
-                      "sha256":  "faee62541ac47c5c7ee5b71bc2baa8fe03b71ba5e6c45bf6d95c16e0668751be"
+                      "size":  341987,
+                      "sha256":  "de8282496517678fcdf046b744fb74dae843d04ae2bc6113fade2fab5822bbec"
                   },
                   {
                       "path":  "tests\\test_regression_portability.py",
@@ -1051,8 +1086,8 @@
                   },
                   {
                       "path":  "tests\\test_regression_runtime.py",
-                      "size":  184285,
-                      "sha256":  "c0eb5700543195d71c5a9d5dd5b7a15dbff85b30d81ee52c08fc2b49d7905e2e"
+                      "size":  184315,
+                      "sha256":  "6bfc75299aac98b17537213ac1fdf06a0e6239e42dc13be7be70e3b908c7d62a"
                   },
                   {
                       "path":  "tests\\test_release_regressions.py",
@@ -1085,9 +1120,34 @@
                       "sha256":  "cdf6b559b377472a2eb379e557c5aeb1b1119b8d12d3b9a3611818b095bee7fe"
                   },
                   {
+                      "path":  "tests\\TEST-STREET-F146-REPAIR-REGRESSIONS.ps1",
+                      "size":  3714,
+                      "sha256":  "bb9ad198caf54c4b56c47cc3fbbc3a0b91c9f5479c7d968302baaf6cac92091f"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-F147-REPAIR-REGRESSIONS.ps1",
+                      "size":  4149,
+                      "sha256":  "2349ef09df31590edaa80cf8630e2f622351d6556e8543af6121982f2b46b502"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-F148-EXAM-TO-WEB.ps1",
+                      "size":  3538,
+                      "sha256":  "be213d1677bfc50bbdbfda78782921ffcc8e21c2136631282659c03b1252d5d2"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-F149-REPAIRS.ps1",
+                      "size":  2858,
+                      "sha256":  "fa0166103736b11874be84ab0b4637da876db864a8ff805d1fa022db6f5551b7"
+                  },
+                  {
                       "path":  "tests\\TEST-STREET-LEARNING-STARTUP-GATE.ps1",
-                      "size":  5248,
-                      "sha256":  "2282d70d6e1479fdb46ace00f3bda293588d6dcace7fc4a4d0b1083e5a2a5d6a"
+                      "size":  10147,
+                      "sha256":  "7bf0bea48e5f3097a58e47e9d7bc9d709450b44f5b5169f236ad8b5c6135ad6b"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-MANAGER-POSTREPAIR-EXAM.ps1",
+                      "size":  4488,
+                      "sha256":  "7bf3cc8f564e46bf6acb429577028ad0c7f634200c03230c691e0c3a15321358"
                   },
                   {
                       "path":  "tests\\TEST-STREET-MODEL-MANAGER.ps1",
@@ -1111,8 +1171,8 @@
                   },
                   {
                       "path":  "tests\\TEST-STREET-R5-OVERNIGHT-REPAIRS.ps1",
-                      "size":  4730,
-                      "sha256":  "175bf488ec2ec5321f94bcbdc00fc87a1212a4dfe1e5d41ed4924803f0c5d027"
+                      "size":  5393,
+                      "sha256":  "d5bf57410ec23b69923ee26d43d1679ae3bd2a86f64e15bb35a01d55014019a9"
                   },
                   {
                       "path":  "tests\\TEST-STREET-R7-LIVE-RECOVERY.ps1",
@@ -1465,14 +1525,19 @@
                       "sha256":  "ab6dac81d61fbfceff7cd9a4509f36d2e35f3de1e9f4687a53617e2e4d61647f"
                   },
                   {
+                      "path":  "tools\\street_json_health.py",
+                      "size":  4114,
+                      "sha256":  "b06e610087e29a21c33a9869bb8099325ebb0474c342cb76cac301f09998b231"
+                  },
+                  {
                       "path":  "tools\\street_knowledge_bridge.py",
                       "size":  24711,
                       "sha256":  "a2528260cdc6d65ea414ee40d2bf7286feffce1f5e29c9ebd4d5bb3814a4c27a"
                   },
                   {
                       "path":  "tools\\street_learning_assessment.py",
-                      "size":  22611,
-                      "sha256":  "518dfda49b3112055bee0793c20ea336866fc9a7a5de7e72b2043924fea5affb"
+                      "size":  23847,
+                      "sha256":  "66cdbc592bfb966f0b4394b98cee3380b05786762a35e493a78649ec75759404"
                   },
                   {
                       "path":  "tools\\street_learning_memory.py",
@@ -1561,8 +1626,8 @@
                   },
                   {
                       "path":  "tools\\TEST-STREET-JSON-HEALTH.ps1",
-                      "size":  4271,
-                      "sha256":  "8c1cfac31bb4e3f9d1a8bb0a72730dcd76ff85f73fe9d1d5aeca9a4ecc85e79f"
+                      "size":  621,
+                      "sha256":  "408fa62b2498975d6e26339301f3f08183e04b366fa8e9bee1ecb5b460e828cc"
                   },
                   {
                       "path":  "tools\\TEST-STREET-MANAGED-WEB.ps1",

@@ -582,11 +582,6 @@ $portableReleaseProfile=Get-StreetAdvisoryReleaseProfile
 $dashboardReadyBaseSeconds=[int]$portableReleaseProfile.PortableDashboardReadyTimeoutSeconds
 $dashboardReadyMaximumSeconds=[int]$portableReleaseProfile.PortableDashboardReadyTimeoutMaximumSeconds
 $dashboardReadyTimeoutSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds $dashboardReadyBaseSeconds -TimingScale $hostTimingScale -MaximumSeconds $dashboardReadyMaximumSeconds
-# Slow P-only/exFAT cold reads can take longer than the generic dashboard gate.
-# Keep a finite deadline, but do not kill a healthy, still-initializing console at 180s.
-if($env:STREET_ADVISORY_P_ONLY -eq '1' -and [int]$hostReadiness.SmallFileLatencyMs -ge 750){
-    $dashboardReadyTimeoutSeconds=[Math]::Max($dashboardReadyTimeoutSeconds,900)
-}
 $mediaIdentityCheckIntervalSeconds=[int][Math]::Min(30,[Math]::Max(5,[Math]::Ceiling(5.0*$hostTimingScale)))
 $dashboardPollMilliseconds=[int][Math]::Min(2000,[Math]::Max(200,[Math]::Ceiling(200.0*$hostTimingScale)))
 $hostReadinessPath=Join-Path $startupDiagnosticRoot 'HOST-READINESS-LATEST.json'
@@ -1310,7 +1305,7 @@ function Register-StreetPortableModelTierFailure {
     Write-Host 'Portable startup: private OpenClaw gateway ready.' -ForegroundColor Green
     Set-StreetPortableStartupPhase -Phase 'runtime-handoff' -Message 'Verifying private Ollama and OpenClaw loopback readiness with a bounded stabilization window.'
     Write-Host 'Portable startup: verifying private Ollama and OpenClaw readiness...' -ForegroundColor Cyan
-    $handoffDeadlineSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 60 -TimingScale $hostTimingScale -MaximumSeconds 180
+    $handoffDeadlineSeconds=Get-StreetPortableAdaptiveTimeoutSeconds -BaseSeconds 12 -TimingScale $hostTimingScale -MaximumSeconds 60
     if($FocusedGatewayStreetCertification){$handoffDeadlineSeconds=Get-StreetFocusedRetestTimeoutSeconds -RequestedSeconds ([Math]::Min(30,$handoffDeadlineSeconds)) -ReserveSeconds 315 -MinimumSeconds 8 -Phase 'runtime handoff'}
     Write-Host ('Portable startup: verifying private Ollama and OpenClaw readiness ('+[string]$handoffDeadlineSeconds+'s stabilization window)...') -ForegroundColor Cyan
     $handoffClock=[Diagnostics.Stopwatch]::StartNew();$handoffAttempt=0;$handoff=$null
@@ -1348,19 +1343,6 @@ function Register-StreetPortableModelTierFailure {
         Set-StreetPortableStartupPhase -Phase 'internet-research-canary' -Message 'Checking the actual OpenClaw web-search capability without making local AI depend on it.'
         if([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY -eq 'false'){
             Write-Warning 'INTERNET RESEARCH DEGRADED: startup already identified an unavailable optional web/plugin dependency. LOCAL AI remains ready.'
-        }elseif(-not $CertificationMode -and [string]$env:STREET_ADVISORY_FORCE_STARTUP_WEB_CANARY -ne '1'){
-            # A cold OpenClaw CLI canary repeatedly consumed the full 360-second startup
-            # budget even when the gateway and HTTPS had already passed. Defer this
-            # optional provider probe to the research cycle's bounded, verified
-            # SearXNG/Parallel Free/DuckDuckGo portfolio. Never override explicit false.
-            if([string]$env:STREET_ADVISORY_INTERNET_RESEARCH_READY -eq 'true'){
-                $env:STREET_ADVISORY_INTERNET_RESEARCH_READY='unknown'
-            }
-            $webCanaryLog=Join-Path $startupDiagnosticRoot 'WEB-CANARY-LATEST.txt'
-            try{
-                [IO.File]::WriteAllText($webCanaryLog,((Get-Date).ToString('o')+' | deferred=True | reason=optional cold-CLI canary skipped during normal startup; real web research retains per-provider verification.'+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)))
-            }catch{}
-            Write-Host 'INTERNET RESEARCH: live provider probe deferred to the first research cycle; local AI and bounded provider checks remain available.' -ForegroundColor DarkCyan
         }else{
             # F134: the canary is a cold OpenClaw CLI start that loads every web plugin
             # off USB; 30s was shorter than that load alone, so it timed out on every
@@ -1438,26 +1420,23 @@ function Register-StreetPortableModelTierFailure {
     $dashboard=Join-Path $appRoot 'Street-Advisory-Dashboard.ps1'
     if(-not(Test-Path -LiteralPath $dashboard -PathType Leaf)){throw 'Street-Advisory-Dashboard.ps1 is missing from portable Application.'}
     $dashboardReadyFile=Join-Path $runtimeDir 'dashboard-first-menu.ready'
-    $dashboardProgressFile=Join-Path $runtimeDir 'dashboard-startup.progress.txt'
     $env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_FILE=$dashboardReadyFile
     $dashboardRestartCount=0
-    # Always give the operator a real, separately visible interactive dashboard console.
-    # The launcher retains private-service ownership and closes/hides after handoff.
-    $dashboardSharedConsole=$false
+    $dashboardSharedConsole=(-not $CertificationMode)
     do{
         if(Test-Path -LiteralPath $dashboardReadyFile -PathType Leaf){Remove-Item -LiteralPath $dashboardReadyFile -Force -ErrorAction Stop}
-        if(Test-Path -LiteralPath $dashboardProgressFile -PathType Leaf){Remove-Item -LiteralPath $dashboardProgressFile -Force -ErrorAction SilentlyContinue}
         $dashboardReadyNonce=[guid]::NewGuid().ToString('N')
         $env:STREET_ADVISORY_PORTABLE_DASHBOARD_READY_NONCE=$dashboardReadyNonce
         # F40: use the shared PowerShell child launcher so the dashboard is placed
         # in Street's kill-on-parent-close Job Object. This also removes a second
         # hand-written ProcessStartInfo implementation from the portable path.
-        # The shared-console -NoNewWindow mode could leave the dashboard alive without
-        # completing its input/first-menu handshake. Use a visible dedicated console for
-        # normal operation; certification retains its isolated hidden smoke console.
-        if(-not $CertificationMode){
+        # F137: one window. The dashboard now runs inside this same console instead of opening
+        # a second PowerShell window (hiding the launcher window does not work under Windows
+        # Terminal, the Windows 11 default). It is still placed in Street's kill-on-parent-close
+        # Job Object. Certification smoke keeps the original separate-window path.
+        if($dashboardSharedConsole){
             $dashboardArgText=(@(Get-StreetPowerShellFileArguments -ScriptPath $dashboard -Arguments @())|ForEach-Object{ConvertTo-StreetNativeArgument -Argument ([string]$_)}) -join ' '
-            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -WindowStyle Normal -PassThru -ErrorAction Stop
+            $dashboardProc=Start-Process -FilePath (Get-StreetPowerShellExecutable) -ArgumentList $dashboardArgText -WorkingDirectory $appRoot -NoNewWindow -PassThru -ErrorAction Stop
             $null=$dashboardProc.Handle  # cache the handle so ExitCode is available after exit
             Remove-Item Env:STREET_ADVISORY_AUTORUN -ErrorAction SilentlyContinue  # one-shot: a dashboard restart must not start the exam again
             try{[void](Register-StreetOwnedChildWithJobObject -Process $dashboardProc)}catch{Write-Warning ('Portable startup: dashboard Job Object containment was not applied: '+$_.Exception.Message)}
@@ -1505,16 +1484,9 @@ function Register-StreetPortableModelTierFailure {
                         }
                     }
                 }
-                if(-not $CertificationMode -and (Test-Path -LiteralPath $dashboardProgressFile -PathType Leaf)){
-                    try{$progressTail=@(Get-Content -LiteralPath $dashboardProgressFile -Tail 8 -ErrorAction Stop);$dashboardChildDetail+=' startup milestones: '+($progressTail -join ' | ')}catch{}
-                }
                 throw ('Portable dashboard did not render a valid first-menu handshake within '+[string]$dashboardReadyTimeoutSeconds+' seconds. Child exit='+[string]$earlyExit+'.'+$dashboardChildDetail)
             }
             $dashboardHandoffConfirmed=$true
-            # First menu is verified: from now on the launcher is monitoring a live dashboard,
-            # not waiting for dashboard startup. A later forced console interruption must not
-            # be misreported as a failure to render the first menu.
-            Set-StreetPortableStartupPhase -Phase 'dashboard-active' -Message 'Dashboard first-menu handshake verified; monitoring active dashboard until it closes.'
             if(-not $dashboardSharedConsole){
                 Write-Host 'Portable startup: dashboard first-menu handoff confirmed.' -ForegroundColor Green
                 Write-Host 'Portable startup: hiding this launcher window while the dashboard is open; it reappears when Street closes.' -ForegroundColor DarkGray

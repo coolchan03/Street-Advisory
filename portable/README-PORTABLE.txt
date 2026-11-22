@@ -1,32 +1,39 @@
-STREET ADVISORY - PORTABLE DRIVE (v25.9-F144 code build)
+STREET ADVISORY PORTABLE - CURRENT PRODUCT VERSION v26.1-F149
 ============================================================
 
-F144 code retains the v25.9 runtime/data compatibility identity. Portable
-upgrade certification now blocks early if its temporary scratch disk has
-insufficient space; the 50K context diagnostic is read-only until an actual
-model stress test is explicitly run. Updating files requires re-sealing the
-portable drive, and an unhealthy exFAT drive must be repaired or recovered
-before any update or seal is attempted.
+USE THESE FILES IN THIS FOLDER (P:\AI Projects\Street Advisory):
 
-Everything Street needs runs from this drive: its own Ollama, OpenClaw, Node and
-Python, the models, and all knowledge and settings. Nothing is installed on the PC.
+  START-STREET-PORTABLE.bat           Start the current dashboard, models and agents.
+  RUN-STREET-OVERNIGHT-EXAM.bat       Run the latest 8-hour comprehensive exam.
+                                      After a fresh completed exam passes critical
+                                      integrity checks, begin continuous web learning.
+  RUN-STREET-WEBONLY-LEARNING.bat     Start continuous Street / Louis / Caine web learning.
+  RUN-STREET-LIVE-LEARNING.bat        Start continuous supervised multi-source learning.
+  WATCH-STREET-LEARNING.bat          Show live learning status and recent activity.
+  Exams\RUN-EXAMS.bat                Select a short, legacy or current overnight exam.
 
-  START-STREET-PORTABLE.bat      Start Street (one window). Close the dashboard to stop.
-  Exams\RUN-EXAMS.bat            The exams. [4] is the drive-only overnight exam.
-  RUN-STREET-OVERNIGHT-EXAM.bat  Same drive-only overnight exam, directly.
-  Maintenance\                   Occasional tools (backup models, sync, seal, repairs).
-                                 See Maintenance\README.txt.
+Reports: PortableDiagnostics\OVERNIGHT-EXAM-LATEST.txt
+Exam-to-learning handoff: PortableDiagnostics\EXAM-TO-WEB-LATEST.txt
+Current exam run states: StreetAdvisoryData\overnight-exam\run-*\run-state.json
+Current learning runs: StreetAdvisoryData\learning\runs\Unattended-*.txt
 
-After changing program files, run Maintenance\SEAL-STREET-DRIVE.bat once.
+PRODUCT VERSIONING:
+  Display versions advance by exactly +0.1 per released program update.
+  Example: v26.1-F149 -> v26.1-F149 -> v26.1-F149.
+  For the NEXT release, use Maintenance\BUMP-STREET-VERSION.ps1 -Apply
+  after staging code updates, then rerun regressions, re-seal and full U3.
+  The legacy on-disk compatibility schema remains 25.9 on purpose.
+  F130 is a separate, integrity-pinned USB bootstrap-control identifier.
 
-Folders
-  Application\         the Street program          StreetAdvisoryData\  knowledge + settings
-  Runtime\             bundled runtimes            OpenClawState\       OpenClaw agents/config
-  OllamaModels\        models                      PortableDiagnostics\ logs and reports
-  OpenClawBackup\      verified OpenClaw backup    HostArchive\         copies taken from PCs
+  Application\ is the current source, not a backup.
+  StreetAdvisoryData\ stores learning and logs.
+  Runtime\, OllamaModels\, OpenClawState\ and OpenClawPortable\ are portable.
+  PortableDiagnostics\ stores startup, certification and exam evidence.
 
-Keep in the root (other tools rely on them): VERIFY-, TEST-, SYNC-, START- and
-ENSURE-STREET-STOPPED scripts, portable-runtime.json, portable-integrity.*,
-sync-baseline.json, HostProfile.json and EXPORT-COMPLETE.txt.
+Only one Street learning/exam controller may run at a time.
+An operator STOPPED exam or failed critical certification gate does not
+automatically start learning. A completed exam with ordinary warnings
+does not silently lose its warnings.
 
-Linux launchers (.sh) are included but Linux/Pi operation is not certified.
+All data and application changes stay on P:. The bundled Windows build does
+not certify the Raspberry Pi or Linux launchers.

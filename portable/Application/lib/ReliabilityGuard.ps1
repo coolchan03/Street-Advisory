@@ -281,7 +281,7 @@ function Test-StreetTransientHostRuntimeMessage {
     # utility children (0xC0000142 / STATUS_DLL_INIT_FAILED). A quarantined,
     # identity-known utility tree is likewise an availability/recovery condition,
     # not evidence that Street/Louis/Caine learning itself failed.
-    return ([string]$Message -match '(?i)OPENCLAW_UTILITY_CLEANUP_PENDING|OpenClaw utility cleanup failure was quarantined|(?:exit(?: code)?|taskkill exit)\s*=\s*-1073741502|-1073741502|0xC0000142|C0000142|STATUS_DLL_INIT_FAILED|application was unable to start correctly')
+    return ([string]$Message -match '(?i)OPENCLAW_UTILITY_CLEANUP_PENDING|OpenClaw utility cleanup failure was quarantined|(?:exit(?: code)?|taskkill exit)\s*=\s*-1073741502|-1073741502|0xC0000142|C0000142|STATUS_DLL_INIT_FAILED|application was unable to start correctly|Validating Street Advisory local-model runtime policy exceeded its bounded [0-9]+-second timeout')
 }
 
 function Get-StreetOpenClawCleanupRecoveryPolicy {

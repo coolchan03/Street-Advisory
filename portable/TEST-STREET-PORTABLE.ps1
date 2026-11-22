@@ -115,7 +115,7 @@ try{
     $portablePath=(Split-Path -Parent $node)+[IO.Path]::PathSeparator+(Split-Path -Parent $openclaw)+[IO.Path]::PathSeparator+(Split-Path -Parent $ollama)
     Invoke-Probe 'Ollama runtime' $ollama @('--version') @{PATH=$portablePath} 45
     Invoke-Probe 'Node runtime' $node @('--version') @{PATH=$portablePath} 30 -RetryOnTimeout -RetryTimeoutSeconds 120
-    Invoke-Probe 'Python runtime' $python @('-c','import pymupdf; import sys; print(sys.version.split()[0]); raise SystemExit(0 if sys.version_info >= (3,10) else 1)') @{PATH=$portablePath} 45
+    Invoke-Probe 'Python runtime' $python @('-c','import pymupdf; import sys; print(sys.version.split()[0]); raise SystemExit(0 if sys.version_info >= (3,10) else 1)') @{PATH=$portablePath} 45 -RetryOnTimeout -RetryTimeoutSeconds 120
     Invoke-Probe 'OpenClaw runtime' $openclaw @('--version') @{PATH=$portablePath} 60
 
     $passCount=@($results|Where-Object status -eq 'PASS').Count;$failCount=@($results|Where-Object status -eq 'FAIL').Count

@@ -35,7 +35,7 @@ if not "%RC%"=="0" (
     echo.
     echo The window is being held open so the failure can be read.
     echo Copy the Error line or LATEST.txt contents for diagnosis.
-    pause
+    if /i not "%STREET_ADVISORY_UNATTENDED_LAUNCH%"=="1" pause
 )
 
 exit /b %RC%

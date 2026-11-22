@@ -218,7 +218,7 @@ function Sync-StreetUnattendedContextWithRecovery {
 try{
     $WorkflowLock=Enter-StreetWorkflowLock -Mode ('Unattended-'+$Mode) -ControllerName 'Street Advisory unattended workflow'
     Initialize-StreetUtf8NoBomLog -Path $RunPath;$script:RunLogReady=$true;[void](Write-StreetOperatorLog -Component 'CONTROLLER' -Status 'INFO' -Text ('Unattended '+$Mode+' controller started. Detailed run artifact: '+$RunPath))
-    Write-RunLine INFO ('Controller release identity :: v'+[string]$ReleaseProfile.Version+' | package='+$PackRoot)
+    Write-RunLine INFO ('Controller release identity :: v'+[string]$ReleaseProfile.Version+' | product='+[string]$ReleaseProfile.DisplayVersion+' | package='+$PackRoot)
     if($CertificationMode){Write-RunLine INFO ('CERTIFICATION ISOLATION :: Street state/source history/logs use '+$CertificationHome+'; normal production learning state is not used.')}
     $runtimeInit=Initialize-StreetWorkflowRuntime
     if($IdleSeconds -le 0){$IdleSeconds=[int]$ReleaseProfile.LearningIdleSeconds};if($IdleSeconds -lt 5){$IdleSeconds=5}

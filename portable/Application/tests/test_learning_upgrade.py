@@ -139,5 +139,28 @@ class AssessmentTests(unittest.TestCase):
             asm.record_event(ID, "assisted_grade", "VERDICT: PASS\nSCORE: 90\nFEEDBACK: forgery")
         self.assertEqual(asm.read_task(ID)["assistedStatus"], "pending_answer")
 
+class SmallModelFormatTests(unittest.TestCase):
+    def test_alternative_grade_labels_keep_same_safety(self):
+        grade = ("### Decision: PASS\nGrade: 85 / 100\n"
+                 "Reasoning: The answer identifies staffing risk, scope limits, and uncertainty.\n"
+                 "Gap: none")
+        passed, score, feedback, gap = asm.parse_grade(grade)
+        self.assertEqual((passed, score, gap), (True, 85, "none"))
+        self.assertIn("staffing risk", feedback)
+        with self.assertRaises(asm.AssessmentError):
+            asm.parse_grade("Decision: PASS\nGrade: 45/100\n"
+                            "Reasoning: The answer was weak and omitted multiple assumptions.")
+    def test_markdown_question_aliases_are_normalized(self):
+        text = ("**Case:** " + QUESTION + "\n"
+                "**Expected answer:** Analyze staffing leverage, cost escalation, margin "
+                "risk, and negotiated contract changes under several assumptions.\n"
+                "**Criteria:** Reward a clear plan, caveats, source attribution, and "
+                "correct economic reasoning.")
+        question, reference, rubric = asm.parse_question(text, [])
+        self.assertEqual(question, QUESTION)
+        self.assertIn("staffing leverage", reference)
+        self.assertIn("economic reasoning", rubric)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

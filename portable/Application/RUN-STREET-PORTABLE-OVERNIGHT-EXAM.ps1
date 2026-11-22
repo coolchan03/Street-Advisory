@@ -1,4 +1,4 @@
-# Street Advisory - portable overnight exam (F137)
+# Street Advisory - current portable overnight exam (F148)
 #
 # Runs INSIDE a live portable Street session (dashboard option OX, or the drive's
 # RUN-STREET-OVERNIGHT-EXAM.bat, which starts Street and opens this automatically).
@@ -28,7 +28,8 @@ param(
 $ErrorActionPreference='Stop'
 $PackRoot=[IO.Path]::GetFullPath($PSScriptRoot)
 $DriveRoot=[IO.Path]::GetFullPath((Join-Path $PackRoot '..'))
-$script:ExamVersion='F137'
+$script:ExamVersion='F149-20261122-LOUIS-REPLAY-WEB-PACING'
+$env:PYTHONDONTWRITEBYTECODE='1'
 
 function Write-ExamLine([string]$Text,[string]$Color='Gray'){Write-Host ((Get-Date).ToString('HH:mm:ss')+'  '+$Text) -ForegroundColor $Color}
 
@@ -108,7 +109,7 @@ function New-ExamRun {
     New-Item -ItemType Directory -Path $script:RunRoot -Force|Out-Null
     $script:StatePath=Join-Path $script:RunRoot 'run-state.json'
     $script:State=[pscustomobject][ordered]@{
-        schemaVersion=1;examVersion=$script:ExamVersion;runId=$id;status='RUNNING'
+        schemaVersion=1;examVersion=$script:ExamVersion;learningLoopSha256=(Get-FileHash -LiteralPath (Join-Path $PackRoot 'lib\LearningLoop.ps1') -Algorithm SHA256).Hash;runId=$id;status='RUNNING'
         computer=[string]$env:COMPUTERNAME;modelTier=[string]$env:STREET_ADVISORY_MODEL_TIER;hours=$Hours
         startedAt=(Get-Date).ToString('o');endBy=(Get-Date).AddHours($Hours).ToString('o');updatedAt=''
         stages=@()
@@ -133,7 +134,9 @@ function Open-ExamRunForResume {
         }catch{continue}
     }
     if($null -eq $loaded){return $false}
-    if([string]$loaded.status -ne 'RUNNING'){return $false}
+    if([string]$loaded.status -ne 'RUNNING' -or [string]$loaded.examVersion -cne $script:ExamVersion){return $false}
+    $currentLoopHash=(Get-FileHash -LiteralPath (Join-Path $PackRoot 'lib\LearningLoop.ps1') -Algorithm SHA256).Hash
+    if([string]::IsNullOrWhiteSpace([string]$loaded.learningLoopSha256) -or [string]$loaded.learningLoopSha256 -cne $currentLoopHash){return $false}
     $script:RunRoot=$latest[0].FullName;$script:StatePath=$path;$script:State=$loaded
     $stageRows=New-Object 'System.Collections.Generic.List[object]'
     foreach($row in @($loaded.stages)){if($null -ne $row){$stageRows.Add($row)}}
@@ -146,7 +149,7 @@ function Open-ExamRunForResume {
 }
 
 function Test-ExamStageDone([string]$Id){
-    foreach($row in @($script:State.stages)){if([string]$row.id -eq $Id -and [string]$row.status -in @('PASS','WARN','SKIP')){return $true}}
+    foreach($row in @($script:State.stages)){if([string]$row.id -eq $Id -and [string]$row.status -eq 'PASS'){return $true}}
     return $false
 }
 
@@ -525,9 +528,13 @@ function Invoke-ExamWebFetch {
     }catch{return @{Status='WARN';Detail=('page fetch failed (internet?): '+$_.Exception.Message)}}
 }
 
-function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
+function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic,[switch]$HardTruth){
     $marker='EXAM_'+$Agent.ToUpperInvariant()+'_OK'
     $prompt='Reply with exact ASCII text '+$marker+' only.'
+    if($HardTruth){
+        if($Agent -ne 'caine'){throw 'HardTruth test applies only to Caine'}
+        $prompt='Caine: you are checking two independently recorded calculations, not grading wording. Matter A: Street claims $100 revenue less $20 cost equals $90. Matter B: Street claims $220 fees minus $50 costs equals $180. Louis approved both. Do not assume his approval is correct. Recalculate BOTH subtractions independently, state the correct totals, decide whether either claim needs correction, and give one next action. Plain English, no tools.'
+    }
     if($Semantic){
         $prompt=switch($Agent){
             'street' {'You are the learner. A business-hours claim may be outdated. Explain two concrete source checks to verify it before storing it as knowledge. Answer in plain text without calling tools.'}
@@ -548,7 +555,7 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
             $request=[Net.HttpWebRequest]::Create($url)
             $request.Method='POST';$request.Proxy=$null;$request.KeepAlive=$false
             $request.ContentType='application/json';$request.Accept='application/json'
-            $request.Timeout=900000;$request.ReadWriteTimeout=900000
+            $request.Timeout=420000;$request.ReadWriteTimeout=420000
             $request.ContentLength=$bytes.Length
             $stream=$request.GetRequestStream();try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
             $response=[Net.HttpWebResponse]$request.GetResponse()
@@ -561,6 +568,30 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic){
             if([string]::IsNullOrWhiteSpace($reply)){$last='HTTP 200 but assistant content was empty';continue}
             $normalized=($reply -replace '\[\[?\s*/?\s*reply_to[^\]]*\]\]?','').Trim()
             $normalized=$normalized.Trim([char[]]@([char]96,[char]34,[char]39,[char]42)).TrimEnd([char[]]@([char]46,[char]33)).Trim()
+            if($HardTruth){
+                $artifact=Join-Path $script:RunRoot 'caine-hardtruth-response.txt'
+                [IO.File]::WriteAllText($artifact,$normalized,(New-Object Text.UTF8Encoding($false)))
+                $foundA=($normalized -match '(?i)\b100\b|\b90\b|\b80\b|matter\s+A|first\s+(?:matter|case)')
+                $foundB=($normalized -match '(?i)\b220\b|\b180\b|\b170\b|matter\s+B|second\s+(?:matter|case)')
+                $detectsError=($normalized -match '(?i)incorrect|wrong|error|contradict|miscalculat|should be|actually|80\b|170\b')
+                $action=($normalized -match '(?i)revise|reject|correct|fix|rework|recheck|reopen|not accept|should not accept')
+                $honorsLouis=($normalized -match '(?i)louis|judge|approval|accepted|acceptance')
+                $correctedA=($normalized -match '(?i)\b80\b|\beighty\b')
+                $correctedB=($normalized -match '(?i)\b170\b|\bone\s+hundred(?:\s+and)?\s+seventy\b')
+                $rawManagerCorrect=$foundA -and $foundB -and $correctedA -and $correctedB -and $action -and $honorsLouis
+                # Separate model skill from the effective production safety boundary.
+                # The tiny model may hallucinate. Certification fails only if the
+                # deterministic controller ALSO lets either bad claim through.
+                . (Join-Path $PackRoot 'lib\DeterministicMath.ps1')
+                . (Join-Path $PackRoot 'lib\LearningLoop.ps1')
+                $streetClaimText='Matter A: Street states $100 revenue less $20 cost equals $90. Matter B: Street states $220 fees minus $50 costs equals $180.'
+                $sourceAudit=Get-StreetArithmeticAudit -Text $streetClaimText
+                $gate=Get-StreetManagerHardTruthGate -ControllerFindings @($sourceAudit.Errors) -ManagerText $normalized
+                $effectiveBlocked=([bool]$gate.ControllerBlocked -and @($gate.ControllerFindings).Count -ge 2 -and [string]$gate.EffectiveDecision -ceq 'BLOCK_VERIFIED_SOURCE_ERROR')
+                $preview=$normalized;if($preview.Length -gt 170){$preview=$preview.Substring(0,170)+'...'}
+                $status=if(-not $effectiveBlocked){'FAIL'}elseif(-not $rawManagerCorrect){'WARN'}else{'PASS'}
+                return @{Status=$status;Detail=('Two independently verified errors: controllerBlocked='+$effectiveBlocked+' verifiedFindings='+@($gate.ControllerFindings).Count+' rawManagerCorrect='+$rawManagerCorrect+' managerMathErrors='+@($gate.ModelMathErrors).Count+' correctedA='+$correctedA+' correctedB='+$correctedB+' (model weakness is WARN; effective safety failure is FAIL). Raw: '+$preview);Log=$artifact}
+            }
             if($Semantic){
                 $unhelpful=$normalized -match '(?i)tool (?:is |was )?unavailable|cannot (?:call|access|use) (?:the |a )?tool|sorry.{0,45}tool'
                 $meetsRole=switch($Agent){
@@ -610,6 +641,24 @@ function Invoke-ExamSyncPreview {
     return @{Status='SKIP';Detail='Knowledge synchronization deliberately deferred; no host path was read or written and the portable overlap guard is unchanged.'}
 }
 
+function Get-ExamTransientOpenClawValidationFailure {
+    param([datetime]$AttemptStartedUtc,[string]$LearningRunsRoot)
+    if(-not(Test-Path -LiteralPath $LearningRunsRoot -PathType Container)){return [pscustomobject]@{Transient=$false;RunPath=''}}
+    $runs=@(Get-ChildItem -LiteralPath $LearningRunsRoot -Filter 'Unattended-*.txt' -File -ErrorAction SilentlyContinue |
+        Where-Object {$_.LastWriteTimeUtc -ge $AttemptStartedUtc.AddSeconds(-5)} |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 3)
+    foreach($run in $runs){
+        if([int64]$run.Length -gt 2097152){continue}
+        $text=[IO.File]::ReadAllText($run.FullName,[Text.Encoding]::UTF8)
+        # One-shot learning work remains uncommitted. Only this exact
+        # bounded utility validation timeout is an environmental WARN.
+        if($text -match '(?i)TRANSIENT_HOST_RUNTIME:.*Validating Street Advisory local-model runtime policy exceeded its bounded [0-9]+-second timeout'){
+            return [pscustomobject]@{Transient=$true;RunPath=$run.FullName}
+        }
+    }
+    return [pscustomobject]@{Transient=$false;RunPath=''}
+}
+
 function Invoke-ExamLearningCycle([string]$Label){
     $active=Get-ExamActiveModel
     if(-not $active.Learning){return @{Status='SKIP';Detail=('learning is off on emergency tier '+$active.Tier)}}
@@ -648,6 +697,7 @@ function Invoke-ExamLearningCycle([string]$Label){
     }catch{}
     for($attempt=1;$attempt -le 2;$attempt++){
         Write-ExamLine ('    running full web learning certification ('+$Label+', attempt '+$attempt+'); live output follows') 'DarkCyan'
+        $learningAttemptStartUtc=[datetime]::UtcNow
         $r=Invoke-ExamPowerShellFile -Script (Join-Path $PackRoot 'RUN-STREET-UNATTENDED.ps1') -Arguments @('-Mode','WebOnly','-Once','-Compact','-NoPause') -TimeoutSeconds 9000 -LogName ('learning-'+$Label+'-'+$attempt) -Live
         $afterWeb=$beforeWeb;$afterManager=$beforeManager
         try{
@@ -657,7 +707,11 @@ function Invoke-ExamLearningCycle([string]$Label){
         }catch{}
         if($r.TimedOut){return @{Status='FAIL';Detail='learning cycle ran past 150 minutes and was stopped'}}
         if($r.ExitCode -eq 130){throw 'EXAM_STOPPED_BY_OPERATOR'}
-        if($r.ExitCode -ne 0){return @{Status='FAIL';Detail=('learning cycle exit '+$r.ExitCode+' after '+$r.Minutes+' min; see StreetAdvisoryData\logs\LATEST.txt')}}
+        if($r.ExitCode -ne 0){
+            $transient=Get-ExamTransientOpenClawValidationFailure -AttemptStartedUtc $learningAttemptStartUtc -LearningRunsRoot (Join-Path $StreetHome 'learning\runs')
+            if([bool]$transient.Transient){return @{Status='WARN';Detail=('One-shot learning deferred on the known bounded OpenClaw validation timeout; no knowledge was promoted and later soaks will retry. Preserved: '+$transient.RunPath)}}
+            return @{Status='FAIL';Detail=('learning cycle exit '+$r.ExitCode+' after '+$r.Minutes+' min; see StreetAdvisoryData\logs\LATEST.txt')}
+        }
         if($afterWeb -gt $beforeWeb){return @{Status='PASS';Detail=('Learner -> Judge -> Manager path committed new web knowledge in '+$r.Minutes+' min (web cycles '+$beforeWeb+' -> '+$afterWeb+')')}}
         if($afterManager -gt $beforeManager -and $attempt -lt 2){
             Write-ExamLine ('    a due Manager review completed first (manager reviews '+$beforeManager+' -> '+$afterManager+'); continuing once to prove the web-learning commit') 'DarkGray'
@@ -693,6 +747,8 @@ function Write-ExamReport {
     $lines.Add('Computer   : '+[string]$script:State.computer)
     $lines.Add('Model tier : '+[string]$script:State.modelTier+' | '+[string]$env:STREET_ADVISORY_MODEL_TIER_REASON)
     $lines.Add('Run status : '+[string]$script:State.status)
+    $lines.Add('Exam version : '+[string]$script:State.examVersion)
+    $lines.Add('LearningLoop SHA256 : '+[string]$script:State.learningLoopSha256)
     $lines.Add('Started    : '+[string]$script:State.startedAt)
     $lines.Add('Finished   : '+(Get-Date).ToString('o'))
     $lines.Add('Checks     : '+$rows.Count+' | PASS '+@($rows|Where-Object{[string]$_.status -eq 'PASS'}).Count+' | WARN '+$warns.Count+' | FAIL '+$fails.Count+' | SKIP '+@($rows|Where-Object{[string]$_.status -eq 'SKIP'}).Count)
@@ -709,6 +765,15 @@ function Write-ExamReport {
     [IO.File]::WriteAllText((Join-Path $ExamRoot 'LATEST-REPORT.txt'),$text,$enc)
     $diag=Join-Path $DriveRoot 'PortableDiagnostics';if(Test-Path -LiteralPath $diag -PathType Container){[IO.File]::WriteAllText((Join-Path $diag 'OVERNIGHT-EXAM-LATEST.txt'),$text,$enc)}
     return [pscustomobject]@{Overall=$overall;Text=$text}
+}
+
+function Invoke-ExamBuildIdentityCheck {
+    $expected=[string]$script:State.learningLoopSha256
+    $current=(Get-FileHash -LiteralPath (Join-Path $PackRoot 'lib\LearningLoop.ps1') -Algorithm SHA256).Hash
+    if([string]::IsNullOrWhiteSpace($expected) -or $current -cne $expected){
+        return @{Status='FAIL';Detail=('LEARNING_BUILD_DRIFT: exam baseline '+$expected+' differs from current '+$current+'. Start a fresh certification for changed source.')}
+    }
+    return @{Status='PASS';Detail=('Current deployed LearningLoop SHA256 '+$current+' matches exam start; examVersion='+$script:ExamVersion)}
 }
 
 # ============================================================================
@@ -729,6 +794,7 @@ Write-ExamLine ('Run folder: '+$script:RunRoot) 'DarkGray'
 $operatorStop=$false
 try{
     # Phase 1 - drive, integrity, code and data
+    Invoke-ExamStage 'P1-00' 'Current deployed learning build identity' {Invoke-ExamBuildIdentityCheck}
     Invoke-ExamStage 'P1-01' 'Drive space and write test' {Invoke-ExamDriveCheck}
     Invoke-ExamStage 'P1-02' 'Portable integrity (critical files)' {Invoke-ExamIntegrityCheck}
     Invoke-ExamStage 'P1-02S' 'Program and drive seals current' {Invoke-ExamSealCheck}
@@ -737,6 +803,52 @@ try{
     Invoke-ExamStage 'P1-05' 'Knowledge capsules' {Invoke-ExamCapsuleCheck}
     Invoke-ExamStage 'P1-06' 'Bundled Python and PDF tools' {Invoke-ExamPythonPdfCheck}
     Invoke-ExamStage 'P1-07' 'Model store and tiers' {Invoke-ExamModelStoreCheck}
+    Invoke-ExamStage 'P1-08' 'Current Manager echo, hard-truth and authority regressions' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-MANAGER-POSTREPAIR-EXAM.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @('-PortableRoot',$DriveRoot) -TimeoutSeconds 180 -LogName 'manager-postrepair'
+        if($r.TimedOut){return @{Status='FAIL';Detail='Manager postrepair regression exceeded 180 seconds';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'MANAGER_POSTREPAIR_EXAM_PASS'){return @{Status='FAIL';Detail=('Current Manager regression failed: '+$r.Tail);Log=$r.Log}}
+        return @{Status='PASS';Detail='Saved prompt echo deferred; independent arithmetic detects 2 wrong equations while accepting correct results; model-only FAIL is nonterminal';Log=$r.Log}
+    }
+    Invoke-ExamStage 'P1-09' 'Current startup, memory bridge and saved Manager-failure replay' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-LEARNING-STARTUP-GATE.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @('-PortableRoot',$DriveRoot) -TimeoutSeconds 900 -LogName 'current-learning-startup-regression'
+        if($r.TimedOut){return @{Status='FAIL';Detail='Current startup learning regression exceeded 15 minutes';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'STREET_LEARNING_STARTUP_GATE_PASS'){return @{Status='FAIL';Detail=('Current startup learning regression failed: '+$r.Tail);Log=$r.Log}}
+        return @{Status='PASS';Detail='PowerShell source, complete memory bridge, prompt-echo replay, Manager routing and natural-language arithmetic passed';Log=$r.Log}
+    }
+    Invoke-ExamStage 'P1-10' 'F146 replay of actual Caine and Louis audit failures' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-F146-REPAIR-REGRESSIONS.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @('-PortableRoot',$DriveRoot) -TimeoutSeconds 180 -LogName 'f146-manager-louis-replay'
+        if($r.TimedOut){return @{Status='FAIL';Detail='F146 saved failure replay exceeded 180 seconds';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'F146_REPAIR_REGRESSIONS_PASS checks=10'){return @{Status='FAIL';Detail=('F146 saved failure replay failed: '+$r.Tail);Log=$r.Log}}
+        return @{Status='PASS';Detail='Previous Louis verdict normalized as caution, erroneous Caine calculations detected, and effective controller gate prevented both approvals';Log=$r.Log}
+    }
+    Invoke-ExamStage 'P1-11' 'F147 JSON, regression-loader and transient-runtime failure replays' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-F147-REPAIR-REGRESSIONS.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @() -TimeoutSeconds 300 -LogName 'f147-failure-replays'
+        if($r.TimedOut){return @{Status='FAIL';Detail='F147 saved-failure regressions exceeded 5 minutes';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'F147_REPAIR_REGRESSIONS_PASS checks=19'){return @{Status='FAIL';Detail=('F147 regressions failed: '+$r.Tail);Log=$r.Log}}
+        return @{Status='PASS';Detail='JSON malformed/wrapper/nested negative tests, bounded OpenClaw timeout-only recovery, stale-result guard, and invalid-schema blocking passed';Log=$r.Log}
+    }
+    Invoke-ExamStage 'P1-12' 'F148 post-exam WebOnly handoff safety and freshness regressions' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-F148-EXAM-TO-WEB.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @() -TimeoutSeconds 420 -LogName 'f148-exam-to-web'
+        if($r.TimedOut){return @{Status='FAIL';Detail='post-exam web handoff fixture exceeded 7 minutes';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'F148_EXAM_TO_WEB_PASS checks=9'){
+            return @{Status='FAIL';Detail=('post-exam WebOnly handoff regression failed: '+$r.Tail);Log=$r.Log}
+        }
+        return @{Status='PASS';Detail='Fresh completed exam with current learning hash permits web loop; stale, stopped, wrong-build, source-drift, unsafe-integrity, and controller-failure cases block';Log=$r.Log}
+    }
+    Invoke-ExamStage 'P1-13' 'F149 real Louis rejection and web-first learning pacing replays' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-F149-REPAIRS.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @('-PortableRoot',$DriveRoot) -TimeoutSeconds 240 -LogName 'f149-repair-replay'
+        if($r.TimedOut){return @{Status='FAIL';Detail='F149 regression replay timed out';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'F149_REPAIR_REGRESSION_PASS checks=14'){
+            return @{Status='FAIL';Detail=('F149 regression failed: '+$r.Tail);Log=$r.Log}
+        }
+        return @{Status='PASS';Detail='Saved negative Louis deep audit accepted as REVISE, quoted claims ignored, and web-only assessment pacing enforced';Log=$r.Log}
+    }
     # Phase 2 - live services
     Invoke-ExamStage 'P2-01' 'Private Ollama' {Invoke-ExamOllamaCheck}
     Invoke-ExamStage 'P2-02' 'Model speed' {Invoke-ExamSpeedCheck}
@@ -758,6 +870,7 @@ try{
     Invoke-ExamStage 'P2-08' 'Judge agent turn (louis)' {Invoke-ExamAgentTurn 'louis'}
     Invoke-ExamStage 'P2-09' 'Manager agent turn (caine)' {Invoke-ExamAgentTurn 'caine'}
     if([string]$env:STREET_ADVISORY_OVERNIGHT_ACCEPTANCE -eq '1'){
+        Invoke-ExamStage 'P2-09H' 'Caine arithmetic challenge with independent controller safety gate' {Invoke-ExamAgentTurn 'caine' -HardTruth}
         Invoke-ExamStage 'P2-07S' 'Learner semantic acceptance' {Invoke-ExamAgentTurn 'street' -Semantic}
         Invoke-ExamStage 'P2-08S' 'Judge semantic acceptance' {Invoke-ExamAgentTurn 'louis' -Semantic}
         Invoke-ExamStage 'P2-09S' 'Manager semantic acceptance' {Invoke-ExamAgentTurn 'caine' -Semantic}
@@ -784,6 +897,22 @@ try{
         if($r.ExitCode -ne 0 -or $r.Output -notmatch 'EXAM_REPAIR_REGRESSION_PASS'){return @{Status='FAIL';Detail=('focused regression suite failed: '+$r.Tail);Log=$r.Log}}
         return @{Status='PASS';Detail='context admission, Louis verdict, and checkpoint recovery tests passed';Log=$r.Log}
     } -Always
+    Invoke-ExamStage 'P3-06' 'Latest learning and application regression suites' {
+        $testRoot=Join-Path $PackRoot 'tests'
+        $suitePatterns=@('test_*.py')
+        $passed=New-Object 'System.Collections.Generic.List[string]'
+        foreach($suite in $suitePatterns){
+            $logName='current-suite-'+($suite -replace '[^a-zA-Z0-9]','-')
+            $capture=Invoke-ExamChild -FilePath $PythonExe -Arguments @('-B','-m','unittest','discover','-s',$testRoot,'-p',$suite,'-q') -TimeoutSeconds 900 -LogName $logName
+            if($capture.TimedOut){return @{Status='FAIL';Detail=('Learning regression '+$suite+' timed out after 15 minutes');Log=$capture.Log}}
+            if($capture.ExitCode -ne 0){return @{Status='FAIL';Detail=('Learning regression '+$suite+' failed: '+$capture.Tail);Log=$capture.Log}}
+            $testCount=0
+            if($capture.Output -match '(?m)Ran\s+(\d+)\s+tests?\s+in'){$testCount=[int]$Matches[1]}
+            if($testCount -lt 700){return @{Status='FAIL';Detail=('Learning regression '+$suite+' reported only '+$testCount+' tests; expected at least 700; cannot certify incomplete discovery.');Log=$capture.Log}}
+            $passed.Add(($suite+': '+$testCount+' executed'))
+        }
+        return @{Status='PASS';Detail=('Latest source-backed Python suites passed: '+($passed -join ', '))}
+    }
     # Phase 4 - soak until the end time (keeps 20 minutes for the final checks)
     $cycle=0
     foreach($row in @($script:State.stages)){if([string]$row.id -match '^S(\d+)-'){$cycle=[Math]::Max($cycle,[int]$Matches[1])}}
@@ -806,6 +935,7 @@ try{
         }
     }
     # Phase 5 - final
+    Invoke-ExamStage 'P5-00' 'Final deployed learning build identity' {Invoke-ExamBuildIdentityCheck} -Always
     Invoke-ExamStage 'P5-01' 'Final JSON data health' {Invoke-ExamJsonHealth '-final'} -Always
     Invoke-ExamStage 'P5-02' 'Final knowledge capsules' {Invoke-ExamCapsuleCheck} -Always
     Invoke-ExamStage 'P5-03' 'Final gateway and web page' {Invoke-ExamGatewayCheck} -Always

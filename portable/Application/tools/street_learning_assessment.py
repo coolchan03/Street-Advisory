@@ -231,6 +231,15 @@ def normalize_question(value):
 
 
 def parse_question(text, previous):
+    # Accept common Markdown and semantic label variants from smaller models,
+    # without relaxing the substantive three-part hidden-test requirement.
+    aliases = {"CASE": "QUESTION", "SCENARIO": "QUESTION",
+               "REFERENCE ANSWER": "REFERENCE", "EXPECTED ANSWER": "REFERENCE",
+               "SCORING RUBRIC": "RUBRIC", "SCORING CRITERIA": "RUBRIC",
+               "CRITERIA": "RUBRIC"}
+    labels = r"QUESTION|CASE|SCENARIO|REFERENCE ANSWER|EXPECTED ANSWER|REFERENCE|SCORING RUBRIC|SCORING CRITERIA|CRITERIA|RUBRIC"
+    decorated = r"(?im)^[ \t]*(?:#{1,4}[ \t]*)?(?:\*\*|__|\x60)?[ \t]*(" + labels + r")(?:\*\*|__|\x60)?[ \t]*[:\-][ \t]*(?:\*\*|__|\x60)?"
+    text = re.sub(decorated, lambda m: aliases.get(m.group(1).upper(), m.group(1).upper()) + ": ", text)
     chunks = {}
     pattern = r"(?ims)^\s*(QUESTION|REFERENCE|RUBRIC)\s*:\s*(.*?)\s*(?=^\s*(?:QUESTION|REFERENCE|RUBRIC)\s*:|\Z)"
     for match in re.finditer(pattern, text):
@@ -252,20 +261,24 @@ def parse_question(text, previous):
 
 
 def parse_grade(text):
-    # Tolerate label emphasis and score /100 emitted by small models, without
-    # inferring a missing grade or accepting contradictory or duplicate verdicts.
-    start = r"[ \t]*(?:[-*][ \t]*)?(?:\*\*|__|`)?"
-    after = r"(?:\*\*|__|`)?[ \t]*:[ \t]*(?:\*\*|__|`)?[ \t]*"
-    verdicts = re.findall(r"(?im)^" + start + "VERDICT" + after + r"(PASS|FAIL)(?:\*\*|__|`)?[ \t]*[.!]?[ \t]*$", text)
-    scores = re.findall(r"(?im)^" + start + "SCORE" + after + r"(\d{1,3})(?:[ \t]*/[ \t]*100)?(?:\*\*|__|`)?[ \t]*$", text)
-    feedback = re.findall(r"(?ims)^" + start + "FEEDBACK" + after + r"(.+?)(?=^" + start + "(?:MISCONCEPTION|VERDICT|SCORE)" + after + r"|\Z)", text)
-    misconception = re.findall(r"(?im)^" + start + "MISCONCEPTION" + after + r"(.*?)[ \t]*$", text)
+    # Tolerate compact one-line, clearly labeled grades from small models.
+    # A grade still needs one explicit verdict, one score, substantive feedback,
+    # and agreement between PASS/FAIL and the numerical threshold.
+    text = re.sub(
+        r"[ \t]+\|[ \t]+(?=(?:VERDICT|DECISION|RESULT|SCORE|GRADE|POINTS|FEEDBACK|REASONING|RATIONALE|EXPLANATION|COMMENTS?|MISCONCEPTION|GAP)[ \t]*[:=])",
+        "\n", text, flags=re.IGNORECASE)
+    start = r"[ \t]*(?:#{1,4}[ \t]*)?(?:[-*][ \t]*)?(?:\*\*|__|\x60)?"
+    after = r"(?:\*\*|__|\x60)?[ \t]*[:=][ \t]*(?:\*\*|__|\x60)?[ \t]*"
+    verdicts = re.findall(r"(?im)^" + start + "(?:VERDICT|DECISION|RESULT)" + after + r"(PASS|FAIL)(?:\*\*|__|\x60)?[ \t]*[.!]?[ \t]*$", text)
+    scores = re.findall(r"(?im)^" + start + "(?:SCORE|GRADE|POINTS)" + after + r"(\d{1,3})(?:[ \t]*/[ \t]*100)?(?:\*\*|__|\x60)?[ \t]*$", text)
+    feedback = re.findall(r"(?ims)^" + start + "(?:FEEDBACK|REASONING|RATIONALE|EXPLANATION|COMMENTS?)" + after + r"(.+?)(?=^" + start + "(?:MISCONCEPTION|GAP|VERDICT|DECISION|RESULT|SCORE|GRADE|POINTS)" + after + r"|\Z)", text)
+    misconception = re.findall(r"(?im)^" + start + "(?:MISCONCEPTION|GAP)" + after + r"(.*?)[ \t]*$", text)
     if len(verdicts) != 1 or len(scores) != 1 or len(feedback) != 1:
         raise AssessmentError("Grade lacks a single explicit verdict, score and feedback")
     score = int(scores[0])
     if not 0 <= score <= 100 or not (30 <= len(feedback[0].strip()) <= 2000):
         raise AssessmentError("Grade outside bounded score/feedback requirements")
-    verdict = verdicts[0] == "PASS"
+    verdict = verdicts[0].upper() == "PASS"
     if verdict != (score >= 80):
         raise AssessmentError("Inconsistent grade and score; fail closed")
     return verdict, score, feedback[0].strip(), (misconception[0].strip() if misconception else "")[:1000]

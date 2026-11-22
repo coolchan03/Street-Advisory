@@ -26,7 +26,7 @@ if(-not(Test-Path -LiteralPath $sourceValidationPath -PathType Leaf)){throw 'Das
 Write-StreetDashboardStartupPhase 'source-validation-start'
 [void](Assert-StreetPowerShellSourceTree -Root $PackRoot)
 Write-StreetDashboardStartupPhase 'source-validation-complete'
-foreach($relative in @('lib\ReleaseProfile.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\PortableSession.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\KnowledgeTransfer.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\ExpertMemoryChat.ps1','lib\OperatorWorkload.ps1','lib\ReviewCalibration.ps1','lib\WebSourceHistory.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1','lib\OpenClawConfigMutation.ps1','lib\LearnerMigration.ps1','lib\TerminalReportViewer.ps1','lib\ReportStatus.ps1')){
+foreach($relative in @('lib\ReleaseProfile.ps1','lib\PathCompat.ps1','lib\ControllerLock.ps1','lib\DeterministicMath.ps1','lib\FinanceEngine.ps1','lib\EvidenceLedger.ps1','lib\StreetSchool.ps1','lib\NativeStreetResearch.ps1','lib\OpenClawAgentJson.ps1','lib\HostAdapter.ps1','lib\PortableSession.ps1','lib\RuntimeTelemetry.ps1','lib\OpenClawMemory.ps1','lib\DirectOllama.ps1','lib\RoleRunner.ps1','lib\AtomicFiles.ps1','lib\ReliabilityGuard.ps1','lib\ArtifactRecord.ps1','lib\KnowledgeTransfer.ps1','lib\AgentContextProfile.ps1','lib\KnowledgeLifecycle.ps1','lib\LearningLoop.ps1','lib\ExamLearningHandoff.ps1','lib\ExpertMemoryChat.ps1','lib\OperatorWorkload.ps1','lib\ReviewCalibration.ps1','lib\WebSourceHistory.ps1','lib\LegacyReview.ps1','lib\LegacyKnowledge.ps1','lib\OpenClawConfigMutation.ps1','lib\LearnerMigration.ps1','lib\TerminalReportViewer.ps1','lib\ReportStatus.ps1')){
     $path=Join-Path $PackRoot $relative
     if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('Dashboard component missing: '+$relative)}
     try{. $path}catch{throw ('Dashboard component failed to load: '+$relative+' | '+$_.Exception.Message)}
@@ -1037,7 +1037,7 @@ function Show-Menu {
     Write-DashboardGridDivider
     Write-DashboardGridRow -Label 'OVERVIEW' -Local 'LOCAL / LEARNING' -Web 'WEB / REVIEW' -Color Cyan
     Write-DashboardGridDivider
-    Write-DashboardGridRow -Label 'VERSION' -Local ('v'+$Version+' | '+$ExpectedModel) -Web ('System test: '+[string]$certification.Short) -Color $certification.Color
+    Write-DashboardGridRow -Label 'VERSION' -Local ([string]$ReleaseProfile.DisplayVersion+' | '+$ExpectedModel) -Web ('System test: '+[string]$certification.Short) -Color $certification.Color
     try{$hostProfile=Get-StreetHostCapabilityProfile;Write-DashboardGridRow -Label 'HOST' -Local ('RAM '+[string]$hostProfile.RamGB+'GB | CPU '+[string]$hostProfile.LogicalProcessors) -Web ('recommend '+[string]$hostProfile.RecommendedProfile)}catch{}
     if($PortableStartupSession){
         $localReady=if(([string]$env:STREET_ADVISORY_LOCAL_AI_READY).Trim().ToLowerInvariant() -eq 'true'){'READY'}elseif(([string]$env:STREET_ADVISORY_LOCAL_AI_READY).Trim().ToLowerInvariant() -eq 'false'){'BLOCKED'}else{'UNKNOWN'}
@@ -1227,12 +1227,34 @@ while($true){
             'V'{Show-StreetReportContextStatus -Paths $Paths -LearnerProfile $LearnerProfile}
             'X'{[void](Invoke-LocalPowerShellFile -ScriptName 'Street-Portable-Dashboard.ps1')}
             'OX'{
-                # F137: portable overnight exam inside this running session.
+                # F148: certify this exact running session, then optionally transfer
+                # to current WebOnly learning after a completed, safe exam.
+                $examStartedUtc=[DateTime]::UtcNow
+                if($script:DashboardOvernightAutorunActive -and [string]$env:STREET_ADVISORY_EXAM_THEN_WEB -eq '1'){
+                    Write-StreetPostExamWebHandoffStatus -PortableRoot (Split-Path -Parent $PackRoot) -Status 'PENDING' -Detail 'F148 overnight exam in progress; continuous WebOnly learning will start after critical checks pass.'
+                }
                 $examHours=8
                 if(-not [string]::IsNullOrWhiteSpace([string]$env:STREET_ADVISORY_EXAM_HOURS)){try{$examHours=[double]$env:STREET_ADVISORY_EXAM_HOURS}catch{$examHours=8}}
                 $examArguments=@('-Hours',[string]$examHours,'-NoPause')
                 if(([string]$env:STREET_ADVISORY_EXAM_RESUME).Trim() -eq '1'){$examArguments+='-Resume'}
                 [void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-PORTABLE-OVERNIGHT-EXAM.ps1' -Arguments $examArguments -AllowNonZeroExit)
+                if($script:DashboardOvernightAutorunActive -and [string]$env:STREET_ADVISORY_EXAM_THEN_WEB -eq '1'){
+                    $root=Split-Path -Parent $PackRoot
+                    try{$decision=Get-StreetPostExamWebHandoffDecision -PortableRoot $root -NotBeforeUtc $examStartedUtc -ExpectedBuildRevision ([string]$ReleaseProfile.BuildRevision)}
+                    catch{$decision=[pscustomobject]@{Approved=$false;Reason=('handoff gate error: '+$_.Exception.Message);Run='';ExamVersion=''}}
+                    if(-not [bool]$decision.Approved){
+                        Write-StreetPostExamWebHandoffStatus -PortableRoot $root -Status 'BLOCKED' -Detail ([string]$decision.Reason)
+                        Write-Warning ('Post-exam web learning not started: '+[string]$decision.Reason)
+                    }else{
+                        Write-StreetPostExamWebHandoffStatus -PortableRoot $root -Status 'STARTING' -Detail ('Exam '+[string]$decision.ExamVersion+' complete. Starting continuous WebOnly learning from current LearningLoop.')
+                        Write-Host 'Completed exam accepted for handoff. Starting current continuous web learning (Street / Louis / Caine)...' -ForegroundColor Green
+                        try{
+                            [void](Invoke-LocalPowerShellFile -ScriptName 'RUN-STREET-UNATTENDED.ps1' -Arguments @('-Mode','WebOnly','-Compact','-NoPause') -AllowNonZeroExit)
+                        }finally{
+                            Write-StreetPostExamWebHandoffStatus -PortableRoot $root -Status 'RETURNED' -Detail 'WebOnly controller exited; inspect current learner run log for completion/failure.'
+                        }
+                    }
+                }
             }
             'H'{Open-WebSourceHistory}
             'P'{Write-Host 'Pause is available while a supervised workflow is running. Start a learning workflow, then press P to stop at a safe boundary and hold before resuming.' -ForegroundColor Cyan}

@@ -273,7 +273,7 @@ SOURCES = {'test_v25_0_endurance_phase_baseline.py': 'from pathlib import Path\n
                                            "        body = fn.group('body')\n"
                                            "        self.assertIn('Reusing preserved Caine manager review for routing-only recovery', "
                                            'body)\n'
-                                           "        self.assertIn('PERIODIC_CAINE_ROUTING_DEFERRED', body)\n"
+                                           "        self.assertIn('Defer-StreetPeriodicManagerReview -State $State', body)\n"
                                            "        self.assertIn('$State.pendingManagerRoutingReviewPath=$rawPath', body)\n"
                                            '        self.assertIn("$State.pendingManagerRoutingReviewPath=\'\'", body)\n'
                                            '\n'
@@ -1141,8 +1141,8 @@ SOURCES = {'test_v25_0_endurance_phase_baseline.py': 'from pathlib import Path\n
                                                'self.assertIn("$routingSource=if($routingTransportFailure){\'routing-transport-deferred\'}else{\'routing-ambiguous-deferred\'}", '
                                                'learning)\n'
                                                "        self.assertIn('ROUTING_TRANSPORT_FAILURE', learning)\n"
-                                               "        self.assertIn('PERIODIC_CAINE_ROUTING_TRANSPORT:', learning)\n"
-                                               "        self.assertIn('not classified as a substantive systemic finding', learning)\n"
+                                               "        self.assertIn('Defer-StreetPeriodicManagerReview -State $State', learning)\n"
+                                               "        self.assertIn('no approval or systemic verdict inferred', learning.lower())\n"
                                                '        self.assertIn("return \'REVIEW_ROUTING_TRANSPORT\'", unattended)\n'
                                                '        self.assertRegex(unattended, r"REVIEW_ROUTING_TRANSPORT[\\s\\S]{0,1600}learning '
                                                'failure streak")\n'

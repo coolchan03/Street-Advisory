@@ -11,8 +11,8 @@ PROFILE = (ROOT / "lib" / "ReleaseProfile.ps1").read_text(encoding="utf-8")
 class F144CapacityPreflightTests(unittest.TestCase):
     def test_build_version_preserves_legacy_schema_identity(self):
         self.assertIn("StreetAdvisoryReleaseVersion = '25.9'", PROFILE)
-        self.assertIn("BuildRevision = 'F144'", PROFILE)
-        self.assertIn("DisplayVersion = 'v25.9-F144'", PROFILE)
+        self.assertIn("BuildRevision = 'F149'", PROFILE)
+        self.assertIn("DisplayVersion = 'v26.1-F149'", PROFILE)
 
     def test_upgrade_disk_gate_precedes_scratch_creation(self):
         self.assertIn("[switch]$ReadinessOnly", UPGRADE)

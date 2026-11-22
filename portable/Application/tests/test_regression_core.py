@@ -2788,8 +2788,8 @@ SOURCES = {'test_f76_powershell_literal_newline_regression.py': 'from pathlib im
                                      'learning, re.S|re.I)\n'
                                      '        self.assertIsNotNone(block)\n'
                                      "        body = block.group('body')\n"
-                                     "        self.assertIn('PERIODIC_CAINE_ROUTING_DEFERRED', body)\n"
-                                     "        self.assertIn('No approval and no substantive systemic FAIL were inferred', body)\n"
+                                     "        self.assertIn('Defer-StreetPeriodicManagerReview -State $State', body)\n"
+                                     "        self.assertIn('return $null', body)\n"
                                      "        unattended = text('RUN-STREET-UNATTENDED.ps1')\n"
                                      '        classifier = '
                                      "re.search(r'function\\s+Get-StreetLearningFailureClassification\\s*\\{(?P<body>.*?)(?=\\nfunction\\s+Get-StreetUnattendedRuntimeFingerprint)', "

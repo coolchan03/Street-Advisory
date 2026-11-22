@@ -6,9 +6,18 @@ $src=Join-Path $root 'Application\lib\ReviewCalibration.ps1'
 $tokens=$null;$errs=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile($src,[ref]$tokens,[ref]$errs)
 if(@($errs).Count){throw 'LOUIS_REPAIR_PARSER_FAILED'}
-foreach($name in @('Get-StreetCalibrationLouisVerdict','Test-StreetLouisDeepAuditText')){
+foreach($name in @('Get-StreetReviewErrorFlags','Get-StreetCalibrationLouisVerdict','Test-StreetLouisDeepAuditText')){
     $fn=@($ast.FindAll({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name},$true))
     if($fn.Count -ne 1){throw ('LOUIS_FUNC_NOT_FOUND '+$name)}
+    Invoke-Expression ([string]$fn[0].Extent.Text)
+}
+$loopPath=Join-Path $root 'Application\lib\LearningLoop.ps1'
+$loopTokens=$null;$loopErrors=$null
+$loopAst=[Management.Automation.Language.Parser]::ParseFile($loopPath,[ref]$loopTokens,[ref]$loopErrors)
+if(@($loopErrors).Count){throw 'R5_LOUIS_ROUTING_HELPER_PARSER_FAILED'}
+foreach($name in @('ConvertTo-StreetReviewRoutingText','Get-StreetStructuredLabelValue')){
+    $fn=@($loopAst.FindAll({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name},$true))
+    if($fn.Count -ne 1){throw ('R5_LOUIS_ROUTING_HELPER_NOT_FOUND '+$name)}
     Invoke-Expression ([string]$fn[0].Extent.Text)
 }
 $rawPath=Join-Path $root 'StreetAdvisoryData\review-calibration\audits\RAW-LOUIS-DEEP-20261023-224503494.md'

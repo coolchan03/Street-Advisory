@@ -75,7 +75,7 @@ function Get-StreetArithmeticAudit {
     $num='-?\$?\d[\d,]*(?:\.\d+)?'
     $patterns=@(
         [pscustomobject]@{Kind='symbol';Regex=('(?i)(?<a>'+ $num +')\s*(?<op>\+|\-|\*|/|x|\u00D7|\u2212)\s*(?<b>'+ $num +')\s*(?:=|equals?|is|gives?|yields?|produces?|results?\s+in|resulting\s+in)\s*(?<c>'+ $num +')')},
-        [pscustomobject]@{Kind='natural';Regex=('(?i)(?<a>'+ $num +')(?:[^\d\r\n]{0,70})\b(?<op>plus|minus|times|multiplied\s+by|divided\s+by)\b(?:[^\d\r\n]{0,70})(?<b>'+ $num +')(?:[^\d\r\n]{0,70})(?:=|equals?|is|gives?|yields?|produces?|results?\s+in|resulting\s+in)(?:[^\d\r\n]{0,30})(?<c>'+ $num +')')},
+        [pscustomobject]@{Kind='natural';Regex=('(?i)(?<a>'+ $num +')(?:[^\d\r\n]{0,70})\b(?<op>plus|minus|less(?!\s+than)|times|multiplied\s+by|divided\s+by)\b(?:[^\d\r\n]{0,70})(?<b>'+ $num +')(?:[^\d\r\n]{0,70})(?:=|equals?|is|gives?|yields?|produces?|results?\s+in|resulting\s+in)(?:[^\d\r\n]{0,30})(?<c>'+ $num +')')},
         [pscustomobject]@{Kind='percent';Regex=('(?i)(?<a>-?\d+(?:\.\d+)?)\s*%\s+of\s+(?<b>'+ $num +')\s*(?:=|equals?|is|yields?|results?\s+in)\s*(?<c>'+ $num +')')}
     )
     $seen=@{}
@@ -84,7 +84,7 @@ function Get-StreetArithmeticAudit {
             $key=([string]$m.Value).Trim().ToLowerInvariant()
             if($seen.ContainsKey($key)){continue};$seen[$key]=$true
             $opText=([string]$m.Groups['op'].Value).ToLowerInvariant()
-            $operation=switch -Regex($opText){'^\+$|^plus$'{'add';break};'^-$|^\u2212$|^minus$'{'subtract';break};'^\*$|^x$|^\u00D7$|^times$|^multiplied\s+by$'{'multiply';break};'^/$|^divided\s+by$'{'divide';break};default{'multiply'}}
+            $operation=switch -Regex($opText){'^\+$|^plus$'{'add';break};'^-$|^\u2212$|^minus$|^less$'{'subtract';break};'^\*$|^x$|^\u00D7$|^times$|^multiplied\s+by$'{'multiply';break};'^/$|^divided\s+by$'{'divide';break};default{'multiply'}}
             try{
                 $claim=New-StreetArithmeticClaim -Excerpt ([string]$m.Value) -LeftToken ([string]$m.Groups['a'].Value) -Operation $operation -RightToken ([string]$m.Groups['b'].Value) -StatedToken ([string]$m.Groups['c'].Value) -PercentOf:([string]$pattern.Kind -eq 'percent')
                 # Do not excuse a wrong equation merely because an unrelated word such as

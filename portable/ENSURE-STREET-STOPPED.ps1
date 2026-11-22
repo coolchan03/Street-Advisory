@@ -94,12 +94,20 @@ if ($left.Count -gt 0) {
         # try/catch: on Windows PowerShell 5.1, native stderr under ErrorActionPreference=Stop would abort the script
         try { & taskkill.exe /PID ([int]$p.ProcessId) /T /F 2>&1 | Out-Null } catch {}
     }
-    Start-Sleep -Seconds 3
+    # Windows may report a just-terminated USB-owned Node process for a short
+    # interval after taskkill returns. Verify actual exit for a bounded 45s
+    # instead of treating a three-second teardown race as a permanent failure.
+    $postKillDeadline = (Get-Date).AddSeconds(45)
+    do {
+        Start-Sleep -Seconds 3
+        $postKillRemaining = @(Get-StreetProcesses)
+        if ($postKillRemaining.Count -eq 0) { break }
+    } while ((Get-Date) -lt $postKillDeadline)
 }
 
 $left = @(Get-StreetProcesses)
 if ($left.Count -gt 0) {
-    Write-Host 'Could not stop these Street processes:' -ForegroundColor Red
+    Write-Host 'Could not stop these Street processes after the bounded post-kill verification:' -ForegroundColor Red
     Show-Processes $left
     exit 1
 }
