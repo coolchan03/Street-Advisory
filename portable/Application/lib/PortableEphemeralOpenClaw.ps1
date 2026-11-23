@@ -121,9 +121,15 @@ function Get-StreetPortableOwnedEphemeralOpenClawSessionRoots {
 }
 
 function Remove-StreetPortableAbandonedEphemeralOpenClawSessions {
-    param([Parameter(Mandatory=$true)]$Manifest,[switch]$DeferDeletion)
+    param([Parameter(Mandatory=$true)]$Manifest,[switch]$DeferDeletion,[switch]$FastStartup)
     [void](Initialize-StreetPortableShortHostRoot)
     $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
+    # F150: startup defers deletion; skip expensive old-owner scans only in this path.
+    # The guarded portable launcher enforces exclusive ownership before here.
+    if($FastStartup){
+        if(-not $DeferDeletion){throw 'FAST_STARTUP_CANNOT_DELETE_SESSIONS'}
+        return [pscustomobject]@{Removed=0;Active=0;Preserved=0;SessionBase=$sessionBase;ScanDeferred=$true;ActiveCountKnown=$false}
+    }
     $removed=0;$active=0;$preserved=0
     foreach($dir in @(Get-ChildItem -LiteralPath $sessionBase -Directory -Force -ErrorAction SilentlyContinue)){
         $candidate=[IO.Path]::GetFullPath([string]$dir.FullName)
@@ -355,10 +361,16 @@ print("SCHEMA_VERSION="+str(user_version))
 function Start-StreetPortableEphemeralOpenClawSession {
     param([Parameter(Mandatory=$true)][string]$PortableRoot,[Parameter(Mandatory=$true)]$Manifest)
     $portable=[IO.Path]::GetFullPath($PortableRoot)
+    $initTimer=[Diagnostics.Stopwatch]::StartNew()
+    $initLog=Join-Path $portable 'PortableDiagnostics\startup\DISPOSABLE-SESSION-LATEST.txt'
+    $checkpoint={param([string]$phase) try{[IO.File]::AppendAllText($initLog,((Get-Date -Format o)+' elapsed='+[math]::Round($initTimer.Elapsed.TotalSeconds,1)+'s '+$phase+[Environment]::NewLine))}catch{}}
+    try{[IO.File]::WriteAllText($initLog,(Get-Date -Format o)+' F150 OpenClaw disposable session'+[Environment]::NewLine)}catch{}
     [void](Initialize-StreetPortableShortHostRoot)
+    & $checkpoint 'host-root-ready'
     # Never make normal startup wait for USB-scale stale-session deletion.
-    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest -DeferDeletion)
+    [void](Remove-StreetPortableAbandonedEphemeralOpenClawSessions -Manifest $Manifest -DeferDeletion -FastStartup)
     $sessionBase=Get-StreetPortableEphemeralOpenClawSessionRoot
+    & $checkpoint 'stale-scan-deferred'
     $launcher=Get-StreetProcessIdentitySnapshot -ProcessId $PID
     if(-not[bool]$launcher.Alive){throw 'EPHEMERAL_OPENCLAW_OWNER_IDENTITY_UNAVAILABLE'}
 
@@ -402,12 +414,15 @@ function Start-StreetPortableEphemeralOpenClawSession {
         # Seed only the optional search-provider secrets needed by this disposable
         # runtime. Chat/session/plugin registry state remains disposable and is not copied.
         $secretSeed=Copy-StreetPortableEphemeralSecretStoreSeed -PortableRoot $portable -DisposableStateRoot $stateRoot -EnvironmentRoot $environmentRoot
+        & $checkpoint 'secret-seed-complete'
         # The config is rebased from USB paths into this disposable S root later in
         # startup. Seed the current role workspaces now so OpenClaw's agent loader
         # sees real Street/Louis/Caine context instead of skipping nonexistent paths.
         # Historical git/bootstrap/memory archives are intentionally not copied.
         $workspaceSeed=Copy-StreetPortableEphemeralWorkspaceSeed -UsbOpenClawRoot $usbState -DisposableStateRoot $stateRoot
+        & $checkpoint 'workspace-seed-complete'
         $bootstrapDefaults=Initialize-StreetPortableDisposableBootstrapTemplates -PortableRoot $portable -DisposableStateRoot $stateRoot
+        & $checkpoint 'bootstrap-complete'
         return [pscustomobject][ordered]@{
             SessionId=$sessionId;LocalRoot=$localRoot;StateRoot=$stateRoot;EnvironmentRoot=$environmentRoot
             ConfigPath=$destinationConfig;UsbOpenClawRoot=$usbState;DurableStateAuthority='StreetAdvisoryData'

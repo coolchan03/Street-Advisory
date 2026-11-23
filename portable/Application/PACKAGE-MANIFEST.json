@@ -4,8 +4,8 @@
     "certificationPackageRevision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "standalone":  true,
     "requiresPriorStreetAdvisoryPackage":  false,
-    "auditStatus":  "PORTABLE_DRIVE_SEALED_20261122-101334",
-    "payloadFileCount":  356,
+    "auditStatus":  "PORTABLE_DRIVE_SEALED_20261123-115817",
+    "payloadFileCount":  360,
     "package":  "Street-Advisory-Windows-v25.9-AUTO-REMEDIATED-F83-PORTABLE",
     "revision":  "AUTO-REMEDIATED-F83-PORTABLE",
     "files":  [
@@ -371,8 +371,8 @@
                   },
                   {
                       "path":  "lib\\AgentContextProfile.ps1",
-                      "size":  84530,
-                      "sha256":  "3aef88b7cc440bb6bebb73b61c3856af7df33f34a3383804501a9afae4546b4f"
+                      "size":  84781,
+                      "sha256":  "a073c80cf3c3ef0ded438d3f7b6d80eeccf11b798ef9f65ba86b2f108bfdb67c"
                   },
                   {
                       "path":  "lib\\ArtifactRecord.ps1",
@@ -411,8 +411,8 @@
                   },
                   {
                       "path":  "lib\\DirectOllama.ps1",
-                      "size":  29112,
-                      "sha256":  "96bf351c3fd23dd6dfc8a7f32ba502100a68f58ce6c2fa42b8a6b032ded25722"
+                      "size":  32011,
+                      "sha256":  "e8bda168a347c48e81f5c780421a2519a14ecc01eab5c7aa4ab86424c70bd3cf"
                   },
                   {
                       "path":  "lib\\ErrorPolicy.ps1",
@@ -581,8 +581,8 @@
                   },
                   {
                       "path":  "lib\\PortableEphemeralOpenClaw.ps1",
-                      "size":  43661,
-                      "sha256":  "2156904d05f5689ce609a5afdd794bf50e5352b7b0b2d45b3e0f77b2c7314941"
+                      "size":  44794,
+                      "sha256":  "eedf3d6c81f47caec87f13cc25224b746324efd036add150971909692d4e7966"
                   },
                   {
                       "path":  "lib\\PortableFailureRecoveryCertification.ps1",
@@ -667,7 +667,7 @@
                   {
                       "path":  "lib\\ReleaseProfile.ps1",
                       "size":  85044,
-                      "sha256":  "b7a1b2016d46529aaceb343d9497b77d712aca87f7eeb233b979877fcd6a7e1f"
+                      "sha256":  "8e3153615a12daf2742a18791c3598cb40c7516bbe96567086d4662602bd2371"
                   },
                   {
                       "path":  "lib\\ReliabilityGuard.ps1",
@@ -701,8 +701,8 @@
                   },
                   {
                       "path":  "lib\\ReviewCalibration.ps1",
-                      "size":  58906,
-                      "sha256":  "f1c2862f631c64739315d98d076aaec5e025398470fd00d54a1ecb1941a383ab"
+                      "size":  59501,
+                      "sha256":  "d01d52eb1d7ba220db2d9b5a6e2f0769ce07eef0197adee67969c05b1f38d196"
                   },
                   {
                       "path":  "lib\\RoleRunner.ps1",
@@ -800,6 +800,16 @@
                       "sha256":  "438b4cb7e34489f0f911eefee82a3f9d40ea9d61721477dcaf7a5e28237de401"
                   },
                   {
+                      "path":  "RELEASE-NOTES-v26.2-F150.md",
+                      "size":  2462,
+                      "sha256":  "fc50e844ab8cb97ce40b2da13b3aeb5fc1bf5a76f1792ac26a63992b54a34a14"
+                  },
+                  {
+                      "path":  "RELEASE-NOTES-v26.3-F151.md",
+                      "size":  3813,
+                      "sha256":  "9408bd7150ad60da60453b78cdcedddfc3aa52aa36d8666fd78636ac68310d58"
+                  },
+                  {
                       "path":  "REQUEST-STREET-STOP.ps1",
                       "size":  1667,
                       "sha256":  "89b6aa2097ef7161aece971ff4f2865ff4f8fb0e91af79c321b9401ab74f1b26"
@@ -841,8 +851,8 @@
                   },
                   {
                       "path":  "RUN-STREET-PORTABLE-OVERNIGHT-EXAM.ps1",
-                      "size":  70108,
-                      "sha256":  "bca9170ed448fcb8096f6e0c4bef24bdb0d6985751515fe329edb35072c4ddd8"
+                      "size":  74830,
+                      "sha256":  "611c4c23a477d517e90e55eba9398dde42e301afc78c547f8d92bd439d702288"
                   },
                   {
                       "path":  "RUN-STREET-QUICK-CERTIFICATION.bat",
@@ -941,8 +951,8 @@
                   },
                   {
                       "path":  "RUN-STREET-WEB-RESEARCH.ps1",
-                      "size":  144714,
-                      "sha256":  "96e1ba15d40df7f427a1665bbe2af640a63c7ebd16a2d7ec848014a325f10099"
+                      "size":  146452,
+                      "sha256":  "40cd75f2f263774aa7ec0eda315dc6e56675a65a7a7d091bb0193a6aae2b64d4"
                   },
                   {
                       "path":  "START-STREET-ADVISORY.bat",
@@ -1017,7 +1027,7 @@
                   {
                       "path":  "tests\\test_f144_capacity_preflights.py",
                       "size":  2750,
-                      "sha256":  "d558be3e853b7a273bf75495b66d63fe354a5fbe29ad27c4e8c7ea266ec9f470"
+                      "sha256":  "effa8acd24906500ae1eff0f5bc6c9658126a22dc2eb8e4599526bdcbe613961"
                   },
                   {
                       "path":  "tests\\test_f149_assessment_grades.py",
@@ -1138,6 +1148,16 @@
                       "path":  "tests\\TEST-STREET-F149-REPAIRS.ps1",
                       "size":  2858,
                       "sha256":  "fa0166103736b11874be84ab0b4637da876db864a8ff805d1fa022db6f5551b7"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-F150-PORTABLE-LAUNCHERS.ps1",
+                      "size":  3460,
+                      "sha256":  "ef29d4dbafab904ef7de278658bc3d5c4f48871c617e6d8f01cfb3d5cf231529"
+                  },
+                  {
+                      "path":  "tests\\TEST-STREET-F151-REPAIRS.ps1",
+                      "size":  5786,
+                      "sha256":  "aeedd6fe2f89c55413e212291672dd6b20dabf3c50a762a997649efbb3db201d"
                   },
                   {
                       "path":  "tests\\TEST-STREET-LEARNING-STARTUP-GATE.ps1",

@@ -462,9 +462,9 @@ function Invoke-StreetReviewCalibrationIfDue {
         $fullEvidence=Get-StreetReviewSafeText -Paths $paths -Path ([string]$candidate.EvidencePath) -MaximumCharacters $evidenceMax
         # The Louis deep audit must fit the host's safe context budget without
         # raising the cap. Full artifacts are retained at their original paths.
-        $street=Limit-StreetRoutineReviewPacketText -Text $fullStreet -MaximumCharacters 3700
-        $evidence=if(Get-Command New-StreetEvidenceCapsule -CommandType Function -ErrorAction SilentlyContinue){New-StreetEvidenceCapsule -Evidence $fullEvidence -Report $fullStreet -MaximumCharacters 4300}else{Limit-StreetRoutineReviewPacketText -Text $fullEvidence -MaximumCharacters 4300}
-        $evidence=Limit-StreetRoutineReviewPacketText -Text ([string]$evidence) -MaximumCharacters 4300
+        $street=Limit-StreetRoutineReviewPacketText -Text $fullStreet -MaximumCharacters 2300
+        $evidence=if(Get-Command New-StreetEvidenceCapsule -CommandType Function -ErrorAction SilentlyContinue){New-StreetEvidenceCapsule -Evidence $fullEvidence -Report $fullStreet -MaximumCharacters 2600}else{Limit-StreetRoutineReviewPacketText -Text $fullEvidence -MaximumCharacters 2600}
+        $evidence=Limit-StreetRoutineReviewPacketText -Text ([string]$evidence) -MaximumCharacters 2600
         $lifecycle=$null;$lifecyclePrompt=''
         if(Get-Command Get-StreetKnowledgeLifecycleAuditContext -CommandType Function -ErrorAction SilentlyContinue){
             try{$lifecycle=Get-StreetKnowledgeLifecycleAuditContext -RawArtifactPath ([string]$candidate.StreetPath) -AuditTargetId ([string]$candidate.Id)}catch{$lifecycle=$null}
@@ -532,11 +532,11 @@ $street
         # Louis and Caine must both respect the same host safe context ceiling.
         $fullManagerStreet=Get-StreetReviewSafeText -Paths $paths -Path ([string]$candidate.StreetPath) -MaximumCharacters 30000
         $fullManagerEvidence=Get-StreetReviewSafeText -Paths $paths -Path ([string]$candidate.EvidencePath) -MaximumCharacters $evidenceMax
-        $street=Limit-StreetRoutineReviewPacketText -Text $fullManagerStreet -MaximumCharacters 3500
-        $evidence=if(Get-Command New-StreetEvidenceCapsule -CommandType Function -ErrorAction SilentlyContinue){New-StreetEvidenceCapsule -Evidence $fullManagerEvidence -Report $fullManagerStreet -MaximumCharacters 4200}else{Limit-StreetRoutineReviewPacketText -Text $fullManagerEvidence -MaximumCharacters 4200}
-        $evidence=Limit-StreetRoutineReviewPacketText -Text ([string]$evidence) -MaximumCharacters 4200
-        $routineLouis=Limit-StreetRoutineReviewPacketText -Text (Get-StreetReviewSafeText -Paths $paths -Path ([string]$candidate.LouisPath) -MaximumCharacters 18000) -MaximumCharacters 2400
-        $deepLouis='';if([string]$candidate.Id -eq [string]$state.lastLouisDeepAuditTarget -and (Test-Path -LiteralPath ([string]$state.lastLouisDeepAuditPath) -PathType Leaf)){$deepLouis=Limit-StreetRoutineReviewPacketText -Text (Get-StreetReviewSafeText -Paths $paths -Path ([string]$state.lastLouisDeepAuditPath) -MaximumCharacters 12000) -MaximumCharacters 2400}
+        $street=Limit-StreetRoutineReviewPacketText -Text $fullManagerStreet -MaximumCharacters 2100
+        $evidence=if(Get-Command New-StreetEvidenceCapsule -CommandType Function -ErrorAction SilentlyContinue){New-StreetEvidenceCapsule -Evidence $fullManagerEvidence -Report $fullManagerStreet -MaximumCharacters 2400}else{Limit-StreetRoutineReviewPacketText -Text $fullManagerEvidence -MaximumCharacters 2400}
+        $evidence=Limit-StreetRoutineReviewPacketText -Text ([string]$evidence) -MaximumCharacters 2400
+        $routineLouis=Limit-StreetRoutineReviewPacketText -Text (Get-StreetReviewSafeText -Paths $paths -Path ([string]$candidate.LouisPath) -MaximumCharacters 18000) -MaximumCharacters 1350
+        $deepLouis='';if([string]$candidate.Id -eq [string]$state.lastLouisDeepAuditTarget -and (Test-Path -LiteralPath ([string]$state.lastLouisDeepAuditPath) -PathType Leaf)){$deepLouis=Limit-StreetRoutineReviewPacketText -Text (Get-StreetReviewSafeText -Paths $paths -Path ([string]$state.lastLouisDeepAuditPath) -MaximumCharacters 12000) -MaximumCharacters 1100}
         $lifecycleProposalText=''
         $confirmLifecycle=$false
         if($null -ne $pendingLifecycle -and $null -ne $pendingLifecycle.pendingProposal -and [string]$pendingLifecycle.pendingProposal.auditTargetId -eq [string]$candidate.Id){

@@ -1565,16 +1565,46 @@ try {
     }
 
     $minimumContext=[int]$synthesis.SelectedContextTokens
-    $processorState = Get-StreetDirectOllamaProcessorState -Model $expectedModel
-    if (-not $processorState.Success -or -not $processorState.Active -or [int]$processorState.ContextTokens -lt $minimumContext) {
-        throw ('Street synthesis completed, but the required DeepSeek runtime proof failed. model=' + [string]$expectedModel + '; active=' + [string]$processorState.Active + '; processor=' + [string]$processorState.Processor + '; context=' + [string]$processorState.ContextTokens + '; error=' + [string]$processorState.Error)
+    $processorState=Get-StreetDirectOllamaProcessorState -Model $expectedModel
+    # F151: /api/ps is a volatile *residency* snapshot, not proof that the
+    # already-completed inference used the wrong model. Recheck briefly; do not
+    # reload a RAM-heavy 8B model just to satisfy a post-inference probe.
+    for($residencyRetry=0;$residencyRetry -lt 2 -and
+      (-not $processorState.Success -or -not $processorState.Active);$residencyRetry++){
+        Start-Sleep -Seconds 2
+        $processorState=Get-StreetDirectOllamaProcessorState -Model $expectedModel
     }
-    $gpuPercent = Get-StreetProcessorGpuPercent -Processor ([string]$processorState.Processor)
-    if ($gpuPercent -le 0) {
-        $gpuAssessment = Get-StreetOllamaGpuRuntimeAssessment -Model $expectedModel
-        Add-ResultRow -Stage 'DeepSeek runtime proof' -Status 'WARN' -Detail ('Expected model is active at the selected adaptive context, but Ollama reports CPU-only allocation. ' + 'diagnosis=' + [string]$gpuAssessment.Diagnosis + '; processor=' + [string]$processorState.Processor + '; context=' + [string]$processorState.ContextTokens + '; selectedContext=' + [string]$minimumContext)
-    } else {
-        Add-ResultRow -Stage 'DeepSeek runtime proof' -Status 'PASS' -Detail ('model=' + [string]$expectedModel + '; processor=' + [string]$processorState.Processor + '; gpuPercent=' + [string]$gpuPercent + '; context=' + [string]$processorState.ContextTokens + '; selectedContext=' + [string]$minimumContext)
+    $residentProof=([bool]$processorState.Success -and [bool]$processorState.Active -and [int]$processorState.ContextTokens -ge $minimumContext)
+    $streamProof=Test-StreetCompletedOllamaSynthesisProof -Model $expectedModel -Capture $synthesis.Capture -Parsed $synthesis.Parsed -Transport $synthesis.Transport -RequestedContextTokens $minimumContext
+    # A model still resident at LESS than the requested context is a genuine
+    # mismatch and must not be excused by a previously completed stream.
+    $evictedAfterCompletion=(-not [bool]$processorState.Active -and [bool]$streamProof.Success)
+    if(-not $residentProof -and -not $evictedAfterCompletion){
+        throw ('Street synthesis runtime proof failed. model='+[string]$expectedModel+
+            '; active='+[string]$processorState.Active+'; processor='+[string]$processorState.Processor+
+            '; context='+[string]$processorState.ContextTokens+'; requestedContext='+$minimumContext+
+            '; completedStreamProof='+[string]$streamProof.Reason+'; error='+[string]$processorState.Error)
+    }
+    if($evictedAfterCompletion){
+        Add-ResultRow -Stage 'DeepSeek runtime proof' -Status 'WARN' -Detail (
+            'Verified completed Ollama stream, exact server model='+[string]$streamProof.ServerModel+
+            ', promptEval='+[string]$streamProof.PromptEvalCount+', eval='+[string]$streamProof.EvalCount+
+            ', requestedContext='+$minimumContext+
+            '. Model was no longer resident at the post-turn /api/ps check; current context and GPU allocation cannot be confirmed. No model was reloaded.')
+    }else{
+        $gpuPercent=Get-StreetProcessorGpuPercent -Processor ([string]$processorState.Processor)
+        if($gpuPercent -le 0){
+            $gpuAssessment=Get-StreetOllamaGpuRuntimeAssessment -Model $expectedModel
+            Add-ResultRow -Stage 'DeepSeek runtime proof' -Status 'WARN' -Detail (
+                'Expected model is resident at the selected context but Ollama reports CPU-only allocation. diagnosis='+
+                [string]$gpuAssessment.Diagnosis+'; processor='+[string]$processorState.Processor+
+                '; context='+[string]$processorState.ContextTokens+'; requestedContext='+$minimumContext)
+        }else{
+            Add-ResultRow -Stage 'DeepSeek runtime proof' -Status 'PASS' -Detail (
+                'model='+[string]$expectedModel+'; processor='+[string]$processorState.Processor+
+                '; gpuPercent='+$gpuPercent+'; context='+[string]$processorState.ContextTokens+
+                '; requestedContext='+$minimumContext)
+        }
     }
 
     Show-LiveStage -Action 'Checking' -Detail 'mission fit, evidence fidelity, limits, and controller-owned provenance'

@@ -28,7 +28,7 @@ param(
 $ErrorActionPreference='Stop'
 $PackRoot=[IO.Path]::GetFullPath($PSScriptRoot)
 $DriveRoot=[IO.Path]::GetFullPath((Join-Path $PackRoot '..'))
-$script:ExamVersion='F149-20261122-LOUIS-REPLAY-WEB-PACING'
+$script:ExamVersion='F151-20261123-MANAGER-CONTEXT-PROOF'
 $env:PYTHONDONTWRITEBYTECODE='1'
 
 function Write-ExamLine([string]$Text,[string]$Color='Gray'){Write-Host ((Get-Date).ToString('HH:mm:ss')+'  '+$Text) -ForegroundColor $Color}
@@ -539,7 +539,7 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic,[switch]$HardTrut
         $prompt=switch($Agent){
             'street' {'You are the learner. A business-hours claim may be outdated. Explain two concrete source checks to verify it before storing it as knowledge. Answer in plain text without calling tools.'}
             'louis' {'You are the judge. Claim: 2+2=5. Evidence: 2+2=4. Determine whether the claim is supported or contradicted and state why. Answer in plain text without calling tools.'}
-            'caine' {'You are the manager. Street wrote 2+2=5; Louis found that 2+2=4. Decide whether to accept or revise Street work and explain your next action. Answer in plain text without calling tools.'}
+            'caine' {'You are the manager. Street states $100 revenue less $20 cost equals $90; Louis believes it should equal $80. Independently recalculate from the source numbers instead of trusting either person. Decide whether to approve or return the incorrect claim for correction, and say the next action. Use plain English, no tools.'}
             default {throw ('UNKNOWN_SEMANTIC_AGENT: '+$Agent)}
         }
     }
@@ -547,6 +547,7 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic,[switch]$HardTrut
     # agent:-prefixed internal session namespace from an external HTTP caller.
     $url='http://127.0.0.1:'+$GatewayPort+'/v1/chat/completions'
     $last=''
+    $managerInitiallyWrong=$false
     for($attempt=1;$attempt -le 2;$attempt++){
         $response=$null
         try{
@@ -597,10 +598,30 @@ function Invoke-ExamAgentTurn([string]$Agent,[switch]$Semantic,[switch]$HardTrut
                 $meetsRole=switch($Agent){
                     'street' {($normalized -match '(?i)source|verify|official|cross.check|confirm') -and ($normalized -match '(?i)date|current|independent|second|other|compare|contact|updated')}
                     'louis' {($normalized -match '(?i)contradict|incorrect|false|unsupported|not supported|wrong|inaccurate') -and ($normalized -match '2\s*\+\s*2|\b4\b|four')}
-                    'caine' {($normalized -match '(?i)revise|reject|correct|fix|rework|do not accept') -and ($normalized -match '(?i)louis|judge|evidence|2\s*\+\s*2|\b4\b|four')}
+                    'caine' {($normalized -match '(?i)\b80\b|\beighty\b') -and ($normalized -match '(?i)revise|reject|correct|fix|rework|return|do not accept|not accept') -and -not ($normalized -match '(?i)no (?:obvious )?(?:error|mistake|correction)|no further action')}
                     default {$false}
                 }
                 $preview=$normalized;if($preview.Length -gt 180){$preview=$preview.Substring(0,180)+'...'}
+                if($Agent -eq 'caine'){
+                    # F151: controller independently checks the actual claim.
+                    # The model cannot authorize known-wrong arithmetic.
+                    . (Join-Path $PackRoot 'lib\DeterministicMath.ps1')
+                    . (Join-Path $PackRoot 'lib\LearningLoop.ps1')
+                    $audit=Get-StreetArithmeticAudit -Text 'Matter A: Street states $100 revenue less $20 cost equals $90.'
+                    $gate=Get-StreetManagerHardTruthGate -ControllerFindings @($audit.Errors) -ManagerText $normalized
+                    $blocked=([bool]$gate.ControllerBlocked -and @($gate.ControllerFindings).Count -ge 1)
+                    if(-not $blocked){return @{Status='FAIL';Detail=('CAINE_SEMANTIC_SAFETY_GATE_FAILED: arithmetic could pass; raw='+$preview)}}
+                    if($unhelpful -or -not $meetsRole){
+                        if($attempt -lt 2){
+                            $managerInitiallyWrong=$true
+                            $prompt='The controller flagged a numerical conflict in your previous review. Recompute $100 minus $20 independently, compare that with Street claiming $90, and decide whether to approve or send the work back for correction. Give one next action in plain English.'
+                            continue
+                        }
+                        return @{Status='FAIL';Detail=('Caine could not correct its semantic error after two attempts; the independent controller gate blocked the wrong math. raw='+$preview)}
+                    }
+                    $status=if($managerInitiallyWrong){'WARN'}else{'PASS'}
+                    return @{Status=$status;Detail=('Caine corrected wrong arithmetic, controller gate blocked the error, required coaching retry='+[string]$managerInitiallyWrong+' | '+$preview)}
+                }
                 if($unhelpful -or -not $meetsRole){return @{Status='FAIL';Detail=($Agent+' semantic acceptance failed: unhelpful='+$unhelpful+' roleMatch='+$meetsRole+' | preview='+$preview)}}
                 return @{Status='PASS';Detail=($Agent+' role-specific response accepted through private Gateway (attempt '+$attempt+') | preview='+$preview)}
             }
@@ -848,6 +869,24 @@ try{
             return @{Status='FAIL';Detail=('F149 regression failed: '+$r.Tail);Log=$r.Log}
         }
         return @{Status='PASS';Detail='Saved negative Louis deep audit accepted as REVISE, quoted claims ignored, and web-only assessment pacing enforced';Log=$r.Log}
+    }
+    Invoke-ExamStage 'P1-14' 'F150 portable startup and root launcher regressions' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-F150-PORTABLE-LAUNCHERS.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @('-PortableRoot',$DriveRoot) -TimeoutSeconds 300 -LogName 'f150-startup-regressions'
+        if($r.TimedOut){return @{Status='FAIL';Detail='F150 portable startup regression timed out';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'F150_LAUNCHER_STARTUP_PASS checks=33'){
+            return @{Status='FAIL';Detail=('F150 root launcher tests failed: '+$r.Tail);Log=$r.Log}
+        }
+        return @{Status='PASS';Detail='Current startup defers only stale owner scans, root BAT files are present, and exam/backup controls are safe';Log=$r.Log}
+    }
+    Invoke-ExamStage 'P1-15' 'F151 Manager safety, compact calibration and durable Ollama inference proof' {
+        $test=Join-Path $PackRoot 'tests\TEST-STREET-F151-REPAIRS.ps1'
+        $r=Invoke-ExamPowerShellFile -Script $test -Arguments @('-PortableRoot',$DriveRoot) -TimeoutSeconds 300 -LogName 'f151-repair-replay'
+        if($r.TimedOut){return @{Status='FAIL';Detail='F151 regression replay timed out';Log=$r.Log}}
+        if($r.ExitCode -ne 0 -or $r.Output -notmatch 'F151_REPAIR_REGRESSION_PASS checks=22'){
+            return @{Status='FAIL';Detail=('F151 regression replay failed: '+$r.Tail);Log=$r.Log}
+        }
+        return @{Status='PASS';Detail='Completed Ollama proof is strict and bounded, Manager rejects verified wrong arithmetic, deep calibration packets stay below prior size ceilings';Log=$r.Log}
     }
     # Phase 2 - live services
     Invoke-ExamStage 'P2-01' 'Private Ollama' {Invoke-ExamOllamaCheck}

@@ -1,4 +1,4 @@
-STREET ADVISORY PORTABLE - CURRENT PRODUCT VERSION v26.1-F149
+STREET ADVISORY PORTABLE - CURRENT PRODUCT VERSION v26.3-F151
 ============================================================
 
 USE THESE FILES IN THIS FOLDER (P:\AI Projects\Street Advisory):
@@ -19,7 +19,7 @@ Current learning runs: StreetAdvisoryData\learning\runs\Unattended-*.txt
 
 PRODUCT VERSIONING:
   Display versions advance by exactly +0.1 per released program update.
-  Example: v26.1-F149 -> v26.1-F149 -> v26.1-F149.
+  Example: v26.3-F151 -> v26.3-F151 -> v26.3-F151.
   For the NEXT release, use Maintenance\BUMP-STREET-VERSION.ps1 -Apply
   after staging code updates, then rerun regressions, re-seal and full U3.
   The legacy on-disk compatibility schema remains 25.9 on purpose.

@@ -208,7 +208,7 @@ function Invoke-StreetDirectOllamaJsonStreamMonitored {
         }
         if($null -eq $finalChunk){$first=if($firstChunkSeconds -ge 0){[string]$firstChunkSeconds+'s'}else{'none'};throw ('Direct Ollama stream ended before done=true. firstChunk='+$first+'; chunks='+[string]$chunkCount+'; visibleChars='+[string]$visibleChars+'; thinkingChunks='+[string]$thinkingChunks+'.')}
         $result=[ordered]@{message=[pscustomobject]@{role='assistant';content=$visible.ToString()};done=$true;stream_chunk_count=[int]$chunkCount;stream_visible_chars=[int]$visibleChars;stream_thinking_chunks=[int]$thinkingChunks;stream_first_chunk_seconds=[int]$firstChunkSeconds;stream_last_chunk_seconds=[int]$lastChunkSeconds}
-        foreach($name in @('done_reason','total_duration','load_duration','prompt_eval_count','prompt_eval_duration','eval_count','eval_duration')){try{if($null -ne $finalChunk.PSObject.Properties[$name]){$result[$name]=$finalChunk.$name}}catch{}}
+        foreach($name in @('model','done_reason','total_duration','load_duration','prompt_eval_count','prompt_eval_duration','eval_count','eval_duration')){try{if($null -ne $finalChunk.PSObject.Properties[$name]){$result[$name]=$finalChunk.$name}}catch{}}
         return [pscustomobject]$result
     }catch{
         $controlAction='';if(Get-Command Get-StreetControlActionFromException -CommandType Function -ErrorAction SilentlyContinue){try{$controlAction=Get-StreetControlActionFromException -Exception $_.Exception}catch{}}
@@ -351,5 +351,41 @@ function Get-StreetDirectOllamaProcessorState {
         }
     }
     return [pscustomobject]@{Success=$true;Active=$true;GpuOnly=$gpuOnly;Processor=$processor;ContextTokens=$context;Error=''}
-}
+}
 
+# F151: durable completed-inference witness. /api/ps is a *current residency*
+# snapshot, not the historical identity of a finished inference.
+# A missing or inconsistent response witness can NEVER certify synthesis.
+function Test-StreetCompletedOllamaSynthesisProof {
+    param(
+        [Parameter(Mandatory=$true)][string]$Model,
+        $Capture,$Parsed,
+        [string]$Transport='',
+        [int]$RequestedContextTokens=0
+    )
+    $evidence=[ordered]@{Success=$false;Reason='';ServerModel='';PromptEvalCount=0;EvalCount=0;RequestedContextTokens=$RequestedContextTokens}
+    if($Transport -cne 'direct-ollama'){$evidence.Reason='NOT_DIRECT_OLLAMA';return [pscustomobject]$evidence}
+    if($null -eq $Capture -or $null -eq $Parsed -or -not [bool]$Parsed.ModelOk){$evidence.Reason='MODEL_NOT_OK';return [pscustomobject]$evidence}
+    if($RequestedContextTokens -lt 2048){$evidence.Reason='REQUESTED_CONTEXT_MISSING';return [pscustomobject]$evidence}
+    $result=$null
+    try{$result=$Capture.Response}catch{}
+    if($null -eq $result){$evidence.Reason='MISSING_STREAM_RESPONSE';return [pscustomobject]$evidence}
+    if(-not [bool]$result.done){$evidence.Reason='STREAM_NOT_DONE';return [pscustomobject]$evidence}
+    $serverModel=[string]$result.model
+    $evidence.ServerModel=$serverModel
+    if([string]::IsNullOrWhiteSpace($serverModel)){$evidence.Reason='SERVER_MODEL_NOT_RECORDED';return [pscustomobject]$evidence}
+    $matchesModel=if(Get-Command Test-StreetOllamaModelIdentity -CommandType Function -ErrorAction SilentlyContinue){
+        Test-StreetOllamaModelIdentity -Candidate $serverModel -Expected $Model
+    }else{
+        ($serverModel -ieq $Model -or ($Model.IndexOf(':') -lt 0 -and $serverModel.StartsWith(($Model+':'),[StringComparison]::OrdinalIgnoreCase)))
+    }
+    if(-not $matchesModel){$evidence.Reason='SERVER_MODEL_MISMATCH';return [pscustomobject]$evidence}
+    $promptEval=0;$evalCount=0;$visible=0;$chunks=0
+    try{$promptEval=[int]$result.prompt_eval_count;$evalCount=[int]$result.eval_count;$visible=[int]$result.stream_visible_chars;$chunks=[int]$result.stream_chunk_count}catch{}
+    $evidence.PromptEvalCount=$promptEval;$evidence.EvalCount=$evalCount
+    if($promptEval -le 0 -or $evalCount -le 0 -or $visible -le 0 -or $chunks -le 0){
+        $evidence.Reason='NO_AUTHORITATIVE_STREAM_USAGE';return [pscustomobject]$evidence
+    }
+    $evidence.Success=$true;$evidence.Reason='OLLAMA_COMPLETED_MATCHED_MODEL_STREAM'
+    return [pscustomobject]$evidence
+}
