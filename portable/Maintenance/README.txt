@@ -55,3 +55,8 @@ JSON regression checking
 
 PUBLISH-STREET-TO-GITHUB.bat
   Copy the program code (never keys or knowledge) to the private GitHub repository.
+
+EXPORT-STREET-FOR-ATLAS.bat
+  Zips what Street has learned (accepted findings, their lifecycle, report feedback, approved questions) with the
+  school data, methodology and role guides, into the drive's Exports folder. Read-only: it changes nothing else.
+  Open the zip in Atlas (Teach AI, Bring in Street Advisory). Models, OpenClaw state, settings and keys are never copied.
